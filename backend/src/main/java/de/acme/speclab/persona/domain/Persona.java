@@ -1,0 +1,19 @@
+package de.acme.speclab.persona.domain;
+
+import de.acme.speclab.shared.Role;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "persona")
+public class Persona {
+    @Id private String id;
+    private String name;
+    @Enumerated(EnumType.STRING) private Role role;
+    @Column(name = "avatar_color") private String avatarColor;
+
+    protected Persona() {}
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public Role getRole() { return role; }
+    public String getAvatarColor() { return avatarColor; }
+}
