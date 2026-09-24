@@ -1,14 +1,22 @@
-export function PersonaAvatar({ persona, size = 'sm' }: { persona: { name: string; avatarColor: string }; size?: 'sm' | 'md' }) {
+export function PersonaAvatar({
+  persona,
+  size = 'sm',
+}: {
+  persona: { name?: string; avatarColor?: string };
+  size?: 'sm' | 'md';
+}) {
   const dim = size === 'sm' ? 'size-6 text-xs' : 'size-8 text-sm';
+  const name = persona.name ?? '?';
+  const color = persona.avatarColor ?? '#64748b';
   return (
     <span
-      title={persona.name}
-      aria-label={persona.name}
+      title={name}
+      aria-label={name}
       role="img"
       className={`inline-flex ${dim} items-center justify-center rounded-full font-semibold text-white`}
-      style={{ backgroundColor: persona.avatarColor }}
+      style={{ backgroundColor: color }}
     >
-      {persona.name.charAt(0)}
+      {name.charAt(0)}
     </span>
   );
 }
