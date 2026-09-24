@@ -1,6 +1,8 @@
 package de.acme.speclab.shared;
 
 import jakarta.persistence.OptimisticLockException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -10,6 +12,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+// @Order stellt sicher, dass diese Advice vor Spring Boots eigener
+// ProblemDetailsExceptionHandler (aktiviert über spring.mvc.problemdetails.enabled=true)
+// greift; sonst gewinnt bei gleichrangigen @ControllerAdvice-Beans für
+// MethodArgumentNotValidException Boots Standardtext statt unserer "fields"-Map.
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
