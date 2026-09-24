@@ -9,7 +9,7 @@ import de.acme.speclab.shared.AiUnavailableException;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
 
-public class AuditingLlmGateway implements LlmGateway {
+public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
     static final String FRIENDLY = "Der KI-Partner antwortet gerade nicht. Deine Antworten sind gespeichert.";
     private final LlmBackend backend;
     private final LlmCallRepository calls;
@@ -35,6 +35,11 @@ public class AuditingLlmGateway implements LlmGateway {
         return new AiStatus(backend.provider(), backend.model(), "scripted".equals(backend.provider()));
     }
 
+    @Override
+    public void close() {
+        executor.close();
+    }
+
     private <T> T run(LlmRequest r, Supplier<LlmResult<T>> call) {
         long start = System.nanoTime();
         Exception last = null;
@@ -44,9 +49,12 @@ public class AuditingLlmGateway implements LlmGateway {
                 LlmResult<T> result = f.get(r.timeout().toMillis(), TimeUnit.MILLISECONDS);
                 audit(r, result.tokensIn(), result.tokensOut(), start, attempt == 0 ? "OK" : "RETRIED");
                 return result.value();
-            } catch (TimeoutException | ExecutionException e) {
+            } catch (TimeoutException e) {
                 f.cancel(true);
                 last = e;
+            } catch (ExecutionException e) {
+                f.cancel(true);
+                last = e.getCause() instanceof Exception ex ? ex : e;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 last = e;

@@ -66,4 +66,19 @@ class AuditingLlmGatewayTest {
         verify(calls).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo("ERROR");
     }
+
+    @Test
+    void executionExceptionUnpacksCause() {
+        var cause = new IllegalArgumentException("unbekannter fehler");
+        var gw = new AuditingLlmGateway(backend(() -> { throw cause; }), calls);
+        assertThatThrownBy(() -> gw.complete(req(Duration.ofSeconds(1))))
+                .isInstanceOf(AiUnavailableException.class)
+                .hasCause(cause);
+    }
+
+    @Test
+    void canBeClosedAsAutoCloseable() {
+        var gw = new AuditingLlmGateway(backend(() -> "ok"), calls);
+        assertThatNoException().isThrownBy(gw::close);
+    }
 }
