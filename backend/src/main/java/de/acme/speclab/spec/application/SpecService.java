@@ -22,9 +22,17 @@ public class SpecService implements Specs {
     private final SpecVersionRepository repo;
     private final WorkItems workItems;
     private final WorkshopDecisions decisions;
+    private final OpenSpecRenderer renderer;
+    private final SpecQualityService qualityService;
+    private final de.acme.speclab.integration.CodeRepository repository;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions) {
+    public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
+                       OpenSpecRenderer renderer, SpecQualityService qualityService,
+                       de.acme.speclab.integration.CodeRepository repository,
+                       org.springframework.context.ApplicationEventPublisher events) {
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
+        this.renderer = renderer; this.qualityService = qualityService; this.repository = repository; this.events = events;
     }
 
     // ---- Lesen ----
@@ -122,6 +130,41 @@ public class SpecService implements Specs {
         v.requireEditable();
         v.getTasks().removeIf(t -> t.getId().equals(tid));
         return view(repo.save(v));
+    }
+
+    // ---- Einreichen & Qualität ----
+    @Transactional(readOnly = true)
+    public QualityReport quality(UUID vid) {
+        SpecVersion v = entity(vid);
+        return qualityService.assess(view(v), decisions.decisionsFor(v.getWorkItemId()),
+                decisions.challengeAreasDone(v.getWorkItemId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<de.acme.speclab.integration.RepoFile> files(UUID vid) {
+        SpecVersion v = entity(vid);
+        return renderer.render(view(v), workItems.getById(v.getWorkItemId()).changeName());
+    }
+
+    public SpecView submit(UUID vid, boolean confirmWarnings, de.acme.speclab.persona.PersonaView who) {
+        SpecVersion v = entity(vid);
+        SpecVersion latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(v.getWorkItemId()).orElseThrow();
+        if (v.getStatus() != SpecStatus.DRAFT || !latest.getId().equals(vid))
+            throw new DomainRuleViolation("Diese Version wurde bereits eingereicht.");
+        if (!"GREEN".equals(quality(vid).overall()) && !confirmWarnings)
+            throw new DomainRuleViolation("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest.");
+        WorkItemView item = workItems.getById(v.getWorkItemId());
+        var mr = repository.openMergeRequest(item.changeName(), "Spec: " + item.title() + " (v" + v.getVersionNo() + ")", files(vid));
+        v.submit(mr.label());
+        repo.save(v);
+        events.publishEvent(new de.acme.speclab.shared.events.SpecSubmitted(v.getWorkItemId(), v.getId()));
+        return view(v);
+    }
+
+    /** Für die Freigabe: MR-Nummer der Version (z. B. "!482"). */
+    @Transactional(readOnly = true)
+    public String mergeRequestOf(UUID vid) {
+        return repo.findById(vid).map(SpecVersion::getMergeRequestRef).orElse(null);
     }
 
     // ---- Reaktionen auf Events ----
