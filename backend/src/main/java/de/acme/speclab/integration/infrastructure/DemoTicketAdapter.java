@@ -1,0 +1,55 @@
+package de.acme.speclab.integration.infrastructure;
+
+import de.acme.speclab.integration.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.Optional;
+
+@Component
+class DemoTicketAdapter implements TicketSystem {
+    private static final String COLS = "key, title, type, priority, status, description, linked, module_hint";
+    private final JdbcClient jdbc;
+    DemoTicketAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
+
+    @Override
+    public List<TicketView> listOpen(String type, String priority, String query) {
+        String q = query == null || query.isBlank() ? null : "%" + query.trim().toLowerCase() + "%";
+        return jdbc.sql("SELECT " + COLS + " FROM demo_jira_ticket WHERE linked = false AND status = 'To Do'"
+                        + " AND (:type::text IS NULL OR type = :type)"
+                        + " AND (:prio::text IS NULL OR priority = :prio)"
+                        + " AND (:q::text IS NULL OR lower(title || ' ' || description || ' ' || key) LIKE :q)"
+                        + " ORDER BY CASE priority WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END, key")
+                .param("type", type).param("prio", priority).param("q", q)
+                .query(TicketView.class).list();
+    }
+
+    @Override
+    public Optional<TicketView> get(String key) {
+        return jdbc.sql("SELECT " + COLS + " FROM demo_jira_ticket WHERE key = :k")
+                .param("k", key).query(TicketView.class).optional();
+    }
+
+    @Override
+    @Transactional
+    public TicketView create(TicketDraft d) {
+        long n = jdbc.sql("SELECT nextval('demo_ticket_seq')").query(Long.class).single();
+        String key = "PROJ-" + n;
+        jdbc.sql("INSERT INTO demo_jira_ticket(key, title, type, priority, status, description) "
+                        + "VALUES (:k, :t, :ty, :p, 'To Do', :d)")
+                .param("k", key).param("t", d.title()).param("ty", d.type())
+                .param("p", d.priority()).param("d", d.description()).update();
+        return get(key).orElseThrow();
+    }
+
+    @Override
+    public void updateStatus(String key, String status) {
+        jdbc.sql("UPDATE demo_jira_ticket SET status = :s WHERE key = :k").param("s", status).param("k", key).update();
+    }
+
+    @Override
+    public void link(String key) {
+        jdbc.sql("UPDATE demo_jira_ticket SET linked = true WHERE key = :k").param("k", key).update();
+    }
+}
