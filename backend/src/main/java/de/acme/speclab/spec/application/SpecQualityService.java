@@ -1,0 +1,84 @@
+package de.acme.speclab.spec.application;
+
+import de.acme.speclab.workshop.DecisionView;
+import org.springframework.stereotype.Service;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+@Service
+public class SpecQualityService {
+    static final List<String> VAGUE = List.of("schnell", "benutzerfreundlich", "ggf.", "gegebenenfalls", "etc.", "usw.",
+            "sollte", "möglichst", "einfach", "intuitiv", "bei bedarf", "zeitnah");
+
+    public QualityReport assess(SpecView spec, List<DecisionView> decisions, int areasDone) {
+        List<QualityReport.Check> checks = List.of(testability(spec), clarity(spec), coverage(spec, decisions),
+                openPoints(decisions), edgeCases(areasDone));
+        String overall = checks.stream().map(QualityReport.Check::level)
+                .max(Comparator.comparingInt(l -> List.of("GREEN", "YELLOW", "RED").indexOf(l))).orElse("GREEN");
+        return new QualityReport(overall, checks);
+    }
+
+    private QualityReport.Check testability(SpecView spec) {
+        for (var r : spec.requirements()) {
+            if (r.scenarios().isEmpty())
+                return check("TESTABILITY", "Testbarkeit", "RED", "„" + r.title() + "“ hat noch kein Szenario.", r.id());
+            for (var s : r.scenarios())
+                if (blank(s.then()))
+                    return check("TESTABILITY", "Testbarkeit", "RED", "Im Szenario „" + s.title() + "“ fehlt das „Dann“.", s.id());
+        }
+        return check("TESTABILITY", "Testbarkeit", "GREEN", "Jede Anforderung hat mindestens ein vollständiges Szenario.", null);
+    }
+
+    private QualityReport.Check clarity(SpecView spec) {
+        List<String> found = new ArrayList<>();
+        UUID first = null;
+        for (var r : spec.requirements()) {
+            List<String> texts = Stream.concat(Stream.of(r.title(), r.text()),
+                    r.scenarios().stream().flatMap(s -> Stream.of(s.title(), s.given(), s.when(), s.then()))).toList();
+            for (String t : texts) {
+                for (String w : VAGUE) {
+                    Matcher m = Pattern.compile("(?iu)(?<![\\p{L}])" + Pattern.quote(w) + "(?![\\p{L}])").matcher(t == null ? "" : t);
+                    while (m.find()) { found.add(w); if (first == null) first = r.id(); }
+                }
+            }
+        }
+        if (found.isEmpty()) return check("CLARITY", "Eindeutigkeit", "GREEN", "Keine vagen Begriffe gefunden.", null);
+        String list = String.join(", ", new LinkedHashSet<>(found));
+        return check("CLARITY", "Eindeutigkeit", found.size() >= 3 ? "RED" : "YELLOW",
+                found.size() + " vage Begriffe: " + list + ". Besser messbar formulieren.", first);
+    }
+
+    private QualityReport.Check coverage(SpecView spec, List<DecisionView> decisions) {
+        Set<String> topics = new HashSet<>();
+        StringBuilder texts = new StringBuilder();
+        for (var r : spec.requirements()) {
+            texts.append(r.title()).append(' ').append(r.text()).append(' ');
+            r.scenarios().forEach(s -> s.decisionTopics().forEach(t -> topics.add(t.toLowerCase(Locale.ROOT))));
+        }
+        String all = texts.toString().toLowerCase(Locale.ROOT);
+        List<String> missing = decisions.stream().filter(d -> "DECIDED".equals(d.status()))
+                .map(DecisionView::topic)
+                .filter(t -> !topics.contains(t.toLowerCase(Locale.ROOT)) && !all.contains(t.toLowerCase(Locale.ROOT))).toList();
+        if (missing.isEmpty()) return check("COVERAGE", "Abdeckung", "GREEN", "Alle Entscheidungen finden sich in der Spec wieder.", null);
+        return check("COVERAGE", "Abdeckung", missing.size() >= 2 ? "RED" : "YELLOW",
+                "Ohne Bezug in der Spec: " + String.join(", ", missing) + ".", null);
+    }
+
+    private QualityReport.Check openPoints(List<DecisionView> decisions) {
+        long open = decisions.stream().filter(d -> "OPEN".equals(d.status())).count();
+        String level = open == 0 ? "GREEN" : open <= 2 ? "YELLOW" : "RED";
+        return check("OPEN_POINTS", "Offene Punkte", level, open == 0 ? "Keine offenen Punkte." : open + " offene Punkte.", null);
+    }
+
+    private QualityReport.Check edgeCases(int areasDone) {
+        String level = areasDone >= 6 ? "GREEN" : areasDone >= 4 ? "YELLOW" : "RED";
+        return check("EDGE_CASES", "Randfälle", level, areasDone + " von 6 Prüfbereichen abgeschlossen.", null);
+    }
+
+    private static QualityReport.Check check(String code, String label, String level, String reason, UUID anchor) {
+        return new QualityReport.Check(code, label, level, reason, anchor);
+    }
+    private static boolean blank(String s) { return s == null || s.isBlank(); }
+}
