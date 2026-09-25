@@ -46,6 +46,18 @@ public class StageService {
         return apply(w, to, personaId, reason);
     }
 
+    // Task 3 (acceptance-Modul): AcceptanceService.accept(...) muss vor dem Erfassen einer
+    // Abnahme prüfen, ob das zugehörige WorkItem gerade in Stage.IN_ACCEPTANCE ist (Brief:
+    // "spec.getWorkItem().getStage() != Stage.IN_ACCEPTANCE"). SpecVersion kennt aber nur
+    // getWorkItemId(): UUID, keine getWorkItem()-Assoziation, und WorkItemRepository ist
+    // feature-intern. Statt die ganze feature.infrastructure zu öffnen, ergänzt dieser
+    // Lesezugriff die bereits als @NamedInterface freigegebene StageService gezielt um genau
+    // diese eine Abfrage.
+    @Transactional(readOnly = true)
+    public Stage currentStage(UUID workItemId) {
+        return repo.findById(workItemId).orElseThrow(() -> new NotFoundException("Unbekanntes Feature.")).getStage();
+    }
+
     private WorkItemView apply(WorkItem w, Stage to, String personaId, String reason) {
         Stage from = w.getStage();
         w.moveTo(to);
