@@ -17,6 +17,9 @@ public class Responsibility {
             case IMPLEMENTATION -> List.of(Role.DEV);
             case DEV_TEST, STAGING -> List.of(Role.QA, Role.RE);
             case PRODUCTION -> List.of();
+            // Stufe-2-Stages (Gate 2, Demo, Release, Archiv) haben noch keine eigene
+            // Board-Zuständigkeit; das folgt mit den entsprechenden Stufe-2-Tasks.
+            case APPROVED, IN_DEMO, DEMO_DONE, IN_ACCEPTANCE, ACCEPTED, RELEASED, ARCHIVED -> List.of();
         };
     }
 }

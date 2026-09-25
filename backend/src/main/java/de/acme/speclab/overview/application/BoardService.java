@@ -19,6 +19,11 @@ public class BoardService {
     static final Map<Stage, String> LABELS = Map.of(Stage.DRAFT, "Entwurf", Stage.APPROVAL, "Freigabe",
             Stage.IMPLEMENTATION, "Umsetzung", Stage.DEV_TEST, "Dev-Test", Stage.STAGING, "Dev-Staging", Stage.PRODUCTION, "Production");
 
+    // Das Board zeigt weiterhin nur die sechs Stufe-1-Spalten. Die mit Stufe 2 hinzugekommenen
+    // Stage-Werte (Gate 2, Demo, Release, Archiv) bekommen ihre eigene Ansicht in späteren Tasks.
+    static final Stage[] BOARD_STAGES = { Stage.DRAFT, Stage.APPROVAL, Stage.IMPLEMENTATION,
+            Stage.DEV_TEST, Stage.STAGING, Stage.PRODUCTION };
+
     private final WorkItems items;
     private final Specs specs;
     private final Reviews reviews;
@@ -40,7 +45,7 @@ public class BoardService {
             case "INCIDENTS" -> w.type().equals("INCIDENT");
             default -> true;
         }).toList();
-        List<ColumnView> columns = Arrays.stream(Stage.values()).map(s -> new ColumnView(s.name(), LABELS.get(s), s.jiraStatus(),
+        List<ColumnView> columns = Arrays.stream(BOARD_STAGES).map(s -> new ColumnView(s.name(), LABELS.get(s), s.jiraStatus(),
                 shown.stream().filter(w -> w.stage() == s).sorted(Comparator.comparing(WorkItemView::key)).map(this::card).toList())).toList();
         int incidents = (int) all.stream().filter(w -> w.type().equals("INCIDENT")).count();
         return new BoardView(columns, new Counts(all.size(), all.size() - incidents, incidents), Instant.now().minusSeconds(120));

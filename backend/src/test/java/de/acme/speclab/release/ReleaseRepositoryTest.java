@@ -1,0 +1,76 @@
+package de.acme.speclab.release;
+
+import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.feature.domain.WorkItem;
+import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.release.domain.DemoPhase;
+import de.acme.speclab.release.domain.Release;
+import de.acme.speclab.release.infrastructure.DemoPhaseRepository;
+import de.acme.speclab.release.infrastructure.ReleaseRepository;
+import de.acme.speclab.spec.domain.SpecVersion;
+import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+// Hinweis: WorkItem hat keinen öffentlichen Konstruktor mit Feldern (nur die statische
+// Fabrikmethode fromTicket(...)); SpecVersion wird über (workItemId, versionNo) erzeugt,
+// nicht über (WorkItem, ...). Beides an die tatsächliche Stufe-1-Domäne angepasst,
+// die Testlogik selbst entspricht dem Vorgabe-Brief.
+@DataJpaTest
+@Import(TestcontainersConfig.class)
+class ReleaseRepositoryTest {
+    @Autowired ReleaseRepository releases;
+    @Autowired DemoPhaseRepository phases;
+    @Autowired WorkItemRepository workItems;
+    @Autowired SpecVersionRepository specs;
+    @Autowired TestEntityManager em;
+
+    private WorkItem newWorkItem(String key) {
+        return workItems.save(WorkItem.fromTicket(key, "Testkarte " + key, "Beschreibung", "FEATURE", "MEDIUM", "test-change", "lena"));
+    }
+
+    @Test void findsReleaseByWorkItemId() {
+        var item = newWorkItem("REL-TEST-1");
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+        releases.save(new Release(item, spec));
+
+        assertThat(releases.findByWorkItemId(item.getId())).isPresent();
+    }
+
+    @Test void cascadeDeletesPhases() {
+        var item = newWorkItem("REL-TEST-2");
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+        var release = releases.save(new Release(item, spec));
+        var phase = phases.save(new DemoPhase(release, DemoPhase.Phase.DESIGN_REVIEW));
+        var releaseId = release.getId();
+        var phaseId = phase.getId();
+
+        // Persistenzkontext leeren, bevor wir das Release löschen: sonst hängt "phase" als
+        // gemanagte Instanz weiter am (jetzt entfernten) Release und Hibernate meldet beim
+        // Flush eine "transient instance"-Inkonsistenz, obwohl die Löschung selbst korrekt
+        // über das DB-seitige ON DELETE CASCADE erfolgt.
+        em.flush();
+        em.clear();
+
+        releases.deleteById(releaseId);
+        em.flush();
+
+        assertThat(phases.findById(phaseId)).isEmpty();
+    }
+
+    @Test void findsPhasesByReleaseIdAndPhase() {
+        var item = newWorkItem("REL-TEST-3");
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+        var release = releases.save(new Release(item, spec));
+        var phase = phases.save(new DemoPhase(release, DemoPhase.Phase.BUILD));
+
+        assertThat(phases.findByReleaseIdAndPhase(release.getId(), DemoPhase.Phase.BUILD))
+                .isPresent()
+                .contains(phase);
+    }
+}
