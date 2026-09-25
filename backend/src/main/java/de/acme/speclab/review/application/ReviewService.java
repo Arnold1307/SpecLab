@@ -1,5 +1,6 @@
 package de.acme.speclab.review.application;
 
+import de.acme.speclab.approval.Gate1Approvals;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.review.ApprovalView;
@@ -31,11 +32,20 @@ public class ReviewService implements Reviews {
     private final Specs specs;
     private final Personas personas;
     private final ApplicationEventPublisher events;
+    // Stufe 2 (Task 2): optionaler Audit-Mitschnitt in die neue gate1_approval-Tabelle. Über
+    // Optional<Gate1Approvals> statt @Autowired(required = false) auf einem Feld, weil Spring
+    // Modulith Feld-Injection global verbietet ("Prefer constructor injection instead!") – bleibt
+    // aber genauso optional: review funktioniert unverändert, auch ganz ohne approval-Modul.
+    // Siehe task-2-brief.md, Abschnitt "ReviewService Integration": approval bleibt reine
+    // Audit-Ablage, review bleibt alleinige Quelle der Stage-Übergänge.
+    private final Optional<Gate1Approvals> gate1Approvals;
 
     public ReviewService(ApprovalRepository approvals, ReviewCommentRepository comments, ApprovalPolicy policy,
-                         Specs specs, Personas personas, ApplicationEventPublisher events) {
+                         Specs specs, Personas personas, ApplicationEventPublisher events,
+                         Optional<Gate1Approvals> gate1Approvals) {
         this.approvals = approvals; this.comments = comments; this.policy = policy;
         this.specs = specs; this.personas = personas; this.events = events;
+        this.gate1Approvals = gate1Approvals;
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +83,11 @@ public class ReviewService implements Reviews {
             throw new DomainRuleViolation("Bitte kurz beschreiben, was geändert werden soll.");
         approvals.saveAndFlush(changes ? Approval.requestChanges(vid, who.id(), who.role(), comment.trim())
                                        : Approval.approve(vid, who.id(), who.role(), comment));
+        if (!changes) {
+            // Stufe 2: jede einzelne RE/DEV-Freigabe zusätzlich in gate1_approval protokollieren
+            // (reine Audit-Ablage, kein erneuter Stage-Wechsel – siehe Gate1Approvals.recordAudit).
+            gate1Approvals.ifPresent(g -> g.recordAudit(vid, who.role(), who.id(), comment));
+        }
         switch (policy.outcome(approvals.findBySpecVersionIdOrderByAtAsc(vid))) {
             case CHANGES_REQUESTED -> events.publishEvent(new ChangesRequested(spec.workItemId(), vid, who.id(), comment.trim()));
             case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid));
