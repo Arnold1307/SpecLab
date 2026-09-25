@@ -10,10 +10,17 @@ import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.shared.Stage;
 import de.acme.speclab.shared.events.StageChanged;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
+// Task 2 (approval-Modul): systemMove(...) ist der einzige Weg, einen system-getriebenen
+// Stage-Wechsel auszulösen (StageTransition-Historie + StageChanged-Event inklusive). Der
+// WorkItems-Port (feature-Modul-Root) deckt das nicht ab (nur get/all/transitions/
+// updateStageHint). Statt das ganze feature.application-Package zu öffnen, wird hier gezielt nur
+// diese eine Klasse per typbezogenem @NamedInterface freigegeben (Spring Modulith 2.1+).
+@NamedInterface
 @Service
 @Transactional
 public class StageService {
