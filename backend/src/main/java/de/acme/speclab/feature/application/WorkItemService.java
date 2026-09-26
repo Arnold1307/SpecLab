@@ -71,7 +71,10 @@ public class WorkItemService implements WorkItems {
 
     @Override
     public void updateStageHint(UUID workItemId, String hint) {
-        repo.findById(workItemId).ifPresent(w -> w.hint(hint));
+        repo.findById(workItemId).ifPresent(w -> {
+            w.hint(hint);
+            repo.save(w);
+        });
     }
 
     WorkItem entity(String key) {

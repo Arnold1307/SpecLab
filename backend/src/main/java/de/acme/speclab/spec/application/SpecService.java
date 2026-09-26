@@ -184,7 +184,7 @@ public class SpecService implements Specs {
             old.supersedeAfterChanges();
             repo.saveAndFlush(old);
             return view(repo.save(next));
-        }).orElse(null);
+        }).orElseThrow(() -> new NotFoundException("Spec version not found"));
     }
 
     // ---- Specs (öffentlich) ----

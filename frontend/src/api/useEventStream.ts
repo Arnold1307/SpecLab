@@ -49,9 +49,13 @@ export function useEventStream<T>() {
         const { events, rest } = parseSse(buffer.replace(/\r\n/g, '\n'));
         buffer = rest;
         for (const e of events) {
-          if (e.event === 'status') setStatus((e.data as { text: string }).text);
+          if (e.event === 'status' && typeof e.data === 'object' && e.data !== null && 'text' in e.data) {
+            setStatus((e.data as { text: string }).text);
+          }
           if (e.event === 'message') return e.data as T;
-          if (e.event === 'error') throw toApiError(new Response(null, { status: (e.data as { status: number }).status }), e.data);
+          if (e.event === 'error' && typeof e.data === 'object' && e.data !== null && 'status' in e.data) {
+            throw toApiError(new Response(null, { status: (e.data as { status: number }).status }), e.data);
+          }
         }
         if (done) throw new ApiError(0, 'Verbindung unterbrochen', 'Die Verbindung wurde unterbrochen. Deine Antworten sind gespeichert – bitte erneut versuchen.');
       }
