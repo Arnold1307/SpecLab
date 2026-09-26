@@ -20,5 +20,11 @@ class ReviewOutcomeListener {
     }
 
     @EventListener
-    void on(ChangesRequested e) { specs.reviseAfterChanges(e.specVersionId()); }
+    void on(ChangesRequested e) {
+        try {
+            specs.reviseAfterChanges(e.specVersionId());
+        } catch (de.acme.speclab.shared.NotFoundException ignored) {
+            // Spec version may have been deleted or never existed in event sourcing scenarios
+        }
+    }
 }

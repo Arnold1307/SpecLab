@@ -32,6 +32,24 @@ export default function WorkshopTab() {
   const step = (session?.step ?? 'UNDERSTAND') as Step;
   const asking = step === 'UNDERSTAND' || step === 'CHALLENGE';
 
+  // Erste Frage bzw. erste Frage nach Schrittwechsel automatisch holen
+  useEffect(() => {
+    const next = async () => {
+      if (!sessionId) return;
+      try {
+        await stream.run(`/api/workshops/${sessionId}/next`);
+      } finally {
+        refetch();
+      }
+    };
+
+    if (!session || !editable || !asking || session.pendingQuestionId || stream.running) return;
+    const marker = `${session.id}-${session.step}-${session.messages?.length ?? 0}`;
+    if (autoStarted.current === marker) return;
+    autoStarted.current = marker;
+    next();
+  }, [session, editable, asking, stream.running, sessionId, refetch, stream]);
+
   async function next() {
     if (!sessionId) return;
     try {
@@ -40,15 +58,6 @@ export default function WorkshopTab() {
       refetch();
     }
   }
-
-  // Erste Frage bzw. erste Frage nach Schrittwechsel automatisch holen
-  useEffect(() => {
-    if (!session || !editable || !asking || session.pendingQuestionId || stream.running) return;
-    const marker = `${session.id}-${session.step}-${session.messages?.length ?? 0}`;
-    if (autoStarted.current === marker) return;
-    autoStarted.current = marker;
-    next();
-  }, [session, editable, asking, stream.running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function answer(text: string) {
     if (!sessionId || !session?.pendingQuestionId) return;

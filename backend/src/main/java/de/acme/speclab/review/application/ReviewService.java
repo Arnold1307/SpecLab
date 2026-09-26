@@ -81,15 +81,16 @@ public class ReviewService implements Reviews {
         boolean changes = "CHANGES_REQUESTED".equals(verdict);
         if (changes && (comment == null || comment.isBlank()))
             throw new DomainRuleViolation("Bitte kurz beschreiben, was geändert werden soll.");
-        approvals.saveAndFlush(changes ? Approval.requestChanges(vid, who.id(), who.role(), comment.trim())
-                                       : Approval.approve(vid, who.id(), who.role(), comment));
+        String trimmedComment = comment == null ? null : comment.trim();
+        approvals.saveAndFlush(changes ? Approval.requestChanges(vid, who.id(), who.role(), trimmedComment)
+                                       : Approval.approve(vid, who.id(), who.role(), trimmedComment));
         if (!changes) {
             // Stufe 2: jede einzelne RE/DEV-Freigabe zusätzlich in gate1_approval protokollieren
             // (reine Audit-Ablage, kein erneuter Stage-Wechsel – siehe Gate1Approvals.recordAudit).
-            gate1Approvals.ifPresent(g -> g.recordAudit(vid, who.role(), who.id(), comment));
+            gate1Approvals.ifPresent(g -> g.recordAudit(vid, who.role(), who.id(), trimmedComment));
         }
         switch (policy.outcome(approvals.findBySpecVersionIdOrderByAtAsc(vid))) {
-            case CHANGES_REQUESTED -> events.publishEvent(new ChangesRequested(spec.workItemId(), vid, who.id(), comment.trim()));
+            case CHANGES_REQUESTED -> events.publishEvent(new ChangesRequested(spec.workItemId(), vid, who.id(), trimmedComment));
             case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid));
             case PENDING -> { }
         }
