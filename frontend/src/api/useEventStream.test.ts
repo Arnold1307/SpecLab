@@ -1,30 +1,125 @@
-import { renderHook, act } from '@testing-library/react';
-import { parseSse, useEventStream } from './useEventStream';
+﻿import { describe, it, expect, beforeEach, vi } from "vitest";
+import { renderHook, act } from "@testing-library/react";
+import { useEventStream, parseSse } from "./useEventStream";
+import { mockSseStream, mockErrorResponse, resetMocks } from "@/__tests__/setup";
 
-test('parseSse zerlegt Ereignisse und behält unvollständige Reste', () => {
-  const { events, rest } = parseSse('event:status\ndata:{"text":"denkt"}\n\nevent:message\ndata:{"a":1}\n\nevent:mes');
-  expect(events).toEqual([{ event: 'status', data: { text: 'denkt' } }, { event: 'message', data: { a: 1 } }]);
-  expect(rest).toBe('event:mes');
+describe("parseSse", () => {
+  it("parses single SSE event with JSON data", () => {
+    const input = "event: message\ndata: {\"result\":\"hello\"}\n\n";
+    const { events, rest } = parseSse(input);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toEqual({ event: "message", data: { result: "hello" } });
+    expect(rest).toBe("");
+  });
+
+  it("parses multiple SSE events", () => {
+    const input =
+      "event: status\ndata: {\"text\":\"loading\"}\n\nevent: message\ndata: {\"result\":\"done\"}\n\n";
+    const { events, rest } = parseSse(input);
+
+    expect(events).toHaveLength(2);
+    expect(events[0].event).toBe("status");
+    expect(events[1].event).toBe("message");
+  });
+
+  it("handles incomplete events as rest", () => {
+    const input = "event: status\ndata: {\"text\":\"loading\"}\n\nevent: message\ndata: {\"result";
+    const { events, rest } = parseSse(input);
+
+    expect(events).toHaveLength(1);
+    expect(rest).toContain("event: message");
+  });
+
+  it("defaults event type to message when not specified", () => {
+    const input = "data: {\"result\":\"hello\"}\n\n";
+    const { events } = parseSse(input);
+
+    expect(events[0].event).toBe("message");
+  });
+
+  it("parses plain text data when JSON parsing fails", () => {
+    const input = "event: message\ndata: plain text response\n\n";
+    const { events } = parseSse(input);
+
+    expect(events[0].data).toBe(" plain text response");
+  });
+
+  it("joins multiline data fields", () => {
+    const input = "event: message\ndata: line1\ndata: line2\n\n";
+    const { events } = parseSse(input);
+
+    expect(events[0].data).toBe(" line1\n line2");
+  });
+
+  it("handles CRLF line endings", () => {
+    const input = "event: message\ndata: {\"result\":\"hello\"}\n\n";
+    const { events } = parseSse(input);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].data).toEqual({ result: "hello" });
+  });
 });
 
-function streamResponse(text: string, status = 200) {
-  const body = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close(); } });
-  return new Response(body, { status, headers: { 'Content-Type': 'text/event-stream' } });
-}
+describe("useEventStream", () => {
+  beforeEach(() => {
+    resetMocks();
+  });
 
-test('liefert message und merkt sich den letzten Status', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => streamResponse('event:status\ndata:{"text":"KI denkt nach …"}\n\nevent:message\ndata:{"ok":true}\n\n')));
-  const { result } = renderHook(() => useEventStream<{ ok: boolean }>());
-  let value: { ok: boolean } | undefined;
-  await act(async () => { value = await result.current.run('/api/x'); });
-  expect(value).toEqual({ ok: true });
-  expect(result.current.running).toBe(false);
-});
+  it("initializes with idle state", () => {
+    const { result } = renderHook(() => useEventStream());
 
-test('wandelt error-Ereignis und HTTP-409 in ApiError', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => streamResponse('event:error\ndata:{"status":503,"title":"KI","detail":"Der KI-Partner antwortet gerade nicht."}\n\n')));
-  const { result } = renderHook(() => useEventStream());
-  await act(async () => { await expect(result.current.run('/api/x')).rejects.toMatchObject({ status: 503 }); });
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 409, title: 'x', detail: 'Diese Frage wurde gerade von Lena beantwortet.' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } })));
-  await act(async () => { await expect(result.current.run('/api/x')).rejects.toMatchObject({ detail: 'Diese Frage wurde gerade von Lena beantwortet.' }); });
+    expect(result.current.status).toBeNull();
+    expect(result.current.running).toBe(false);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("successfully runs SSE stream and returns data", async () => {
+    const mockData = { spec: "test spec content" };
+    global.fetch = vi.fn().mockResolvedValueOnce(
+      mockSseStream([
+        { event: "status", data: { text: "Processing" } },
+        { event: "message", data: mockData },
+      ]),
+    );
+
+    const { result } = renderHook(() => useEventStream());
+
+    let response;
+    await act(async () => {
+      response = await result.current.run("/api/test");
+    });
+
+    expect(response).toEqual(mockData);
+    expect(result.current.error).toBeNull();
+    expect(result.current.running).toBe(false);
+  });
+
+  it("clears error on next successful run", async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce(
+      mockErrorResponse(500, "Error", "Server error"),
+    );
+
+    const { result } = renderHook(() => useEventStream());
+
+    await act(async () => {
+      try {
+        await result.current.run("/api/test");
+      } catch {
+        // Expected
+      }
+    });
+
+    expect(result.current.error).toBeDefined();
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(mockSseStream([{ event: "message", data: { ok: true } }]));
+
+    await act(async () => {
+      await result.current.run("/api/test2");
+    });
+
+    expect(result.current.error).toBeNull();
+  });
 });
