@@ -69,58 +69,48 @@ export function useEditDecision(id: string) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['session', id] }); qc.invalidateQueries({ queryKey: ['spec'] }); },
   });
 }
-export function useDeleteDecision(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (decisionId: string) =>
-      unwrap<void>(api.DELETE('/api/workshops/{id}/decisions/{decisionId}', { params: { path: { id, decisionId } } })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['session', id] }); qc.invalidateQueries({ queryKey: ['spec'] }); },
-  });
-}
-export function useSendMessage(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (text: string) =>
-      unwrap<T.TurnResult>(api.POST('/api/workshops/{id}/messages', { params: { path: { id } }, body: { text } })),
-    onSuccess: (turn) => {
-      qc.invalidateQueries({ queryKey: ['session', id] });
-      qc.invalidateQueries({ queryKey: ['spec'] });
-      return turn;
-    },
-  });
-}
-export function useGenerateSpec(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => unwrap<T.SpecView>(api.POST('/api/workshops/{id}/generate-spec', { params: { path: { id } } })),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-}
 
 // ---- Spec ----
 export const useSpec = (key: string) =>
-  useQuery({ queryKey: ['spec', key], queryFn: () => unwrap<T.SpecView>(api.GET('/api/work-items/{key}/spec', { params: { path: { key } } })) });
-export const useQualityReport = (vid: string) =>
-  useQuery({ queryKey: ['quality', vid], queryFn: () => unwrap<T.QualityReport>(api.GET('/api/specs/{vid}/quality', { params: { path: { vid } } })) });
-export function useUpdateSpec(vid: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (markdown: string) => unwrap<T.SpecView>(api.PUT('/api/specs/{vid}', { params: { path: { vid } }, body: { markdown } })),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-}
-export function useSubmitSpec(vid: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } } })),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-}
+  useQuery({ queryKey: ['spec', key], retry: false,
+    queryFn: () => unwrap<T.SpecView>(api.GET('/api/work-items/{key}/spec', { params: { path: { key } } })) });
+export const useSpecVersion = (vid: string | undefined) =>
+  useQuery({ queryKey: ['spec-version', vid], enabled: !!vid,
+    queryFn: () => unwrap<T.SpecView>(api.GET('/api/specs/{vid}', { params: { path: { vid: vid! } } })) });
+export const useSpecFiles = (vid: string | undefined, enabled: boolean) =>
+  useQuery({ queryKey: ['spec-files', vid], enabled: !!vid && enabled,
+    queryFn: () => unwrap<T.RepoFile[]>(api.GET('/api/specs/{vid}/files', { params: { path: { vid: vid! } } })) });
+export const useQuality = (vid: string | undefined) =>
+  useQuery({ queryKey: ['quality', vid], enabled: !!vid,
+    queryFn: () => unwrap<T.QualityReport>(api.GET('/api/specs/{vid}/quality', { params: { path: { vid: vid! } } })) });
 
-// ---- Review ----
-export const useReview = (vid: string) =>
-  useQuery({ queryKey: ['review', vid], queryFn: () => unwrap<T.ReviewView>(api.GET('/api/specs/{vid}/review', { params: { path: { vid } } })) });
-function useReviewMutation<V, R>(fn: (v: V) => Promise<R>) {
+function useSpecMutation<V>(fn: (v: V) => Promise<T.SpecView>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => {
+    qc.invalidateQueries({ queryKey: ['spec'] }); qc.invalidateQueries({ queryKey: ['spec-version'] });
+    qc.invalidateQueries({ queryKey: ['quality'] }); qc.invalidateQueries({ queryKey: ['spec-files'] });
+    qc.invalidateQueries({ queryKey: ['work-item'] }); qc.invalidateQueries({ queryKey: ['board'] });
+  } });
+}
+export type ScenarioInput = { requirementId: string; title: string; given: string; when: string; then: string };
+export const useScenarioSave = (vid: string) => useSpecMutation((v: ScenarioInput & { id?: string }) => v.id
+  ? unwrap<T.SpecView>(api.PUT('/api/specs/{vid}/scenarios/{sid}', { params: { path: { vid, sid: v.id } }, body: v }))
+  : unwrap<T.SpecView>(api.POST('/api/specs/{vid}/scenarios', { params: { path: { vid } }, body: v })));
+export const useScenarioDelete = (vid: string) => useSpecMutation((sid: string) =>
+  unwrap<T.SpecView>(api.DELETE('/api/specs/{vid}/scenarios/{sid}', { params: { path: { vid, sid } } })));
+export const useTaskSave = (vid: string) => useSpecMutation((v: { id?: string; text: string; done: boolean }) => v.id
+  ? unwrap<T.SpecView>(api.PUT('/api/specs/{vid}/tasks/{tid}', { params: { path: { vid, tid: v.id } }, body: { text: v.text, done: v.done } }))
+  : unwrap<T.SpecView>(api.POST('/api/specs/{vid}/tasks', { params: { path: { vid } }, body: { text: v.text, done: false } })));
+export const useTaskDelete = (vid: string) => useSpecMutation((tid: string) =>
+  unwrap<T.SpecView>(api.DELETE('/api/specs/{vid}/tasks/{tid}', { params: { path: { vid, tid } } })));
+export const useSubmitSpec = (vid: string) => useSpecMutation((confirmWarnings: boolean) =>
+  unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } }, body: { confirmWarnings } })));
+
+// ---- Freigabe ----
+export const useReview = (vid: string | undefined) =>
+  useQuery({ queryKey: ['review', vid], enabled: !!vid, refetchInterval: 5_000,
+    queryFn: () => unwrap<T.ReviewView>(api.GET('/api/specs/{vid}/review', { params: { path: { vid: vid! } } })) });
+function useReviewMutation<V>(fn: (v: V) => Promise<T.ReviewView>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries() });
 }
@@ -138,5 +128,6 @@ export function useResetDemo() {
   return useMutation({ mutationFn: () => unwrap<void>(api.POST('/api/demo/reset')), onSuccess: () => qc.invalidateQueries() });
 }
 
-// ---- Workflow Engine ----
+// ---- Workflow Engine & Stufe 2 ----
 export * from './workflowHooks';
+export * from './stufe2Hooks';

@@ -6,11 +6,16 @@ import BoardPage from '@/pages/BoardPage';
 import WorkflowBoardPage from '@/pages/WorkflowBoardPage';
 import DemoPage from '@/pages/DemoPage';
 import ComingSoonPage from '@/pages/ComingSoonPage';
+import AcceptancesPage from '@/pages/AcceptancesPage';
+import AskCodePage from '@/pages/AskCodePage';
+import VersionsPage from '@/pages/VersionsPage';
 import WorkItemLayout from '@/pages/workitem/WorkItemLayout';
 import OverviewTab from '@/pages/workitem/OverviewTab';
 import WorkshopTab from '@/pages/workitem/WorkshopTab';
 import SpecTab from '@/pages/workitem/SpecTab';
 import ReviewTab from '@/pages/workitem/ReviewTab';
+import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
+import ReleaseTab from '@/pages/workitem/ReleaseTab';
 
 export const router = createBrowserRouter([
   {
@@ -29,12 +34,14 @@ export const router = createBrowserRouter([
           { path: 'werkstatt', element: <WorkshopTab /> },
           { path: 'spec', element: <SpecTab /> },
           { path: 'freigabe', element: <ReviewTab /> },
+          { path: 'abnahme', element: <AcceptanceTab /> },
+          { path: 'release', element: <ReleaseTab /> },
         ],
       },
       { path: '/freigaben', element: <WorkflowBoardPage /> },
-      { path: '/abnahmen', element: <ComingSoonPage title="Abnahmen" stage={2} /> },
-      { path: '/code', element: <ComingSoonPage title="Frag den Code" stage={2} /> },
-      { path: '/versionen', element: <ComingSoonPage title="Versionen" stage={2} /> },
+      { path: '/abnahmen', element: <AcceptancesPage /> },
+      { path: '/code', element: <AskCodePage /> },
+      { path: '/versionen', element: <VersionsPage /> },
       { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
       { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
       { path: '/demo', element: <DemoPage /> },

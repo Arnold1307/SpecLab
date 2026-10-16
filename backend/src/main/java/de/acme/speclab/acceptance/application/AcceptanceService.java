@@ -1,5 +1,6 @@
 package de.acme.speclab.acceptance.application;
 
+import de.acme.speclab.acceptance.Acceptances;
 import de.acme.speclab.acceptance.api.AcceptanceView;
 import de.acme.speclab.acceptance.domain.Acceptance;
 import de.acme.speclab.acceptance.infrastructure.AcceptanceRepository;
@@ -18,19 +19,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-// Hinweis zu den Abweichungen vom task-3-brief.md-Codebeispiel (siehe task-3-report.md für
-// Details): StageService.transitionTo(...) existiert nicht - der tatsächliche system-getriebene
-// Stage-Wechsel heißt StageService.systemMove(workItemId, to, personaId, reason). SpecVersion hat
-// kein getWorkItem(), nur getWorkItemId(); die Prüfung "ist die Spec in IN_ACCEPTANCE" läuft
-// deshalb über die neu ergänzte StageService.currentStage(workItemId). Die Persona kommt an der
-// REST-Grenze nur als PersonaView (X-Persona-Header) herein, nicht als gemanagte JPA-Entity -
-// accept(UUID, Role, String, String)/requestRetest(UUID, Role, String, String) lösen Spec-Version
-// und Person deshalb selbst über EntityManager.getReference auf (beide Typen sind über
-// @NamedInterface("domain") aus den jeweiligen Modulen freigegeben) - exakt dasselbe Muster wie
-// ApprovalService in Task 2.
 @Service
 @Transactional
-public class AcceptanceService {
+public class AcceptanceService implements Acceptances {
     private final AcceptanceRepository acceptances;
     private final StageService stages;
     private final EntityManager em;
@@ -79,9 +70,15 @@ public class AcceptanceService {
         acceptance.setRetestReason(reason);
         acceptances.save(acceptance);
 
-        // Spec zurück zu DEMO_DONE, Demo kann neu starten - bewusst ohne vorherige Stage-Prüfung
-        // (anders als accept()): requestRetest() kann aus jeder Stage heraus aufgerufen werden.
         stages.systemMove(spec.getWorkItemId(), Stage.DEMO_DONE, persona.getId(), reason);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasPersonaAccepted(UUID specVersionId, String personaId) {
+        return acceptances.findBySpecVersionIdAndPersonaId(specVersionId, personaId)
+                .map(a -> a.getStatus() == Acceptance.Status.ACCEPTED)
+                .orElse(false);
     }
 
     private void checkGate2Complete(SpecVersion spec, Persona triggeredBy) {
@@ -101,9 +98,6 @@ public class AcceptanceService {
         return acceptances.findBySpecVersionId(spec.getId());
     }
 
-    /** Für die REST-Schicht: mappt bereits hier auf DTOs, weil open-in-view=false ist
-        (application.yml) - außerhalb dieser @Transactional-Methode wäre acceptance.getPersona()
-        eine LazyInitializationException. */
     @Transactional(readOnly = true)
     public List<AcceptanceView> acceptancesFor(UUID specVersionId) {
         return acceptances.findBySpecVersionId(specVersionId).stream().map(AcceptanceView::from).toList();
