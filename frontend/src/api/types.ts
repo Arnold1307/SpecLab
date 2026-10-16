@@ -31,3 +31,5 @@ export type CommentView = S['CommentView'];
 export type DemoStatus = S['DemoStatus'];
 export type Stage = 'DRAFT' | 'APPROVAL' | 'IMPLEMENTATION' | 'DEV_TEST' | 'STAGING' | 'PRODUCTION';
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
+
+export * from './workflowTypes';
