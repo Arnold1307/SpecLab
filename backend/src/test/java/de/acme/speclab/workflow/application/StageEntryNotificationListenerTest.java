@@ -2,8 +2,8 @@ package de.acme.speclab.workflow.application;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.feature.domain.WorkItem;
-import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
@@ -21,7 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Spec 7: entering a stage with notifications notifies its approvers, after commit. Runs against real
 // PostgreSQL without a surrounding test transaction. Personas (V2 seed): tom DEV, paul PO.
+// The feature.* imports are required: workflow_instances.work_item_id has an FK to work_item (V4), so a
+// real work item row must exist. WorkflowServiceTest and WorkflowEventListenerTest seed data the same way.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @RecordApplicationEvents
@@ -59,6 +64,8 @@ class StageEntryNotificationListenerTest {
     @Autowired WorkflowService service;
     @Autowired ApprovalService approvals;
     @Autowired StageEntryNotificationListener listener;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired ApplicationEvents publishedEvents;
 
     @Test
     void shouldNotifyApproversOnceAfterSuccessfulEntryIntoStageWithNotifications() {
@@ -76,6 +83,9 @@ class StageEntryNotificationListenerTest {
         assertThat(notificationsFor(instance.getId())).hasSize(4);
     }
 
+    // Discriminates the publish-before-check case: the refusal must happen before WorkflowStageChanged is
+    // published, and no notification may exist. (With the listener removed this still passes, because a
+    // refused move publishes nothing. The publish assertion is what catches a publish-before-gate bug.)
     @Test
     void shouldNotNotifyForRefusedTransition() {
         var instance = newInstance(PROPOSAL_TEMPLATE, "proposal");
@@ -84,6 +94,25 @@ class StageEntryNotificationListenerTest {
         assertThatThrownBy(() -> service.transitionStage(instance.getId(), "approved", TriggeredBy.USER))
                 .isInstanceOf(DomainRuleViolation.class);
 
+        assertThat(publishedEvents.stream(WorkflowStageChanged.class)).isEmpty();
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("proposal");
+        assertThat(notificationsFor(instance.getId())).isEmpty();
+    }
+
+    // AFTER_COMMIT discriminator: the transition is published inside the source transaction, which then rolls
+    // back. Nothing may be notified. A listener that runs in the source transaction and commits its own
+    // notification rows would leave NotificationSent rows behind and fail here.
+    @Test
+    void shouldNotNotifyWhenSourceTransactionRollsBack() {
+        var instance = newInstance(PROPOSAL_TEMPLATE, "draft");
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            service.transitionStage(instance.getId(), "proposal", TriggeredBy.USER);
+            assertThat(publishedEvents.stream(WorkflowStageChanged.class)).hasSize(1);
+            status.setRollbackOnly();
+        });
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("draft");
         assertThat(notificationsFor(instance.getId())).isEmpty();
     }
 
