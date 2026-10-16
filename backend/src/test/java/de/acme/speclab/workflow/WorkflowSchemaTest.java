@@ -74,6 +74,15 @@ class WorkflowSchemaTest {
         assertThat(indexExists("idx_workflow_events_created_at")).isTrue();
     }
 
+    @Test
+    void shouldSeedDefaultTemplatesAndDemoInstances() {
+        Integer templateCount = jdbc.sql("SELECT COUNT(*) FROM workflow_templates").query(Integer.class).single();
+        assertThat(templateCount).isGreaterThanOrEqualTo(4);
+
+        Integer instanceCount = jdbc.sql("SELECT COUNT(*) FROM workflow_instances").query(Integer.class).single();
+        assertThat(instanceCount).isGreaterThanOrEqualTo(3);
+    }
+
     private boolean tableExists(String tableName) {
         Integer count = jdbc.sql(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?")

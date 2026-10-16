@@ -83,7 +83,8 @@ class WorkflowRepositoriesTest {
                 .containsExactly(older.getId(), newer.getId());
 
         var inDraftOrReview = instanceRepo.findByCurrentStageIn(List.of("draft", "review"));
-        assertThat(inDraftOrReview).hasSize(3);
+        assertThat(inDraftOrReview).extracting(WorkflowInstance::getId)
+                .contains(older.getId(), newer.getId());
     }
 
     @Test
@@ -104,12 +105,12 @@ class WorkflowRepositoriesTest {
         var templateId = templateRepo.save(newTemplate("approvals-by-persona", Instant.now())).getId();
         var instance = instanceRepo.save(newInstance(templateId, "WF-TEST-6", "proposal", Instant.now()));
 
-        approvalRepo.save(new ApprovalDecision(null, instance.getId(), "tom",
+        approvalRepo.save(new ApprovalDecision(null, instance.getId(), "lena",
                 ApprovalDecision.Decision.REJECTED, "Old", Instant.parse("2026-04-01T10:00:00Z"), Instant.now()));
-        approvalRepo.save(new ApprovalDecision(null, instance.getId(), "tom",
+        approvalRepo.save(new ApprovalDecision(null, instance.getId(), "lena",
                 ApprovalDecision.Decision.APPROVED, "New", Instant.parse("2026-04-02T10:00:00Z"), Instant.now()));
 
-        var decisions = approvalRepo.findByPersonaIdOrderByDecidedAtDesc("tom");
+        var decisions = approvalRepo.findByPersonaIdOrderByDecidedAtDesc("lena");
         assertThat(decisions).extracting(ApprovalDecision::getComment).containsExactly("New", "Old");
     }
 

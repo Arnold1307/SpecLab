@@ -92,13 +92,33 @@ class WorkflowApiTest {
 
     @BeforeEach
     void setup() {
-        template = templates.save(new WorkflowTemplate(
-                null, "standard-approval", "Standard Approval Flow", "1.0",
-                STANDARD_TEMPLATE_JSON, Instant.now(), Instant.now()));
+        template = templates.findByTemplateKey("standard-approval")
+                .map(existing -> templates.save(new WorkflowTemplate(
+                        existing.getId(), "standard-approval", "Standard Approval Flow", "1.0",
+                        STANDARD_TEMPLATE_JSON, existing.getCreatedAt(), Instant.now())))
+                .orElseGet(() -> templates.save(new WorkflowTemplate(
+                        null, "standard-approval", "Standard Approval Flow", "1.0",
+                        STANDARD_TEMPLATE_JSON, Instant.now(), Instant.now())));
+
         workItem = workItems.get("PROJ-365");
-        instance = instances.save(new WorkflowInstance(
-                null, workItem.id(), template.getId(), "proposal",
-                Instant.now(), Instant.now(), Instant.now()));
+
+        instance = instances.findByWorkItemId(workItem.id())
+                .map(existing -> {
+                    decisions.deleteAll(decisions.findByWorkflowInstanceId(existing.getId()));
+                    events.deleteAll(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(existing.getId()));
+                    return instances.save(new WorkflowInstance(
+                            existing.getId(), workItem.id(), template.getId(), "proposal",
+                            Instant.now(), existing.getCreatedAt(), Instant.now()));
+                })
+                .orElseGet(() -> instances.save(new WorkflowInstance(
+                        null, workItem.id(), template.getId(), "proposal",
+                        Instant.now(), Instant.now(), Instant.now())));
+
+        instances.findByWorkItemId(workItems.get("PROJ-362").id()).ifPresent(inst -> {
+            decisions.deleteAll(decisions.findByWorkflowInstanceId(inst.getId()));
+            events.deleteAll(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(inst.getId()));
+            instances.delete(inst);
+        });
     }
 
     // --- Templates Endpoints ---
@@ -133,18 +153,18 @@ class WorkflowApiTest {
     void createTemplateSuccess() throws Exception {
         String body = """
                 {
-                  "templateKey": "fast-track",
-                  "name": "Fast Track",
+                  "templateKey": "custom-track",
+                  "name": "Custom Track",
                   "version": "1.0",
-                  "definition": "{\\"id\\":\\"fast-track\\",\\"name\\":\\"Fast Track\\",\\"version\\":\\"1.0\\",\\"stages\\":[{\\"id\\":\\"draft\\",\\"name\\":\\"Draft\\",\\"approvers\\":[],\\"requiredApprovals\\":0}]}"
+                  "definition": "{\\"id\\":\\"custom-track\\",\\"name\\":\\"Custom Track\\",\\"version\\":\\"1.0\\",\\"stages\\":[{\\"id\\":\\"draft\\",\\"name\\":\\"Draft\\",\\"approvers\\":[],\\"requiredApprovals\\":0}]}"
                 }
                 """;
 
         mvc.perform(post("/api/workflows/templates").header("X-Persona", "lena")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.templateKey").value("fast-track"))
-                .andExpect(jsonPath("$.name").value("Fast Track"));
+                .andExpect(jsonPath("$.templateKey").value("custom-track"))
+                .andExpect(jsonPath("$.name").value("Custom Track"));
     }
 
     @Test

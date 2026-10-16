@@ -10,6 +10,8 @@ import de.acme.speclab.integration.TicketView;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.events.WorkItemCreated;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.text.Normalizer;
@@ -25,9 +27,10 @@ public class WorkItemService implements WorkItems {
     private final WorkItemRepository repo;
     private final StageTransitionRepository transitions;
     private final TicketSystem tickets;
+    private final ApplicationEventPublisher events;
 
-    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets) {
-        this.repo = repo; this.transitions = transitions; this.tickets = tickets;
+    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets, ApplicationEventPublisher events) {
+        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events;
     }
 
     public WorkItemView createFromTicket(String ticketKey, PersonaView who) {
@@ -38,6 +41,9 @@ public class WorkItemService implements WorkItems {
                 t.priority(), changeName(t.title()), who.id()));
         transitions.save(new StageTransition(w.getId(), who.id(), null, w.getStage(), "Aus " + t.key() + " angelegt"));
         tickets.link(t.key());
+        if (events != null) {
+            events.publishEvent(new WorkItemCreated(w.getId(), w.getKey(), w.getCategory(), who.id()));
+        }
         return w.view();
     }
 

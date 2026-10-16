@@ -3,6 +3,7 @@ package de.acme.speclab.workflow.api;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.workflow.api.WorkflowDtos.*;
 import de.acme.speclab.workflow.application.ApprovalService;
+import de.acme.speclab.workflow.application.WorkflowJiraSyncService;
 import de.acme.speclab.workflow.application.WorkflowQueryService;
 import de.acme.speclab.workflow.application.WorkflowService;
 import de.acme.speclab.workflow.application.WorkflowViews.*;
@@ -10,6 +11,7 @@ import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -21,15 +23,18 @@ public class WorkflowController {
     private final WorkflowQueryService queryService;
     private final WorkflowService workflowService;
     private final ApprovalService approvalService;
+    private final WorkflowJiraSyncService jiraSyncService;
     private final CurrentPersona currentPersona;
 
     public WorkflowController(WorkflowQueryService queryService,
                               WorkflowService workflowService,
                               @Qualifier("workflowApprovalService") ApprovalService approvalService,
+                              WorkflowJiraSyncService jiraSyncService,
                               CurrentPersona currentPersona) {
         this.queryService = queryService;
         this.workflowService = workflowService;
         this.approvalService = approvalService;
+        this.jiraSyncService = jiraSyncService;
         this.currentPersona = currentPersona;
     }
 
@@ -123,5 +128,30 @@ public class WorkflowController {
                 ? personaId
                 : (currentPersona != null && currentPersona.get() != null ? currentPersona.get().id() : null);
         return queryService.getBoard(filter, effectivePersonaId);
+    }
+
+    // JIRA incoming status sync
+    @PostMapping("/api/workflows/jira/sync")
+    public Map<String, Object> syncFromJira(@Valid @RequestBody JiraSyncRequest request) {
+        boolean transitioned = jiraSyncService.syncFromJira(request.ticketKey(), request.status());
+        return Map.of(
+                "ticketKey", request.ticketKey(),
+                "status", request.status(),
+                "transitioned", transitioned
+        );
+    }
+
+    @PostMapping({"/api/features/{featureId}/workflow/jira-sync", "/api/work-items/{featureId}/workflow/jira-sync"})
+    public Map<String, Object> syncFromJiraFeature(@PathVariable String featureId,
+                                                  @Valid @RequestBody JiraSyncRequest request) {
+        String key = request.ticketKey() != null && !request.ticketKey().isBlank()
+                ? request.ticketKey()
+                : featureId;
+        boolean transitioned = jiraSyncService.syncFromJira(key, request.status());
+        return Map.of(
+                "ticketKey", key,
+                "status", request.status(),
+                "transitioned", transitioned
+        );
     }
 }

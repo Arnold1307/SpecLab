@@ -8,8 +8,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -33,7 +36,7 @@ public class TemplateService {
     private final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     private final String locationPattern;
 
-    public TemplateService(@Value("classpath:workflows/*.json") String locationPattern) {
+    public TemplateService(@Value("${speclab.workflows.location-pattern:classpath:workflows/*.json}") String locationPattern) {
         this.locationPattern = locationPattern;
     }
 
@@ -64,6 +67,28 @@ public class TemplateService {
             }
         }
         return List.copyOf(templates);
+    }
+
+    public Map<String, String> loadBuiltInRaw() {
+        Resource[] resources;
+        try {
+            resources = resolver.getResources(locationPattern);
+        } catch (FileNotFoundException e) {
+            return Map.of();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot resolve workflow templates at " + locationPattern, e);
+        }
+        var map = new LinkedHashMap<String, String>();
+        for (Resource resource : resources) {
+            try {
+                String content = resource.getContentAsString(StandardCharsets.UTF_8);
+                WorkflowTemplateDefinition def = parse(content);
+                map.put(def.id(), content);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot read workflow template " + resource.getFilename(), e);
+            }
+        }
+        return Collections.unmodifiableMap(map);
     }
 
     public WorkflowTemplateDefinition parse(String json) {

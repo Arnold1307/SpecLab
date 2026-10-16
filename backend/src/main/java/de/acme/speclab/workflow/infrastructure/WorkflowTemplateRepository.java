@@ -10,5 +10,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface WorkflowTemplateRepository extends JpaRepository<WorkflowTemplate, UUID> {
     Optional<WorkflowTemplate> findByTemplateKey(String templateKey);
+    boolean existsByTemplateKey(String templateKey);
     List<WorkflowTemplate> findByOrderByCreatedAtDesc();
 }
