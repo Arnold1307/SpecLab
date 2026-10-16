@@ -29,4 +29,8 @@ public final class WorkflowDtos {
 
     public record StartWorkflowRequest(
             @NotBlank(message = "templateKey must not be blank") String templateKey) {}
+
+    public record JiraSyncRequest(
+            String ticketKey,
+            @NotBlank(message = "status must not be blank") String status) {}
 }

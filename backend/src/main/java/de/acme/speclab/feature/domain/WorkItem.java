@@ -49,6 +49,9 @@ public class WorkItem {
 
     public UUID getId() { return id; }
     public String getKey() { return key; }
+    public String getCategory() { return category; }
+    public String getPriority() { return priority; }
+    public String getTitle() { return title; }
     public Stage getStage() { return stage; }
 
     public WorkItemView view() {
