@@ -117,6 +117,9 @@ public class TemplateService {
             }
         }
         if (approvers.isEmpty()) {
+            if (stage.getRequiredApprovals() > 0) {
+                throw new DomainRuleViolation("Stage '" + stage.getId() + "': requiredApprovals must be 0 when no approvers are listed");
+            }
             return;
         }
         if (stage.getRequiredApprovals() < 1) {

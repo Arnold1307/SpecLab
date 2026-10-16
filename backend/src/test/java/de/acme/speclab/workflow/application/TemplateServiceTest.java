@@ -56,7 +56,17 @@ class TemplateServiceTest {
             .isInstanceOf(DomainRuleViolation.class)
             .hasMessageContaining("duplicate-stage-id.json")
             .hasMessageContaining("draft")
-            .hasCause(new DomainRuleViolation("Duplicate stage id: draft"));
+            .hasCauseInstanceOf(DomainRuleViolation.class)
+            .satisfies(e -> assertThat(e.getCause()).hasMessage("Duplicate stage id: draft"));
+    }
+
+    @Test
+    void shouldRejectPositiveRequiredApprovalsWithoutApprovers() {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "requiredApprovals": 2}]}
+            """))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessage("Stage 'proposal': requiredApprovals must be 0 when no approvers are listed");
     }
 
     @Test
