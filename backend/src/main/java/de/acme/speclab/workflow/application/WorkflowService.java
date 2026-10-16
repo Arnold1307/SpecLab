@@ -2,7 +2,6 @@ package de.acme.speclab.workflow.application;
 
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
-import de.acme.speclab.workflow.domain.ApprovalDecision;
 import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
@@ -15,6 +14,7 @@ import de.acme.speclab.workflow.infrastructure.WorkflowEventRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -72,10 +72,11 @@ public class WorkflowService {
             throw new DomainRuleViolation("A gate override must be triggered by USER");
         }
         WorkflowInstance instance = lock(workflowInstanceId);
-        if (!force && isPausedForRejection(instance)) {
+        boolean paused = isPausedForRejection(instance);
+        if (paused && !force) {
             throw new DomainRuleViolation("Workflow is paused for rejection; re-submit or use an override");
         }
-        move(instance, targetStageId, triggeredBy, force, false, null);
+        move(instance, targetStageId, triggeredBy, force, false, paused, Map.of());
     }
 
     // Re-submit after a rejection (spec §8.1): re-enters the template's first stage with approvers as a
@@ -93,11 +94,12 @@ public class WorkflowService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Template of instance " + instance.getId() + " has no stage with approvers to re-submit to"))
                 .getId();
-        move(instance, target, TriggeredBy.USER, false, true, Map.of("reason", "resubmit"));
+        move(instance, target, TriggeredBy.USER, false, true, false, Map.of("reason", "resubmit"));
     }
 
-    // Derived, not stored (ruling): paused when the latest decision in the current stage is REJECTED.
-    // A transition resets stage_entered_at, so decisions from earlier stage entries never count.
+    // Derived, not stored: paused while any REJECTED decision exists in the current stage. Only a
+    // re-entry clears it, because re-entry resets stage_entered_at and puts the rejection out of scope.
+    // A later APPROVED from another persona does not clear it.
     @Transactional(readOnly = true)
     public boolean isPausedForRejection(UUID workflowInstanceId) {
         WorkflowInstance instance = instances.findById(workflowInstanceId)
@@ -106,17 +108,16 @@ public class WorkflowService {
     }
 
     private boolean isPausedForRejection(WorkflowInstance instance) {
-        return decisions.findFirstByWorkflowInstanceIdAndDecidedAtGreaterThanEqualOrderByDecidedAtDesc(
-                        instance.getId(), instance.getStageEnteredAt())
-                .map(ApprovalDecision::getDecision)
-                .map(decision -> decision == Decision.REJECTED)
-                .orElse(false);
+        return decisions.existsByWorkflowInstanceIdAndDecisionAndDecidedAtGreaterThanEqual(
+                instance.getId(), Decision.REJECTED, instance.getStageEnteredAt());
     }
 
-    // Runs the gate check, state update, audit row and event publication for one locked instance.
+    // Runs the checks, state update, audit row and event publication for one locked instance.
     // Every refusal throws before anything is written, so a refused transition leaves no trace.
+    // Rules: leaving a stage with approvers needs its gate met; a forward move may only go to the next
+    // stage; a forced move that overrides any of these (or a pause) writes GateOverridden.
     private void move(WorkflowInstance instance, String targetStageId, TriggeredBy triggeredBy, boolean force,
-                      boolean reentry, Map<String, Object> extraDetails) {
+                      boolean reentry, boolean pauseOverridden, Map<String, Object> extraDetails) {
         var stages = definition(instance).stages();
         String fromStageId = instance.getCurrentStage();
         int from = indexOf(stages, fromStageId, instance);
@@ -125,28 +126,43 @@ public class WorkflowService {
             throw new DomainRuleViolation("Workflow is already in stage '" + targetStageId + "'");
         }
 
-        String eventType = EVENT_STAGE_CHANGED;
-        Map<String, Object> details = extraDetails != null ? extraDetails : Map.of();
-        if (to > from && hasApprovers(stages.get(from))) {
+        boolean jump = to > from + 1;
+        if (jump && !force) {
+            throw new DomainRuleViolation("Stage '" + fromStageId + "' may only advance to the next stage, not '"
+                    + targetStageId + "'");
+        }
+        var details = new LinkedHashMap<String, Object>(extraDetails);
+        boolean gateOverridden = false;
+        if (from != to && hasApprovers(stages.get(from))) {
             var gate = approvals.checkApprovalGate(instance.getId());
             if (!gate.met()) {
                 if (!force) {
                     throw new DomainRuleViolation("Gate of stage '" + fromStageId + "' not met: "
                             + gate.approvedCount() + " of " + gate.requiredApprovals() + " approvals");
                 }
-                eventType = EVENT_GATE_OVERRIDDEN;
-                details = Map.of("gateStage", fromStageId,
-                        "requiredApprovals", gate.requiredApprovals(),
-                        "approvedCount", gate.approvedCount(),
-                        "forced", true);
+                gateOverridden = true;
+                details.put("gateStage", fromStageId);
+                details.put("requiredApprovals", gate.requiredApprovals());
+                details.put("approvedCount", gate.approvedCount());
             }
+        }
+        if (jump) {
+            details.put("skippedStages", stages.subList(from + 1, to).stream().map(WorkflowStage::getId).toList());
+        }
+        if (pauseOverridden) {
+            details.put("pauseOverridden", true);
+        }
+        boolean overridden = force && (gateOverridden || jump || pauseOverridden);
+        if (overridden) {
+            details.put("forced", true);
         }
 
         Instant now = Instant.now();
         instance.setCurrentStage(targetStageId, now);
         instances.saveAndFlush(instance);
-        events.save(new WorkflowEvent(null, instance.getId(), eventType, fromStageId, targetStageId,
-                triggeredBy, toJson(details), now));
+        events.save(new WorkflowEvent(null, instance.getId(),
+                overridden ? EVENT_GATE_OVERRIDDEN : EVENT_STAGE_CHANGED,
+                fromStageId, targetStageId, triggeredBy, toJson(details), now));
         publisher.publishEvent(new WorkflowStageChanged(instance.getId(), targetStageId));
     }
 
