@@ -1,0 +1,69 @@
+{
+  "id": "security-review",
+  "name": "Security Review",
+  "version": "1.0",
+  "description": "High-assurance flow with dedicated security review for auth, data, and compliance",
+  "stages": [
+    {
+      "id": "draft",
+      "name": "Brainstorm & Grill",
+      "description": "Specification and security architecture drafting",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["SpecSubmitted"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "proposal",
+      "name": "Proposal Review",
+      "description": "Technical and product review",
+      "approvers": ["role:lead-engineer", "role:product-owner"],
+      "requiredApprovals": 2,
+      "autoTransitionOn": [],
+      "timeout": 172800,
+      "timeoutUnit": "seconds",
+      "notifications": ["email", "in-app"],
+      "escalateAfterTimeout": true,
+      "escalateTo": ["role:manager"],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "security-review",
+      "name": "Security Assessment",
+      "description": "Security team gate for auth, data protection, and compliance",
+      "approvers": ["role:security-lead", "role:lead-engineer"],
+      "requiredApprovals": 1,
+      "autoTransitionOn": [],
+      "timeout": 259200,
+      "timeoutUnit": "seconds",
+      "notifications": ["email", "in-app"],
+      "escalateAfterTimeout": true,
+      "escalateTo": ["role:manager"],
+      "syncJiraStatus": "In Review"
+    },
+    {
+      "id": "approved",
+      "name": "Approved for Deployment",
+      "description": "Accepted and ready for deployment",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["ApprovedByAll"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "In Review"
+    },
+    {
+      "id": "deploy",
+      "name": "Deployment",
+      "description": "Deployment to production",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["DeploymentTriggered"],
+      "timeout": null,
+      "notifications": ["email"],
+      "syncJiraStatus": "Done"
+    }
+  ]
+}
