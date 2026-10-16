@@ -10,19 +10,20 @@ SpecLab is a full-stack web application that helps teams:
 
 1. **Create Specifications** — Draft requirements with AI-powered question generation and clarification
 2. **Collaborate** — Workshop sessions where teams discuss features with AI facilitation
-3. **Review & Approve** — Structured review workflows with approval gates
-4. **Track Changes** — Maintain specification versions and audit trails
+3. **Review & Approve** — Structured review workflows with configurable approval gates
+4. **Track Changes** — Maintain specification versions and immutable workflow audit trails
 5. **Release Management** — Control spec releases and track acceptance testing
 
 ### Key Features
 
 - **AI-Assisted Specification Writing** — Claude API generates clarifying questions and complete spec drafts
 - **Interactive Workshop Sessions** — AI facilitates structured discussions to resolve ambiguities
+- **Template-Based Workflow Engine** — Configurable JSON workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) with role-based approval gates, stage timeouts, and escalations
 - **Multi-Stage Workflow** — Draft → In Review → Approval Gates → Release → Acceptance → Archive
 - **Decision Tracking** — Captures decisions made during workshops for traceability
 - **Role-Based Access** — Support for multiple personas (RE, DEV, QA, PO) with different responsibilities
-- **Integration Adapters** — Connect to external systems (Jira, GitLab/GitHub, Wikis)
-- **Audit Trail** — Complete history of transitions, approvals, and changes
+- **Integration Adapters & Jira Sync** — Connect to external systems (Jira, GitLab/GitHub, Wikis) with bidirectional ticket status synchronization
+- **Audit Trail** — Complete history of transitions, approvals, and workflow events
 - **Demo Mode** — Reset and re-populate data for testing and training
 
 ## Business Goals
@@ -58,27 +59,29 @@ SpecLab follows these principles:
 SpecLab/
 ├── backend/           # Spring Boot application
 │   ├── src/main/java/de/acme/speclab/
-│   │   ├── shared/    # Common utilities, events, exceptions
-│   │   ├── persona/   # User management
-│   │   ├── feature/   # Work items and features
-│   │   ├── spec/      # Specification documents
-│   │   ├── workshop/  # AI-facilitated sessions
-│   │   ├── review/    # Review workflows
-│   │   ├── approval/  # Approval gates
-│   │   ├── acceptance/# Acceptance testing
-│   │   ├── release/   # Release management
-│   │   ├── archive/   # Archived items
-│   │   ├── ai/        # LLM integration (Claude)
-│   │   ├── integration/ # External adapters
-│   │   ├── overview/  # Dashboard views
-│   │   └── demo/      # Demo data
+│   │   ├── shared/      # Common utilities, events, exceptions
+│   │   ├── persona/     # User management
+│   │   ├── feature/     # Work items and features
+│   │   ├── spec/        # Specification documents
+│   │   ├── workshop/    # AI-facilitated sessions
+│   │   ├── review/      # Review workflows
+│   │   ├── approval/    # Gate-1 approval tracking
+│   │   ├── acceptance/  # Gate-2 acceptance testing
+│   │   ├── release/     # Gate-3 release management & demo simulation
+│   │   ├── workflow/    # Template-based workflow engine & board
+│   │   ├── archive/     # Changelog & archived items
+│   │   ├── ai/          # LLM integration (Claude)
+│   │   ├── integration/ # External adapters (Jira, Git, Wiki)
+│   │   ├── overview/    # Dashboard views
+│   │   └── demo/        # Demo data & reset
 │   └── pom.xml
 ├── frontend/          # React application
 │   ├── src/
 │   │   ├── components/
+│   │   ├── features/
 │   │   ├── pages/
-│   │   ├── api/       # OpenAPI client (generated)
-│   │   ├── hooks/
+│   │   ├── api/         # OpenAPI client & workflow hooks
+│   │   ├── shared/
 │   │   └── lib/
 │   └── package.json
 ├── docs/              # This documentation
@@ -103,7 +106,7 @@ SpecLab/
 - **Framework**: React 19
 - **Language**: TypeScript 5.8
 - **Build Tool**: Vite 8.3
-- **Routing**: React Router v8
+- **Routing**: React Router v7/v8
 - **Styling**: Tailwind CSS 4.3
 - **State**: React Query v5
 - **Components**: Base UI, shadcn-inspired
@@ -113,15 +116,15 @@ SpecLab/
 - **Container**: Docker & Docker Compose
 - **Database**: PostgreSQL 17 Alpine
 - **Web Server**: Nginx (for frontend)
-- **Testing**: JUnit 5, Testcontainers, Playwright
+- **Testing**: JUnit 5, Testcontainers, Playwright, Vitest
 
 ## Development Stages
 
 The project is organized in development stages (Stufen):
 
-- **Stufe 1** — Core application with basic workflows
-- **Stufe 2** — Advanced workflows (Approval Gates, Acceptance Testing, Release Management)
-- **Stufe 3+** — Future enhancements (Analytics, Advanced integrations, etc.)
+- **Stufe 1** ✅ — Core application with basic workflows, workshop discovery, and spec generation
+- **Stufe 2** ✅ — Advanced workflows (Template-Based Workflow Engine, Multi-Stage Approval Gates, Acceptance Testing, Release Simulation, Bidirectional Jira Sync)
+- **Stufe 3+** — Future enhancements (Authentication, Analytics, Real External Integrations, etc.)
 
 ## Next Steps
 
