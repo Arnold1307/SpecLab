@@ -16,9 +16,8 @@ import de.acme.speclab.workflow.infrastructure.WorkflowEventRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import java.time.Instant;
-import java.util.List;
 import java.util.ArrayList;
-
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -50,6 +49,7 @@ class WorkflowServiceTest {
            {"id":"proposal","name":"Proposal","approvers":["role:lead-engineer","role:product-owner"],
             "requiredApprovals":2},
            {"id":"approved","name":"Approved","approvers":[],"autoTransitionOn":["ApprovedByAll"]},
+           {"id":"signoff","name":"Sign-off","approvers":["role:product-owner"],"requiredApprovals":1},
            {"id":"deploy","name":"Deploy","approvers":[],"autoTransitionOn":["DeploymentTriggered"]}]}
         """;
 
@@ -346,6 +346,37 @@ class WorkflowServiceTest {
         assertThatThrownBy(() -> service.resubmit(instance.getId()))
                 .isInstanceOf(DomainRuleViolation.class);
 
+        assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
+    }
+
+    @Test
+    void shouldResubmitFromLaterGatedStageWithUnmetGateToFirstGatedStage() {
+        var instance = newInstance("signoff", Instant.now().minusSeconds(600));
+        approvals.recordApproval(instance.getId(), "paul", Decision.REJECTED, "Not yet");
+        assertThat(service.isPausedForRejection(instance.getId())).isTrue();
+
+        service.resubmit(instance.getId());
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("proposal");
+        assertThat(service.isPausedForRejection(instance.getId())).isFalse();
+        var recorded = events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId());
+        assertThat(recorded).hasSize(1);
+        assertThat(recorded.get(0).getEventType()).isEqualTo("StageChanged");
+        assertThat(recorded.get(0).getFromStage()).isEqualTo("signoff");
+        assertThat(recorded.get(0).getToStage()).isEqualTo("proposal");
+        assertThat(recorded.get(0).getTriggeredBy()).isEqualTo(TriggeredBy.USER);
+        assertThat(recorded.get(0).getDetails()).contains("\"reason\": \"resubmit\"");
+    }
+
+    @Test
+    void shouldRefuseBackwardMoveOutOfGatedStageWithUnmetGateWhenNotResubmit() {
+        var instance = newInstance("signoff", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.transitionStage(instance.getId(), "proposal", TriggeredBy.USER))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("signoff");
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("signoff");
         assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
     }
 

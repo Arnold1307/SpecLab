@@ -95,6 +95,8 @@ public class WorkflowService {
                         "Template of instance " + instance.getId() + " has no stage with approvers to re-submit to"))
                 .getId();
         move(instance, target, TriggeredBy.USER, false, true, false, Map.of("reason", "resubmit"));
+        // The re-submit flag also exempts this move from the source-stage gate (ruling R6): a rejection
+        // must always be able to send the instance back to the first gated stage.
     }
 
     // Derived, not stored: paused while any REJECTED decision exists in the current stage. Only a
@@ -116,13 +118,15 @@ public class WorkflowService {
     // Every refusal throws before anything is written, so a refused transition leaves no trace.
     // Rules: leaving a stage with approvers needs its gate met; a forward move may only go to the next
     // stage; a forced move that overrides any of these (or a pause) writes GateOverridden.
+    // resubmit = true marks a re-submit: same-stage re-entry is allowed and the source-stage gate is
+    // skipped. Nothing else changes for it; the jump rule and the pause rule still apply to the caller.
     private void move(WorkflowInstance instance, String targetStageId, TriggeredBy triggeredBy, boolean force,
-                      boolean reentry, boolean pauseOverridden, Map<String, Object> extraDetails) {
+                      boolean resubmit, boolean pauseOverridden, Map<String, Object> extraDetails) {
         var stages = definition(instance).stages();
         String fromStageId = instance.getCurrentStage();
         int from = indexOf(stages, fromStageId, instance);
         int to = indexOf(stages, targetStageId);
-        if (from == to && !reentry) {
+        if (from == to && !resubmit) {
             throw new DomainRuleViolation("Workflow is already in stage '" + targetStageId + "'");
         }
 
@@ -133,7 +137,7 @@ public class WorkflowService {
         }
         var details = new LinkedHashMap<String, Object>(extraDetails);
         boolean gateOverridden = false;
-        if (from != to && hasApprovers(stages.get(from))) {
+        if (from != to && !resubmit && hasApprovers(stages.get(from))) {
             var gate = approvals.checkApprovalGate(instance.getId());
             if (!gate.met()) {
                 if (!force) {
