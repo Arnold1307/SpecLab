@@ -1,13 +1,19 @@
 package de.acme.speclab.workflow.domain;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkflowStageJsonTest {
 
-    private final JsonMapper json = JsonMapper.builder().build();
+    // Same unknown-key policy as TemplateService.
+    private final JsonMapper json = JsonMapper.builder()
+        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build();
 
     @Test
     void shouldParseAllSpecFieldsOfAStage() {
@@ -52,12 +58,11 @@ class WorkflowStageJsonTest {
     }
 
     @Test
-    void shouldIgnoreUnknownKeysWithoutFailingOrLosingKnownFields() {
-        var stage = json.readValue("""
-            {"id": "draft", "name": "Draft", "futureField": {"x": 1}, "approvers": ["role:lead-engineer"]}
-            """, WorkflowStage.class);
-
-        assertThat(stage.getId()).isEqualTo("draft");
-        assertThat(stage.getApprovers()).containsExactly("role:lead-engineer");
+    void shouldRejectTypoedKeyInsteadOfSilentlyDroppingIt() {
+        assertThatThrownBy(() -> json.readValue("""
+            {"id": "proposal", "name": "Proposal", "approver": ["role:lead-engineer"]}
+            """, WorkflowStage.class))
+            .isInstanceOf(UnrecognizedPropertyException.class)
+            .satisfies(e -> assertThat(((UnrecognizedPropertyException) e).getPropertyName()).isEqualTo("approver"));
     }
 }

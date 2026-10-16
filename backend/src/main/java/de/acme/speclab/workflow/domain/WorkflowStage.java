@@ -1,11 +1,10 @@
 package de.acme.speclab.workflow.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
 // Value object, parsed from the "stages" array of a workflow template definition (spec §4.1).
-// Unknown keys are ignored so that a template written for a newer schema still loads.
-@JsonIgnoreProperties(ignoreUnknown = true)
+// Unknown keys are rejected at parse time (see TemplateService), so typos cannot silently
+// weaken an approver gate.
 public class WorkflowStage {
     private String id;
     private String name;

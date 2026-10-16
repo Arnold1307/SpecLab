@@ -14,15 +14,23 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class TemplateService {
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Pattern APPROVER = Pattern.compile("role:[a-z0-9]+(-[a-z0-9]+)*");
+    // Unknown keys must fail: a typo such as "approver" or "timout" would otherwise silently
+    // weaken an approver gate or disable a timeout. Jackson 3 does not enforce this by default.
+    private static final JsonMapper JSON = JsonMapper.builder()
+        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build();
+    private static final Pattern ROLE = Pattern.compile("role:[a-z0-9]+(-[a-z0-9]+)*");
 
+    private final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     private final String locationPattern;
 
     public TemplateService(@Value("classpath:workflows/*.json") String locationPattern) {
@@ -30,14 +38,14 @@ public class TemplateService {
     }
 
     // Loads and validates every template matching the location pattern. A file that fails to
-    // parse or validate fails the whole load, naming the file. A missing templates directory
-    // means there are no built-in templates.
+    // parse or validate fails the whole load, naming the file. A missing location is a
+    // configuration error and fails loudly; an existing location with no matching files is empty.
     public List<WorkflowTemplateDefinition> loadBuiltIn() {
         Resource[] resources;
         try {
-            resources = new PathMatchingResourcePatternResolver().getResources(locationPattern);
+            resources = resolver.getResources(locationPattern);
         } catch (FileNotFoundException e) {
-            return List.of();
+            throw new IllegalStateException("Workflow template location does not exist: " + locationPattern, e);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot resolve workflow templates at " + locationPattern, e);
         }
@@ -52,7 +60,7 @@ public class TemplateService {
             try {
                 templates.add(parse(content));
             } catch (DomainRuleViolation e) {
-                throw new DomainRuleViolation(resource.getFilename() + ": " + e.getMessage());
+                throw new DomainRuleViolation(resource.getFilename() + ": " + e.getMessage(), e);
             }
         }
         return List.copyOf(templates);
@@ -62,15 +70,17 @@ public class TemplateService {
         WorkflowTemplateDefinition template;
         try {
             template = JSON.readValue(json, WorkflowTemplateDefinition.class);
+        } catch (UnrecognizedPropertyException e) {
+            throw new DomainRuleViolation("Unknown key '" + e.getPropertyName() + "' in workflow template", e);
         } catch (JacksonException e) {
-            throw new DomainRuleViolation("Invalid workflow template JSON: " + e.getMessage());
+            throw new DomainRuleViolation("Invalid workflow template JSON: " + e.getOriginalMessage(), e);
         }
         validate(template);
         return template;
     }
 
     private static void validate(WorkflowTemplateDefinition template) {
-        List<WorkflowStage> stages = template.stages() == null ? List.of() : template.stages();
+        List<WorkflowStage> stages = nullToEmpty(template.stages());
         if (stages.isEmpty()) {
             throw new DomainRuleViolation("Workflow template must define at least one stage");
         }
@@ -82,22 +92,52 @@ public class TemplateService {
             if (!stageIds.add(stage.getId())) {
                 throw new DomainRuleViolation("Duplicate stage id: " + stage.getId());
             }
-            for (String approver : nullToEmpty(stage.getApprovers())) {
-                if (approver == null || !APPROVER.matcher(approver).matches()) {
-                    throw new DomainRuleViolation(
-                        "Stage '" + stage.getId() + "': approver '" + approver + "' must match role:<name>");
-                }
-            }
             if (stage.getRequiredApprovals() < 0) {
                 throw new DomainRuleViolation("Stage '" + stage.getId() + "': requiredApprovals must be >= 0");
             }
             if (stage.getTimeout() != null && stage.getTimeout() < 0) {
                 throw new DomainRuleViolation("Stage '" + stage.getId() + "': timeout must be >= 0");
             }
+            validateApprovers(stage);
+            for (String role : nullToEmpty(stage.getEscalateTo())) {
+                requireRoleFormat(stage, "escalateTo entry", role);
+            }
         }
     }
 
-    private static List<String> nullToEmpty(List<String> values) {
+    // When approvers are listed, the gate must be satisfiable by distinct people:
+    // 1 <= requiredApprovals <= number of distinct approvers, and no approver may be listed twice.
+    private static void validateApprovers(WorkflowStage stage) {
+        List<String> approvers = nullToEmpty(stage.getApprovers());
+        var distinct = new HashSet<String>();
+        for (String approver : approvers) {
+            requireRoleFormat(stage, "approver", approver);
+            if (!distinct.add(approver)) {
+                throw new DomainRuleViolation("Stage '" + stage.getId() + "': duplicate approver '" + approver + "'");
+            }
+        }
+        if (approvers.isEmpty()) {
+            return;
+        }
+        if (stage.getRequiredApprovals() < 1) {
+            throw new DomainRuleViolation(
+                "Stage '" + stage.getId() + "': requiredApprovals must be >= 1 when approvers are listed");
+        }
+        if (stage.getRequiredApprovals() > distinct.size()) {
+            throw new DomainRuleViolation("Stage '" + stage.getId() + "': requiredApprovals ("
+                + stage.getRequiredApprovals() + ") must not exceed the number of distinct approvers ("
+                + distinct.size() + ")");
+        }
+    }
+
+    private static void requireRoleFormat(WorkflowStage stage, String field, String value) {
+        if (value == null || !ROLE.matcher(value).matches()) {
+            throw new DomainRuleViolation(
+                "Stage '" + stage.getId() + "': " + field + " '" + value + "' must match role:<name>");
+        }
+    }
+
+    private static <T> List<T> nullToEmpty(List<T> values) {
         return values == null ? List.of() : values;
     }
 }

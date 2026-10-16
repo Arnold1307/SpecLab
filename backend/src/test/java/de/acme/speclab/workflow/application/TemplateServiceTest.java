@@ -32,10 +32,20 @@ class TemplateServiceTest {
     }
 
     @Test
-    void shouldReturnEmptyListWhenNoBuiltInTemplatesExist() {
-        var empty = new TemplateService("classpath:no-workflows-here/*.json");
+    void shouldReturnEmptyListWhenLocationExistsButHoldsNoTemplates() {
+        var none = new TemplateService("classpath:workflow-fixtures-empty/*.json");
 
-        assertThat(empty.loadBuiltIn()).isEmpty();
+        assertThat(none.loadBuiltIn()).isEmpty();
+    }
+
+    @Test
+    void shouldFailLoudlyWhenTemplateLocationIsMissing() {
+        var missing = new TemplateService("classpath:no-workflows-here/*.json");
+
+        assertThatThrownBy(missing::loadBuiltIn)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("no-workflows-here")
+            .hasCauseInstanceOf(java.io.FileNotFoundException.class);
     }
 
     @Test
@@ -45,7 +55,8 @@ class TemplateServiceTest {
         assertThatThrownBy(broken::loadBuiltIn)
             .isInstanceOf(DomainRuleViolation.class)
             .hasMessageContaining("duplicate-stage-id.json")
-            .hasMessageContaining("draft");
+            .hasMessageContaining("draft")
+            .hasCause(new DomainRuleViolation("Duplicate stage id: draft"));
     }
 
     @Test
@@ -65,6 +76,25 @@ class TemplateServiceTest {
             .hasMessageContaining("Invalid workflow template JSON");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"approver", "requiredApproval", "timout", "stage"})
+    void shouldRejectUnknownStageKeyAndNameIt(String key) {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "%s": ["role:lead-engineer"]}]}
+            """.formatted(key)))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("Unknown key '" + key + "'");
+    }
+
+    @Test
+    void shouldRejectUnknownTemplateLevelKey() {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "owner": "x", "stages": [{"id": "draft"}]}
+            """))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("Unknown key 'owner'");
+    }
+
     @Test
     void shouldRejectDuplicateStageIds() {
         assertThatThrownBy(() -> service.parse("""
@@ -74,8 +104,16 @@ class TemplateServiceTest {
             .hasMessageContaining("Duplicate stage id: draft");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    void shouldRejectBlankStageId(String id) {
+        assertThatThrownBy(() -> service.parse("{\"id\": \"t\", \"stages\": [{\"id\": \"%s\"}]}".formatted(id)))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("Stage id must not be blank");
+    }
+
     @Test
-    void shouldRejectBlankStageId() {
+    void shouldRejectStageWithoutId() {
         assertThatThrownBy(() -> service.parse("""
             {"id": "t", "stages": [{"name": "No id"}]}
             """))
@@ -87,19 +125,67 @@ class TemplateServiceTest {
     @ValueSource(strings = {"lead-engineer", "role:", "role:Lead Engineer", "user:alice", "role:-manager", "ROLE:manager"})
     void shouldRejectApproverNotInRoleFormat(String approver) {
         assertThatThrownBy(() -> service.parse("""
-            {"id": "t", "stages": [{"id": "proposal", "approvers": ["%s"]}]}
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["%s"], "requiredApprovals": 1}]}
             """.formatted(approver)))
             .isInstanceOf(DomainRuleViolation.class)
             .hasMessageContaining("must match role:<name>");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"manager", "role:", "role:Manager"})
+    void shouldRejectEscalateToNotInRoleFormat(String role) {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:lead-engineer"],
+              "requiredApprovals": 1, "escalateTo": ["%s"]}]}
+            """.formatted(role)))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("escalateTo entry");
+    }
+
     @Test
     void shouldAcceptRoleFormattedApprovers() {
         var template = service.parse("""
-            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:lead-engineer", "role:cto2"]}]}
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:lead-engineer", "role:cto2"],
+              "requiredApprovals": 2}]}
             """);
 
         assertThat(template.stages().getFirst().getApprovers()).containsExactly("role:lead-engineer", "role:cto2");
+    }
+
+    @Test
+    void shouldRejectRequiredApprovalsOmittedWhenApproversListed() {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:a", "role:b"]}]}
+            """))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("requiredApprovals must be >= 1 when approvers are listed");
+    }
+
+    @Test
+    void shouldRejectRequiredApprovalsAboveDistinctApproverCount() {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:a", "role:b"], "requiredApprovals": 3}]}
+            """))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("must not exceed the number of distinct approvers (2)");
+    }
+
+    @Test
+    void shouldRejectDuplicateApproverEvenWhenRequiredApprovalsWouldOtherwiseFit() {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:a", "role:a"], "requiredApprovals": 2}]}
+            """))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("duplicate approver 'role:a'");
+    }
+
+    @Test
+    void shouldAcceptRequiredApprovalsWithinDistinctApproverRange() {
+        var template = service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "approvers": ["role:a", "role:b"], "requiredApprovals": 1}]}
+            """);
+
+        assertThat(template.stages().getFirst().getRequiredApprovals()).isEqualTo(1);
     }
 
     @Test
@@ -121,7 +207,7 @@ class TemplateServiceTest {
     }
 
     @Test
-    void shouldAcceptZeroRequiredApprovalsAndZeroTimeout() {
+    void shouldAcceptZeroRequiredApprovalsAndZeroTimeoutWithoutApprovers() {
         var template = service.parse("""
             {"id": "t", "stages": [{"id": "draft", "requiredApprovals": 0, "timeout": 0}]}
             """);
