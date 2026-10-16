@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { workflowApi } from './workflowApi';
 import type {
   ApprovePayload,
@@ -55,6 +55,7 @@ export const useWorkflowBoard = (filter: 'ALL' | 'AWAITING_ME' | 'BLOCKED' = 'AL
   useQuery({
     queryKey: workflowKeys.board(filter),
     queryFn: () => workflowApi.getWorkflowBoard(filter),
+    placeholderData: keepPreviousData,
   });
 
 export function useStartWorkflow() {
