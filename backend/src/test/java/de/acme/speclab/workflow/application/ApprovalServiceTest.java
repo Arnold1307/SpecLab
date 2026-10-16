@@ -13,11 +13,11 @@ import de.acme.speclab.workflow.infrastructure.ApprovalDecisionRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import jakarta.persistence.LockModeType;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Runs against real PostgreSQL (Testcontainers) and without a surrounding test transaction:
 // the concurrency tests need committed rows and separate database connections.
+// Personas (V2 seed): lena RE, tom DEV, sara QA, paul PO. Only DEV and PO map to approver roles.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class ApprovalServiceTest {
@@ -44,6 +45,8 @@ class ApprovalServiceTest {
            {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":["SpecGrilled"]},
            {"id":"proposal","name":"Proposal","approvers":["role:lead-engineer","role:product-owner"],
             "requiredApprovals":2},
+           {"id":"po-only","name":"PO only","approvers":["role:product-owner"],"requiredApprovals":1},
+           {"id":"manager-gate","name":"Manager","approvers":["role:manager"],"requiredApprovals":1},
            {"id":"deploy","name":"Deploy","approvers":[],"requiredApprovals":0}]}
         """;
 
@@ -57,21 +60,89 @@ class ApprovalServiceTest {
     void shouldRecordApprovalAsDecision() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
 
-        service.recordApproval(instance.getId(), "lena", Decision.APPROVED, "Looks good");
+        service.recordApproval(instance.getId(), "tom", Decision.APPROVED, "Looks good");
 
         var recorded = decisions.findByWorkflowInstanceId(instance.getId());
         assertThat(recorded).hasSize(1);
-        assertThat(recorded.get(0).getPersonaId()).isEqualTo("lena");
+        assertThat(recorded.get(0).getPersonaId()).isEqualTo("tom");
         assertThat(recorded.get(0).getDecision()).isEqualTo(Decision.APPROVED);
         assertThat(recorded.get(0).getComment()).isEqualTo("Looks good");
     }
 
     @Test
+    void shouldAcceptMappedPersonaWhoseRoleIsListedAsApprover() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        var gate = service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
+
+        assertThat(gate.approvedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldRejectMappedPersonaWhoseRoleIsNotListedAsApprover() {
+        var instance = newInstance("po-only", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("tom");
+
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
+    }
+
+    @Test
+    void shouldRejectPersonaWithUnmappedRoleFailClosed() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        // lena is RE and sara is QA; neither has a mapping to an approver role.
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("lena");
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "sara", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("sara");
+
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
+    }
+
+    @Test
+    void shouldRejectStageRequiringUnmappedApproverRoleNamingTheRole() {
+        var instance = newInstance("manager-gate", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("role:manager");
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("role:manager");
+
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
+    }
+
+    @Test
+    void shouldRejectUnknownPersonaWithDomainError() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "nobody", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("nobody");
+    }
+
+    @Test
+    void shouldRejectNullDecisionWithDomainError() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", null, null))
+                .isInstanceOf(DomainRuleViolation.class);
+
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
+    }
+
+    @Test
     void shouldRejectSecondDecisionByPersonaInSameStage() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
-        service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null);
+        service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
 
-        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "lena", Decision.REJECTED, "changed mind"))
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.REJECTED, "changed mind"))
                 .isInstanceOf(DomainRuleViolation.class);
 
         assertThat(decisions.findByWorkflowInstanceId(instance.getId())).hasSize(1);
@@ -85,7 +156,7 @@ class ApprovalServiceTest {
         assertThat(afterRejection.approvedCount()).isZero();
         assertThat(afterRejection.met()).isFalse();
 
-        var afterApproval = service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null);
+        var afterApproval = service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
         assertThat(afterApproval.approvedCount()).isEqualTo(1);
         assertThat(decisions.findByWorkflowInstanceId(instance.getId())).hasSize(2);
     }
@@ -93,7 +164,7 @@ class ApprovalServiceTest {
     @Test
     void shouldReportGateUnmetUntilRequiredApprovalsReached() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
-        service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null);
+        service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
 
         var unmet = service.checkApprovalGate(instance.getId());
         assertThat(unmet.stage()).isEqualTo("proposal");
@@ -110,14 +181,14 @@ class ApprovalServiceTest {
     void shouldNotCountDecisionsMadeBeforeCurrentStageWasEntered() {
         var enteredAt = Instant.now().minusSeconds(60);
         var instance = newInstance("proposal", enteredAt);
-        // Lena approved during an earlier pass through the template; that approval must not count.
-        decisions.save(new ApprovalDecision(null, instance.getId(), "lena", Decision.APPROVED, null,
+        // Tom approved during an earlier pass through the template; that approval must not count.
+        decisions.save(new ApprovalDecision(null, instance.getId(), "tom", Decision.APPROVED, null,
                 enteredAt.minusSeconds(3600), enteredAt.minusSeconds(3600)));
 
         assertThat(service.checkApprovalGate(instance.getId()).approvedCount()).isZero();
 
-        // Because the earlier decision is outside the current stage, lena may decide again now.
-        var afterNewDecision = service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null);
+        // Because the earlier decision is outside the current stage, tom may decide again now.
+        var afterNewDecision = service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
         assertThat(afterNewDecision.approvedCount()).isEqualTo(1);
     }
 
@@ -135,7 +206,7 @@ class ApprovalServiceTest {
     void shouldRejectApprovalOnStageWithoutApprovers() {
         var instance = newInstance("draft", Instant.now().minusSeconds(60));
 
-        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null))
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null))
                 .isInstanceOf(DomainRuleViolation.class);
 
         assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
@@ -161,55 +232,68 @@ class ApprovalServiceTest {
     void shouldAcceptOnlyOneOfTwoConcurrentDecisionsBySamePersona() throws Exception {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
 
+        // Each call reports its own rejection as a value so both outcomes can be asserted.
         var outcomes = runConcurrently(
-                () -> service.recordApproval(instance.getId(), "sara", Decision.APPROVED, "first"),
-                () -> service.recordApproval(instance.getId(), "sara", Decision.APPROVED, "second"));
+                () -> attempt(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, "first")),
+                () -> attempt(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, "second")));
 
-        assertThat(outcomes.stream().filter(o -> o == null).count()).isEqualTo(1);
-        assertThat(outcomes.stream().filter(o -> o instanceof DomainRuleViolation).count()).isEqualTo(1);
+        assertThat(outcomes.stream().filter(ApprovalGateStatus.class::isInstance)).hasSize(1);
+        assertThat(outcomes.stream().filter(DomainRuleViolation.class::isInstance)).hasSize(1);
         assertThat(decisions.findByWorkflowInstanceId(instance.getId())).hasSize(1);
     }
 
+    // Timing-dependent: the two calls only race if they interleave. When they do, the assertions are
+    // lock-sensitive: without the row lock both calls can count 1 and report the gate unmet.
+    // The same-persona test and the lock-metadata test are the deterministic proofs.
     @Test
-    void shouldNotLoseUpdatesFromTwoConcurrentDistinctApprovals() throws Exception {
+    void shouldReportSerialisedGateStatusesForTwoConcurrentDistinctApprovals() throws Exception {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
 
         var outcomes = runConcurrently(
-                () -> service.recordApproval(instance.getId(), "lena", Decision.APPROVED, null),
-                () -> service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null));
+                () -> attempt(() -> service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null)),
+                () -> attempt(() -> service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null)));
 
-        assertThat(outcomes).containsOnlyNulls();
+        // Both calls must succeed and return a gate status (no domain or FK errors).
+        var statuses = outcomes.stream().map(ApprovalGateStatus.class::cast).toList();
+        assertThat(statuses).hasSize(2);
+        // Serialised: the first call counts 1 and the second, which waits for the row lock, counts 2.
+        assertThat(statuses).extracting(ApprovalGateStatus::approvedCount).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(statuses).filteredOn(ApprovalGateStatus::met).hasSize(1);
         assertThat(decisions.findByWorkflowInstanceId(instance.getId())).hasSize(2);
-        // Serialised by the row lock: the second writer must observe the first approval, so the
-        // gate is reported as met by at least one of the two calls.
         assertThat(service.checkApprovalGate(instance.getId()).approvedCount()).isEqualTo(2);
     }
 
-    // Runs both tasks as close to simultaneously as possible; returns null on success or the thrown exception.
-    private List<RuntimeException> runConcurrently(Runnable first, Runnable second) throws Exception {
+    // Runs both tasks as close to simultaneously as possible and returns their results in input order.
+    private static List<Object> runConcurrently(Callable<Object> first, Callable<Object> second) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             var start = new CountDownLatch(1);
-            List<Future<RuntimeException>> futures = new ArrayList<>();
-            for (Runnable task : List.of(first, second)) {
+            List<Future<Object>> futures = new ArrayList<>();
+            for (Callable<Object> task : List.of(first, second)) {
                 futures.add(pool.submit(() -> {
                     start.await();
-                    try {
-                        task.run();
-                        return null;
-                    } catch (RuntimeException e) {
-                        return e;
-                    }
+                    return task.call();
                 }));
             }
             start.countDown();
-            var results = new ArrayList<RuntimeException>();
-            for (Future<RuntimeException> future : futures) {
+            var results = new ArrayList<Object>();
+            for (Future<Object> future : futures) {
                 results.add(future.get());
             }
             return results;
         } finally {
             pool.shutdownNow();
+        }
+    }
+
+    // Returns the gate status on success, or the domain rule violation it raised.
+    private static Object attempt(Callable<ApprovalGateStatus> call) {
+        try {
+            return call.call();
+        } catch (DomainRuleViolation e) {
+            return e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 

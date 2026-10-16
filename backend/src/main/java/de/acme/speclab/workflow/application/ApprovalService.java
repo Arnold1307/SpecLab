@@ -1,15 +1,20 @@
 package de.acme.speclab.workflow.application;
 
+import de.acme.speclab.persona.domain.Persona;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.Role;
 import de.acme.speclab.workflow.domain.ApprovalDecision;
 import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
 import de.acme.speclab.workflow.domain.WorkflowStage;
 import de.acme.speclab.workflow.infrastructure.ApprovalDecisionRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
+import de.acme.speclab.workflow.infrastructure.WorkflowPersonaRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,30 +23,45 @@ import org.springframework.transaction.annotation.Transactional;
 @Service("workflowApprovalService")
 public class ApprovalService {
 
+    // Persona role -> stage approver role (spec 8.5, fail-closed). Known limit: role:manager and
+    // role:cto have no persona mapping yet, so any stage naming them rejects every approval.
+    static final Map<Role, String> APPROVER_ROLE_BY_PERSONA_ROLE = Map.of(
+            Role.DEV, "role:lead-engineer",
+            Role.PO, "role:product-owner");
+    private static final Set<String> MAPPED_APPROVER_ROLES = Set.copyOf(APPROVER_ROLE_BY_PERSONA_ROLE.values());
+
     private final WorkflowInstanceRepository instances;
     private final ApprovalDecisionRepository decisions;
     private final WorkflowTemplateRepository templates;
+    private final WorkflowPersonaRepository personas;
     private final TemplateService templateService;
 
     public ApprovalService(WorkflowInstanceRepository instances, ApprovalDecisionRepository decisions,
-                           WorkflowTemplateRepository templates, TemplateService templateService) {
+                           WorkflowTemplateRepository templates, WorkflowPersonaRepository personas,
+                           TemplateService templateService) {
         this.instances = instances;
         this.decisions = decisions;
         this.templates = templates;
+        this.personas = personas;
         this.templateService = templateService;
     }
 
-    // Records one decision and returns the gate status after it. Lock, duplicate check, insert and
-    // count run in one transaction under the instance's row lock, so two concurrent calls are
-    // serialised: the second one sees the first decision both for the duplicate check and the count.
+    // Records one decision and returns the gate status after it. Lock, membership check, duplicate
+    // check, insert and count run in one transaction under the instance's row lock, so two concurrent
+    // calls are serialised: the second one sees the first decision both for the duplicate check and the count.
     @Transactional
     public ApprovalGateStatus recordApproval(UUID workflowInstanceId, String personaId, Decision decision,
                                              String comment) {
+        if (decision == null) {
+            throw new DomainRuleViolation("Approval decision must not be null");
+        }
+        Persona persona = findPersona(personaId);
         WorkflowInstance instance = lock(workflowInstanceId);
         WorkflowStage stage = currentStage(instance);
         if (stage.getApprovers() == null || stage.getApprovers().isEmpty()) {
             throw new DomainRuleViolation("Stage '" + stage.getId() + "' has no approvers; nothing to approve");
         }
+        requireAssignedApprover(stage, persona);
         Instant since = instance.getStageEnteredAt();
         if (decisions.existsByWorkflowInstanceIdAndPersonaIdAndDecidedAtGreaterThanEqual(
                 workflowInstanceId, personaId, since)) {
@@ -59,6 +79,30 @@ public class ApprovalService {
     public ApprovalGateStatus checkApprovalGate(UUID workflowInstanceId) {
         WorkflowInstance instance = lock(workflowInstanceId);
         return gateStatus(instance, currentStage(instance));
+    }
+
+    // Fail-closed: every approver role of the stage must be mappable, and the persona's mapped role must
+    // be one of them. An unmapped persona role or an unknown approver role is rejected.
+    private static void requireAssignedApprover(WorkflowStage stage, Persona persona) {
+        for (String approver : stage.getApprovers()) {
+            if (!MAPPED_APPROVER_ROLES.contains(approver)) {
+                throw new DomainRuleViolation("Stage '" + stage.getId() + "' requires " + approver
+                        + ", which has no persona mapping yet");
+            }
+        }
+        String mapped = persona.getRole() == null ? null : APPROVER_ROLE_BY_PERSONA_ROLE.get(persona.getRole());
+        if (mapped == null || !stage.getApprovers().contains(mapped)) {
+            throw new DomainRuleViolation("Persona '" + persona.getId() + "' (role " + persona.getRole()
+                    + ") is not an assigned approver for stage '" + stage.getId() + "'");
+        }
+    }
+
+    private Persona findPersona(String personaId) {
+        if (personaId == null || personaId.isBlank()) {
+            throw new DomainRuleViolation("Persona id must not be blank");
+        }
+        return personas.findById(personaId)
+                .orElseThrow(() -> new DomainRuleViolation("Unknown persona '" + personaId + "'"));
     }
 
     private ApprovalGateStatus gateStatus(WorkflowInstance instance, WorkflowStage stage) {
