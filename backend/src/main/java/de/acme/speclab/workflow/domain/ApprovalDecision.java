@@ -9,7 +9,7 @@ import java.util.UUID;
 public class ApprovalDecision {
     public enum Decision { APPROVED, REJECTED, ABSTAIN }
 
-    @Id private UUID id = UUID.randomUUID();
+    @Id private UUID id;
     @Column(name = "workflow_instance_id") private UUID workflowInstanceId;
     @Column(name = "persona_id") private String personaId;
     @Enumerated(EnumType.STRING) private Decision decision;
@@ -20,7 +20,7 @@ public class ApprovalDecision {
     protected ApprovalDecision() {}
     public ApprovalDecision(UUID id, UUID workflowInstanceId, String personaId, Decision decision,
                             String comment, Instant decidedAt, Instant createdAt) {
-        this.id = id; this.workflowInstanceId = workflowInstanceId; this.personaId = personaId;
+        this.id = id != null ? id : UUID.randomUUID(); this.workflowInstanceId = workflowInstanceId; this.personaId = personaId;
         this.decision = decision; this.comment = comment; this.decidedAt = decidedAt; this.createdAt = createdAt;
     }
 

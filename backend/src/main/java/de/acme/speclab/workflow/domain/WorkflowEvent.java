@@ -11,7 +11,7 @@ import org.hibernate.annotations.ColumnTransformer;
 public class WorkflowEvent {
     public enum TriggeredBy { USER, EVENT, TIMEOUT, ESCALATION }
 
-    @Id private UUID id = UUID.randomUUID();
+    @Id private UUID id;
     @Column(name = "workflow_instance_id") private UUID workflowInstanceId;
     @Column(name = "event_type") private String eventType;
     @Column(name = "from_stage") private String fromStage;
@@ -24,7 +24,7 @@ public class WorkflowEvent {
     protected WorkflowEvent() {}
     public WorkflowEvent(UUID id, UUID workflowInstanceId, String eventType, String fromStage,
                          String toStage, TriggeredBy triggeredBy, String details, Instant createdAt) {
-        this.id = id; this.workflowInstanceId = workflowInstanceId; this.eventType = eventType;
+        this.id = id != null ? id : UUID.randomUUID(); this.workflowInstanceId = workflowInstanceId; this.eventType = eventType;
         this.fromStage = fromStage; this.toStage = toStage; this.triggeredBy = triggeredBy;
         this.details = details; this.createdAt = createdAt;
     }

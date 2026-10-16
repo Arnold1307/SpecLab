@@ -8,7 +8,7 @@ import org.hibernate.annotations.ColumnTransformer;
 @Entity
 @Table(name = "workflow_templates")
 public class WorkflowTemplate {
-    @Id private UUID id = UUID.randomUUID();
+    @Id private UUID id;
     @Column(name = "template_key", unique = true) private String templateKey;
     private String name;
     private String version;
@@ -20,7 +20,7 @@ public class WorkflowTemplate {
     protected WorkflowTemplate() {}
     public WorkflowTemplate(UUID id, String templateKey, String name, String version,
                             String definition, Instant createdAt, Instant updatedAt) {
-        this.id = id; this.templateKey = templateKey; this.name = name; this.version = version;
+        this.id = id != null ? id : UUID.randomUUID(); this.templateKey = templateKey; this.name = name; this.version = version;
         this.definition = definition; this.createdAt = createdAt; this.updatedAt = updatedAt;
     }
 

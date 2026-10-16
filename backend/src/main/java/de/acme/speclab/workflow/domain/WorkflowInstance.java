@@ -7,7 +7,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "workflow_instances")
 public class WorkflowInstance {
-    @Id private UUID id = UUID.randomUUID();
+    @Id private UUID id;
     @Column(name = "work_item_id", unique = true) private UUID workItemId;
     @Column(name = "template_id") private UUID templateId;
     @Column(name = "current_stage") private String currentStage;
@@ -18,7 +18,7 @@ public class WorkflowInstance {
     protected WorkflowInstance() {}
     public WorkflowInstance(UUID id, UUID workItemId, UUID templateId, String currentStage,
                             Instant stageEnteredAt, Instant createdAt, Instant updatedAt) {
-        this.id = id; this.workItemId = workItemId; this.templateId = templateId;
+        this.id = id != null ? id : UUID.randomUUID(); this.workItemId = workItemId; this.templateId = templateId;
         this.currentStage = currentStage; this.stageEnteredAt = stageEnteredAt;
         this.createdAt = createdAt; this.updatedAt = updatedAt;
     }
