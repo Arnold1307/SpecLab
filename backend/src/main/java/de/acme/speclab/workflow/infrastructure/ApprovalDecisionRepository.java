@@ -3,7 +3,6 @@ package de.acme.speclab.workflow.infrastructure;
 import de.acme.speclab.workflow.domain.ApprovalDecision;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -20,6 +19,6 @@ public interface ApprovalDecisionRepository extends JpaRepository<ApprovalDecisi
             UUID workflowInstanceId, ApprovalDecision.Decision decision, Instant since);
     boolean existsByWorkflowInstanceIdAndPersonaIdAndDecidedAtGreaterThanEqual(
             UUID workflowInstanceId, String personaId, Instant since);
-    Optional<ApprovalDecision> findFirstByWorkflowInstanceIdAndDecidedAtGreaterThanEqualOrderByDecidedAtDesc(
-            UUID workflowInstanceId, Instant since);
+    boolean existsByWorkflowInstanceIdAndDecisionAndDecidedAtGreaterThanEqual(
+            UUID workflowInstanceId, ApprovalDecision.Decision decision, Instant since);
 }

@@ -17,7 +17,14 @@ import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.ArrayList;
+
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -164,12 +171,136 @@ class WorkflowServiceTest {
     }
 
     @Test
-    void shouldNotPauseWhenRejectionWasFollowedByLaterApproval() {
+    void shouldKeepPauseWhenRejectionIsFollowedByLaterApproval() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
         approvals.recordApproval(instance.getId(), "paul", Decision.REJECTED, "Not yet");
         approvals.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
 
+        assertThat(service.isPausedForRejection(instance.getId())).isTrue();
+    }
+
+    @Test
+    void shouldClearPauseOnlyThroughResubmitAfterRejection() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(600));
+        approvals.recordApproval(instance.getId(), "paul", Decision.REJECTED, "Not yet");
+        approvals.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
+        assertThat(service.isPausedForRejection(instance.getId())).isTrue();
+
+        service.resubmit(instance.getId());
+
         assertThat(service.isPausedForRejection(instance.getId())).isFalse();
+    }
+
+    @Test
+    void shouldRefuseForwardTransitionWhilePausedForRejection() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+        approvals.recordApproval(instance.getId(), "paul", Decision.REJECTED, "Not yet");
+
+        assertThatThrownBy(() -> service.transitionStage(instance.getId(), "approved", TriggeredBy.USER))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("paused");
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("proposal");
+    }
+
+    @Test
+    void shouldWriteGateOverriddenWithPauseOverriddenWhenForcedMoveOverridesPause() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+        approvals.recordApproval(instance.getId(), "paul", Decision.REJECTED, "Not yet");
+
+        service.transitionStage(instance.getId(), "approved", TriggeredBy.USER, true);
+
+        var recorded = events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId());
+        assertThat(recorded).hasSize(1);
+        assertThat(recorded.get(0).getEventType()).isEqualTo("GateOverridden");
+        assertThat(recorded.get(0).getDetails()).contains("\"pauseOverridden\": true");
+    }
+
+    @Test
+    void shouldRefuseJumpOverGatedStageWithoutForce() {
+        var instance = newInstance("draft", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.transitionStage(instance.getId(), "approved", TriggeredBy.USER))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("next stage");
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("draft");
+        assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
+        assertThat(publishedEvents.stream(WorkflowStageChanged.class)).isEmpty();
+    }
+
+    @Test
+    void shouldWriteGateOverriddenForForcedJumpOverGatedStage() {
+        var instance = newInstance("draft", Instant.now().minusSeconds(60));
+
+        service.transitionStage(instance.getId(), "approved", TriggeredBy.USER, true);
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("approved");
+        var recorded = events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId());
+        assertThat(recorded).hasSize(1);
+        assertThat(recorded.get(0).getEventType()).isEqualTo("GateOverridden");
+        assertThat(recorded.get(0).getDetails()).contains("\"proposal\"");
+    }
+
+    @Test
+    void shouldRefuseBackwardMoveOutOfGatedStageWhileGateUnmet() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        assertThatThrownBy(() -> service.transitionStage(instance.getId(), "draft", TriggeredBy.USER))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("proposal");
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("proposal");
+        assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
+    }
+
+    @Test
+    void shouldLetOnlyOneOfTwoConcurrentTransitionsFromSameStageSucceed() throws Exception {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+        approvals.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
+        approvals.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
+
+        // Each call reports its own refusal as a value so both outcomes can be asserted.
+        var outcomes = runConcurrently(
+                () -> attempt(() -> service.transitionStage(instance.getId(), "approved", TriggeredBy.USER)),
+                () -> attempt(() -> service.transitionStage(instance.getId(), "approved", TriggeredBy.USER)));
+
+        assertThat(outcomes.stream().filter(Success.class::isInstance)).hasSize(1);
+        assertThat(outcomes.stream().filter(DomainRuleViolation.class::isInstance)).hasSize(1);
+        assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).hasSize(1);
+    }
+
+    private record Success() {}
+
+    private static List<Object> runConcurrently(Callable<Object> first, Callable<Object> second) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            var start = new CountDownLatch(1);
+            List<Future<Object>> futures = new ArrayList<>();
+            for (Callable<Object> task : List.of(first, second)) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return task.call();
+                }));
+            }
+            start.countDown();
+            var results = new ArrayList<Object>();
+            for (Future<Object> future : futures) {
+                results.add(future.get());
+            }
+            return results;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static Object attempt(Runnable call) {
+        try {
+            call.run();
+            return new Success();
+        } catch (DomainRuleViolation e) {
+            return e;
+        }
     }
 
     @Test
