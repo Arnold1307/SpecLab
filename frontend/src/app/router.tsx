@@ -13,4 +13,31 @@ import SpecTab from '@/pages/workitem/SpecTab';
 import ReviewTab from '@/pages/workitem/ReviewTab';
 
 export const router = createBrowserRouter([
-  {\n    element: <AppLayoutWithCounts />,\n    children: [\n      { path: '/', element: <MyDayPage /> },\n      { path: '/neu/feature', element: <NewFeaturePage /> },\n      { path: '/neu/incident', element: <ComingSoonPage title=\"Neues Incident\" stage={3} /> },\n      { path: '/board', element: <BoardPage /> },\n      { path: '/workflows/board', element: <WorkflowBoardPage /> },\n      {\n        path: '/items/:key',\n        element: <WorkItemLayout />,\n        children: [\n          { index: true, element: <OverviewTab /> },\n          { path: 'werkstatt', element: <WorkshopTab /> },\n          { path: 'spec', element: <SpecTab /> },\n          { path: 'freigabe', element: <ReviewTab /> },\n        ],\n      },\n      { path: '/freigaben', element: <WorkflowBoardPage /> },\n      { path: '/abnahmen', element: <ComingSoonPage title=\"Abnahmen\" stage={2} /> },\n      { path: '/code', element: <ComingSoonPage title=\"Frag den Code\" stage={2} /> },\n      { path: '/versionen', element: <ComingSoonPage title=\"Versionen\" stage={2} /> },\n      { path: '/archiv', element: <ComingSoonPage title=\"Archiv\" stage={3} /> },\n      { path: '/trends', element: <ComingSoonPage title=\"Trends\" stage={3} /> },\n      { path: '/demo', element: <DemoPage /> },\n    ],\n  },\n]);
+  {
+    element: <AppLayoutWithCounts />,
+    children: [
+      { path: '/', element: <MyDayPage /> },
+      { path: '/neu/feature', element: <NewFeaturePage /> },
+      { path: '/neu/incident', element: <ComingSoonPage title="Neues Incident" stage={3} /> },
+      { path: '/board', element: <BoardPage /> },
+      { path: '/workflows/board', element: <WorkflowBoardPage /> },
+      {
+        path: '/items/:key',
+        element: <WorkItemLayout />,
+        children: [
+          { index: true, element: <OverviewTab /> },
+          { path: 'werkstatt', element: <WorkshopTab /> },
+          { path: 'spec', element: <SpecTab /> },
+          { path: 'freigabe', element: <ReviewTab /> },
+        ],
+      },
+      { path: '/freigaben', element: <WorkflowBoardPage /> },
+      { path: '/abnahmen', element: <ComingSoonPage title="Abnahmen" stage={2} /> },
+      { path: '/code', element: <ComingSoonPage title="Frag den Code" stage={2} /> },
+      { path: '/versionen', element: <ComingSoonPage title="Versionen" stage={2} /> },
+      { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
+      { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
+      { path: '/demo', element: <DemoPage /> },
+    ],
+  },
+]);

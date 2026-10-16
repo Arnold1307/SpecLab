@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshCw, Filter, ShieldAlert, CheckCircle2, ListFilter } from 'lucide-react';
+import { RefreshCw, ShieldAlert, CheckCircle2, ListFilter } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkflowBoard, workflowKeys } from '@/api/workflowHooks';
 import type { BoardCardView } from '@/api/workflowTypes';
