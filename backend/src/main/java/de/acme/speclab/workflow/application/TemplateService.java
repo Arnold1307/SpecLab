@@ -79,7 +79,15 @@ public class TemplateService {
         return template;
     }
 
-    private static void validate(WorkflowTemplateDefinition template) {
+    public String toJson(Object value) {
+        try {
+            return JSON.writeValueAsString(value);
+        } catch (JacksonException e) {
+            throw new DomainRuleViolation("Failed to serialize template definition: " + e.getMessage(), e);
+        }
+    }
+
+    static void validate(WorkflowTemplateDefinition template) {
         List<WorkflowStage> stages = nullToEmpty(template.stages());
         if (stages.isEmpty()) {
             throw new DomainRuleViolation("Workflow template must define at least one stage");
