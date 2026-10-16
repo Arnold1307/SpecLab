@@ -32,23 +32,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(OutputCaptureExtension.class)
 class WorkflowEventListenerTest {
 
-    // SpecSubmitted is configured on the TARGET stage (spec 2 decisions, 4.1 examples).
+    // Source-side reading (spec 4.1, Appendix A): draft lists SpecSubmitted, so SpecSubmitted moves draft to proposal.
     private static final String DRAFT_TO_PROPOSAL = """
         {"id":"event-test","name":"Event test","version":"1.0","description":"",
          "stages":[
-           {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":[]},
-           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":["SpecSubmitted"]},
+           {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":["SpecSubmitted"]},
+           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":[]},
            {"id":"approved","name":"Approved","approvers":[],"autoTransitionOn":[]}]}
         """;
 
-    // Gated source stage: review needs one approval before it may advance to proposal.
+    // Fast-track shape (Appendix A): draft lists SpecSubmitted, next stage is an approval stage.
+    private static final String FAST_TRACK = """
+        {"id":"event-fast-track","name":"Event fast track","version":"1.0","description":"",
+         "stages":[
+           {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":["SpecSubmitted"]},
+           {"id":"approval","name":"Lead review","approvers":["role:lead-engineer"],"requiredApprovals":1,
+            "autoTransitionOn":[]},
+           {"id":"deploy","name":"Deploy","approvers":[],"autoTransitionOn":[]}]}
+        """;
+
+    // Gated source stage: review lists SpecSubmitted but needs one approval before it may advance.
     private static final String GATED_REVIEW = """
         {"id":"event-gated","name":"Event gated","version":"1.0","description":"",
          "stages":[
            {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":[]},
            {"id":"review","name":"Review","approvers":["role:lead-engineer"],"requiredApprovals":1,
-            "autoTransitionOn":[]},
-           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":["SpecSubmitted"]}]}
+            "autoTransitionOn":["SpecSubmitted"]},
+           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":[]}]}
         """;
 
     @Autowired WorkflowInstanceRepository instances;
@@ -60,7 +70,7 @@ class WorkflowEventListenerTest {
     @Autowired ApplicationEventPublisher publisher;
 
     @Test
-    void shouldAutoTransitionToStageConfiguredForCommittedSpecSubmitted() {
+    void shouldAutoTransitionToNextStageWhenCommittedSpecSubmittedAndSourceListsEvent() {
         var instance = newInstance(DRAFT_TO_PROPOSAL, "draft");
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
@@ -73,6 +83,15 @@ class WorkflowEventListenerTest {
         assertThat(recorded.get(0).getFromStage()).isEqualTo("draft");
         assertThat(recorded.get(0).getToStage()).isEqualTo("proposal");
         assertThat(recorded.get(0).getTriggeredBy()).isEqualTo(WorkflowEvent.TriggeredBy.EVENT);
+    }
+
+    @Test
+    void shouldAdvanceFastTrackDraftToApprovalOnSpecSubmitted() {
+        var instance = newInstance(FAST_TRACK, "draft");
+
+        listener.onSpecSubmitted(new SpecSubmitted(instance.getWorkItemId(), UUID.randomUUID()));
+
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("approval");
     }
 
     // The discriminating check for AFTER_COMMIT: a plain @EventListener (which runs in the source
@@ -91,12 +110,12 @@ class WorkflowEventListenerTest {
     }
 
     @Test
-    void shouldNotMoveBackwardOnSpecSubmitted() {
-        var instance = newInstance(DRAFT_TO_PROPOSAL, "approved");
+    void shouldLeaveInstanceUntouchedWhenCurrentStageDoesNotListSpecSubmitted() {
+        var instance = newInstance(DRAFT_TO_PROPOSAL, "proposal");
 
         listener.onSpecSubmitted(new SpecSubmitted(instance.getWorkItemId(), UUID.randomUUID()));
 
-        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("approved");
+        assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("proposal");
         assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
     }
 
@@ -114,7 +133,7 @@ class WorkflowEventListenerTest {
 
     @Test
     void shouldLogUnexpectedFailureAtErrorWithInstanceIdAndNotThrow(CapturedOutput output) {
-        // Current stage is not defined in the template: WorkflowService fails with IllegalStateException.
+        // Current stage is not defined in the template: the lookup fails with IllegalStateException.
         var instance = newInstance(DRAFT_TO_PROPOSAL, "retired-stage");
 
         listener.onSpecSubmitted(new SpecSubmitted(instance.getWorkItemId(), UUID.randomUUID()));
@@ -125,9 +144,12 @@ class WorkflowEventListenerTest {
 
     @Test
     void shouldNoOpForFeatureWithoutWorkflowInstance(CapturedOutput output) {
+        long eventsBefore = events.count();
+
         listener.onSpecSubmitted(new SpecSubmitted(UUID.randomUUID(), UUID.randomUUID()));
 
         assertThat(output.getOut()).doesNotContain("ERROR");
+        assertThat(events.count()).isEqualTo(eventsBefore);
     }
 
     private WorkflowInstance newInstance(String definition, String stage) {

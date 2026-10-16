@@ -9,7 +9,7 @@
       "name": "Brainstorm & Grill",
       "description": "Feature is being researched and clarified",
       "approvers": [],
-      "autoTransitionOn": ["SpecGrilled"],
+      "autoTransitionOn": ["SpecSubmitted"],
       "timeout": null,
       "notifications": [],
       "syncJiraStatus": "To Do"
