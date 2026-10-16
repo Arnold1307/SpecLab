@@ -72,6 +72,7 @@ public class SpecVersion {
 
     public void submit(String mrRef) { this.status = SpecStatus.IN_REVIEW; this.mergeRequestRef = mrRef; }
     public void approve() { this.status = SpecStatus.APPROVED; }
+    public void archive() { this.status = SpecStatus.ARCHIVED; }
     public void supersedeAfterChanges() { this.status = SpecStatus.SUPERSEDED; this.changesRequested = true; }
     public void markOutdated(boolean v) { this.outdated = v; }
 

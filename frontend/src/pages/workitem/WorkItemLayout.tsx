@@ -1,48 +1,44 @@
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { useWorkItem } from '@/api/hooks';
-import type { Stage, WorkItemView } from '@/api/types';
+import type { WorkItemView } from '@/api/types';
 import { StagePath } from '@/shared/StagePath';
 import { ErrorNote } from '@/shared/ErrorNote';
-import { Skeleton } from '@/components/ui/skeleton';
-
-export const useItemContext = () => useOutletContext<{ item: WorkItemView }>();
 
 const TABS = [
-  ['', 'Überblick'],
-  ['werkstatt', 'Werkstatt'],
-  ['spec', 'Spec'],
-  ['freigabe', 'Freigabe'],
-] as const;
+  { to: '', label: 'Überblick', end: true },
+  { to: 'werkstatt', label: 'Werkstatt' },
+  { to: 'spec', label: 'Spec' },
+  { to: 'freigabe', label: 'Freigabe' },
+  { to: 'abnahme', label: 'Abnahme' },
+  { to: 'release', label: 'Release' },
+];
 
 export default function WorkItemLayout() {
   const { key = '' } = useParams();
   const { data: item, error } = useWorkItem(key);
-  if (error) return <ErrorNote error={error as Error} />;
-  if (!item) return <Skeleton className="h-24 w-full" />;
+  if (error) return <ErrorNote error={error as never} />;
+  if (!item) return null;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="space-y-4">
       <header className="space-y-2">
-        <p className="text-sm text-muted-foreground">
-          {item.key} · JIRA: {item.ticketStatus}
-        </p>
-        <h1 className="text-2xl font-semibold">{item.title}</h1>
-        <StagePath stage={item.stage as Stage} />
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="font-mono text-sm text-muted-foreground">{item.key} · JIRA: {item.ticketStatus}</span>
+          <h1 className="text-2xl font-semibold">{item.title}</h1>
+        </div>
+        <StagePath stage={item.stage} />
       </header>
       <nav aria-label="Bereiche des Features" className="flex gap-1 border-b border-border">
-        {TABS.map(([path, label]) => (
+        {TABS.map((t) => (
           <NavLink
-            key={path}
-            to={path ? `/items/${key}/${path}` : `/items/${key}`}
-            end
+            key={t.to}
+            to={t.to}
+            end={t.end}
             className={({ isActive }) =>
-              `-mb-px border-b-2 px-4 py-2 text-sm ${
-                isActive
-                  ? 'border-primary font-medium text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`
+              `border-b-2 px-3 py-2 text-sm font-medium ${isActive ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`
             }
           >
-            {label}
+            {t.label}
           </NavLink>
         ))}
       </nav>
@@ -50,3 +46,6 @@ export default function WorkItemLayout() {
     </div>
   );
 }
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useItemContext = () => useOutletContext<{ item: WorkItemView }>();
