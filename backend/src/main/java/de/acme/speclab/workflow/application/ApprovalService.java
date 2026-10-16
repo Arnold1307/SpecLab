@@ -30,6 +30,10 @@ public class ApprovalService {
             Role.PO, "role:product-owner");
     private static final Set<String> MAPPED_APPROVER_ROLES = Set.copyOf(APPROVER_ROLE_BY_PERSONA_ROLE.values());
 
+    public static String approverRoleFor(Role personaRole) {
+        return personaRole == null ? null : APPROVER_ROLE_BY_PERSONA_ROLE.get(personaRole);
+    }
+
     private final WorkflowInstanceRepository instances;
     private final ApprovalDecisionRepository decisions;
     private final WorkflowTemplateRepository templates;
