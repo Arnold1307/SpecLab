@@ -2,6 +2,8 @@ package de.acme.speclab.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -9,11 +11,14 @@ import static org.mockito.Mockito.when;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.workflow.domain.ApprovalDecision;
+import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
 import de.acme.speclab.workflow.domain.WorkflowStageChanged;
 import de.acme.speclab.workflow.domain.WorkflowTemplate;
+import de.acme.speclab.workflow.infrastructure.ApprovalDecisionRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowEventRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
@@ -34,14 +39,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 // Drives time through a mocked Clock. Personas (V2 seed): tom DEV, paul PO.
 // Stage "proposal" has approvers lead-engineer (tom) and product-owner (paul), a 48h timeout,
-// notifications in-app and email, and escalates to product-owner (paul).
+// notifications in-app and email.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @RecordApplicationEvents
 class WorkflowTimeoutServiceTest {
 
-    private static final String DEFINITION = definition(true);
-    private static final String NO_ESCALATION = definition(false);
+    private static final String DEFINITION = definition(true, "role:product-owner", "\"timeoutUnit\":\"seconds\",");
+    private static final String NO_ESCALATION = definition(false, "role:product-owner", "\"timeoutUnit\":\"seconds\",");
+    private static final String NO_UNIT = definition(true, "role:product-owner", "");
+    private static final String MANAGER = definition(true, "role:manager", "\"timeoutUnit\":\"seconds\",");
     private static final Instant ENTERED = Instant.parse("2026-10-01T10:00:00Z");
     private static final Duration TIMEOUT = Duration.ofSeconds(172800);
     private static final Instant DEADLINE = ENTERED.plus(TIMEOUT);
@@ -55,6 +62,7 @@ class WorkflowTimeoutServiceTest {
     @Autowired WorkflowInstanceRepository instances;
     @Autowired WorkflowEventRepository events;
     @Autowired WorkflowTemplateRepository templates;
+    @Autowired ApprovalDecisionRepository decisions;
     @Autowired WorkItemRepository workItems;
     @Autowired ApplicationEvents publishedEvents;
 
@@ -152,6 +160,19 @@ class WorkflowTimeoutServiceTest {
     }
 
     @Test
+    void omittedTimeoutUnitDefaultsToSeconds() {
+        var instance = newInstance(NO_UNIT, "proposal", ENTERED);
+
+        at(WARNING_AT.minusSeconds(1));
+        timeouts.checkTimeouts();
+        assertThat(notifications(instance.getId())).isEmpty();
+
+        at(WARNING_AT);
+        timeouts.checkTimeouts();
+        assertThat(notifications(instance.getId())).hasSize(4);
+    }
+
+    @Test
     void reenteringTheStageStartsANewTimeoutCycle() {
         var instance = newInstance(DEFINITION, "proposal", ENTERED);
         at(DEADLINE);
@@ -165,6 +186,66 @@ class WorkflowTimeoutServiceTest {
         timeouts.checkTimeouts();
 
         assertThat(notifications(instance.getId())).hasSize(10);
+    }
+
+    @Test
+    void unmappedEscalationTargetIsRecordedOnceAcrossTicks() {
+        var instance = newInstance(MANAGER, "proposal", ENTERED);
+
+        for (Instant tick : List.of(DEADLINE, DEADLINE.plusSeconds(3600), DEADLINE.plus(Duration.ofDays(1)))) {
+            at(tick);
+            timeouts.checkTimeouts();
+        }
+
+        var skipped = events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId()).stream()
+                .filter(e -> "EscalationSkipped".equals(e.getEventType())).toList();
+        assertThat(skipped).hasSize(1);
+        assertThat(skipped.get(0).getTriggeredBy()).isEqualTo(TriggeredBy.ESCALATION);
+        assertThat(field(skipped.get(0), "role")).isEqualTo("role:manager");
+        assertThat(notifications(instance.getId()))
+                .noneMatch(e -> e.getTriggeredBy() == TriggeredBy.ESCALATION);
+    }
+
+    @Test
+    void warningsSkipApproversWhoAlreadyDecidedInThisStageEntry() {
+        var instance = newInstance(DEFINITION, "proposal", ENTERED);
+        decisions.saveAndFlush(new ApprovalDecision(null, instance.getId(), "tom", Decision.APPROVED, null,
+                ENTERED.plusSeconds(3600), ENTERED.plusSeconds(3600)));
+
+        at(WARNING_AT);
+        timeouts.checkTimeouts();
+
+        assertThat(recipients(notifications(instance.getId()))).containsOnly("paul");
+        assertThat(notifications(instance.getId())).hasSize(2);
+    }
+
+    @Test
+    void failingInstanceIsLoggedAndDoesNotStopTheOtherInstances() {
+        var broken = newInstance(DEFINITION, "proposal", ENTERED);
+        var healthy = newInstance(DEFINITION, "proposal", ENTERED);
+        doThrow(new IllegalStateException("mail gateway down"))
+                .when(emailChannel)
+                .send(argThat(n -> n != null && n.body().contains(broken.getId().toString())));
+
+        at(WARNING_AT);
+        timeouts.checkTimeouts();
+
+        assertThat(notifications(healthy.getId())).hasSize(4);
+        assertThat(notifications(broken.getId())).isEmpty();
+    }
+
+    @Test
+    void brokenTemplateDoesNotStopTheOtherInstances() {
+        String key = "broken-" + UUID.randomUUID();
+        templates.save(new WorkflowTemplate(null, key, "Broken", "1.0",
+                "{\"id\":\"broken\",\"stages\":[{\"id\":\"bad-stage\",\"timeout\":5,\"timeoutUnit\":\"hours\"}]}",
+                Instant.now(), Instant.now()));
+        var healthy = newInstance(DEFINITION, "proposal", ENTERED);
+
+        at(WARNING_AT);
+        timeouts.checkTimeouts();
+
+        assertThat(notifications(healthy.getId())).hasSize(4);
     }
 
     private void at(Instant now) {
@@ -199,15 +280,15 @@ class WorkflowTimeoutServiceTest {
                 enteredAt, enteredAt, enteredAt));
     }
 
-    private static String definition(boolean escalate) {
+    private static String definition(boolean escalate, String escalateTo, String unitField) {
         return """
             {"id":"timeout-test","name":"Timeout test","version":"1.0","description":"",
              "stages":[
                {"id":"draft","name":"Draft","approvers":[]},
                {"id":"proposal","name":"Proposal","approvers":["role:lead-engineer","role:product-owner"],
-                "requiredApprovals":2,"timeout":172800,"timeoutUnit":"seconds",
+                "requiredApprovals":2,"timeout":172800,%s
                 "notifications":["email","in-app"],"escalateAfterTimeout":%s,
-                "escalateTo":["role:product-owner"]}]}
-            """.formatted(escalate);
+                "escalateTo":["%s"]}]}
+            """.formatted(unitField, escalate, escalateTo);
     }
 }

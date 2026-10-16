@@ -216,6 +216,30 @@ class TemplateServiceTest {
             .hasMessageContaining("timeout must be >= 0");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"hours", "minutes", "days", "Seconds"})
+    void shouldRejectTimeoutUnitOtherThanSecondsAndNameTheStage(String unit) {
+        assertThatThrownBy(() -> service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "timeout": 2, "timeoutUnit": "%s"}]}
+            """.formatted(unit)))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("proposal")
+            .hasMessageContaining("timeoutUnit");
+    }
+
+    @Test
+    void shouldAcceptTimeoutUnitSecondsAndDefaultToSecondsWhenAbsent() {
+        var explicit = service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "timeout": 60, "timeoutUnit": "seconds"}]}
+            """);
+        var absent = service.parse("""
+            {"id": "t", "stages": [{"id": "proposal", "timeout": 60}]}
+            """);
+
+        assertThat(explicit.stages().getFirst().getTimeoutUnit()).isEqualTo("seconds");
+        assertThat(absent.stages().getFirst().getTimeoutUnit()).isNull();
+    }
+
     @Test
     void shouldAcceptZeroRequiredApprovalsAndZeroTimeoutWithoutApprovers() {
         var template = service.parse("""

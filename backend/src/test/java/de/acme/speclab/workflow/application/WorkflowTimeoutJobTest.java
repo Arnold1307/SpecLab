@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 class WorkflowTimeoutJobTest {
@@ -32,6 +33,12 @@ class WorkflowTimeoutJobTest {
         new WorkflowTimeoutJob(service).tick();
 
         verify(service).checkTimeouts();
+    }
+
+    @Test
+    void schedulingIsEnabledOnTheMainApplicationClassNotOnTheJob() {
+        assertThat(de.acme.speclab.SpeclabApplication.class.isAnnotationPresent(EnableScheduling.class)).isTrue();
+        assertThat(WorkflowTimeoutJob.class.isAnnotationPresent(EnableScheduling.class)).isFalse();
     }
 
     @Test

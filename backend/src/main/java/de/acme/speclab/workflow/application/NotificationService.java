@@ -30,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class NotificationService {
 
     static final String EVENT_NOTIFICATION_SENT = "NotificationSent";
+    static final String EVENT_ESCALATION_SKIPPED = "EscalationSkipped";
+    private static final String SKIPPED = "skipped";
     static final String CHANNEL_IN_APP = "in-app";
     static final String CHANNEL_EMAIL = "email";
 
@@ -53,12 +55,19 @@ public class NotificationService {
         this.emailChannel = emailChannel;
     }
 
-    // Sends the notification to every persona behind the given stage roles, on every channel the stage
-    // declares. Deliveries that were already recorded for this stage entry are skipped. Returns the number
-    // of new deliveries. Roles without a persona mapping are logged and skipped, never broadcast.
-    @Transactional
     public int notifyOnce(WorkflowInstance instance, WorkflowStage stage, NotificationKind kind,
                           List<String> roles, TriggeredBy triggeredBy, Instant now) {
+        return notifyOnce(instance, stage, kind, roles, Set.of(), triggeredBy, now);
+    }
+
+    // Sends the notification to every persona behind the given stage roles, on every channel the stage
+    // declares. Personas in excludedPersonaIds are not notified. Deliveries already recorded for this stage
+    // entry are skipped. Returns the number of new deliveries. A role with no persona mapping (or no persona
+    // at all) is recorded once per stage entry as an EscalationSkipped event and logged; it is never broadcast.
+    // The event row is written before the email is sent, in the same transaction.
+    @Transactional
+    public int notifyOnce(WorkflowInstance instance, WorkflowStage stage, NotificationKind kind,
+                          List<String> roles, Set<String> excludedPersonaIds, TriggeredBy triggeredBy, Instant now) {
         var channels = channelsOf(stage);
         if (channels.isEmpty() || roles == null || roles.isEmpty()) {
             return 0;
@@ -67,25 +76,51 @@ public class NotificationService {
         int count = 0;
         for (String role : roles) {
             List<Persona> recipients = personasFor(role);
+            if (recipients.isEmpty()) {
+                recordSkip(instance, stage, kind, role, triggeredBy, now, delivered);
+                continue;
+            }
             for (String channel : channels) {
                 for (Persona persona : recipients) {
+                    if (excludedPersonaIds.contains(persona.getId())) {
+                        continue;
+                    }
                     String key = key(kind, stage, instance, channel, persona.getId());
                     if (!delivered.add(key)) {
                         continue;
                     }
+                    events.save(new WorkflowEvent(null, instance.getId(), EVENT_NOTIFICATION_SENT,
+                            stage.getId(), null, triggeredBy,
+                            detailsJson(kind, stage, instance, channel, persona.getId()), now));
                     if (CHANNEL_EMAIL.equals(channel)) {
                         emailChannel.send(new NotificationChannel.OutboundNotification(channel, persona.getId(),
                                 kind + " for stage " + stage.getId(),
                                 "Workflow instance " + instance.getId() + " is in stage " + stage.getId() + "."));
                     }
-                    events.save(new WorkflowEvent(null, instance.getId(), EVENT_NOTIFICATION_SENT,
-                            stage.getId(), null, triggeredBy,
-                            detailsJson(kind, stage, instance, channel, persona.getId()), now));
                     count++;
                 }
             }
         }
         return count;
+    }
+
+    private void recordSkip(WorkflowInstance instance, WorkflowStage stage, NotificationKind kind, String role,
+                            TriggeredBy triggeredBy, Instant now, Set<String> delivered) {
+        String key = String.join("|", kind.name(), stage.getId(), instance.getStageEnteredAt().toString(),
+                SKIPPED, role);
+        if (!delivered.add(key)) {
+            return;
+        }
+        log.warn("{} for role '{}' in stage '{}' not delivered: no persona mapping (known limit)",
+                kind, role, stage.getId());
+        var details = new LinkedHashMap<String, Object>();
+        details.put("kind", kind.name());
+        details.put("stage", stage.getId());
+        details.put("stageEnteredAt", instance.getStageEnteredAt().toString());
+        details.put("role", role);
+        details.put("reason", "no persona mapping");
+        events.save(new WorkflowEvent(null, instance.getId(), EVENT_ESCALATION_SKIPPED, stage.getId(), null,
+                triggeredBy, JSON.writeValueAsString(details), now));
     }
 
     private List<String> channelsOf(WorkflowStage stage) {
@@ -103,27 +138,31 @@ public class NotificationService {
 
     private List<Persona> personasFor(String role) {
         Role personaRole = PERSONA_ROLE_BY_APPROVER_ROLE.get(role);
-        if (personaRole == null) {
-            log.warn("No persona mapping for role '{}'; notification not delivered (known limit)", role);
-            return List.of();
-        }
-        var found = personas.findByRole(personaRole);
-        if (found.isEmpty()) {
-            log.warn("No persona with role {} for '{}'; notification not delivered", personaRole, role);
-        }
-        return found;
+        return personaRole == null ? List.of() : personas.findByRole(personaRole);
     }
 
+    // Keys of every delivery and skip already recorded for this instance (the de-duplication ledger).
     private Set<String> deliveredKeys(UUID instanceId) {
         var keys = new HashSet<String>();
         for (WorkflowEvent event : events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instanceId)) {
-            if (!EVENT_NOTIFICATION_SENT.equals(event.getEventType()) || event.getDetails() == null) {
+            if (event.getDetails() == null) {
+                continue;
+            }
+            boolean sent = EVENT_NOTIFICATION_SENT.equals(event.getEventType());
+            boolean skipped = EVENT_ESCALATION_SKIPPED.equals(event.getEventType());
+            if (!sent && !skipped) {
                 continue;
             }
             Map<?, ?> details = JSON.readValue(event.getDetails(), Map.class);
-            keys.add(String.join("|", String.valueOf(details.get("kind")), String.valueOf(details.get("stage")),
-                    String.valueOf(details.get("stageEnteredAt")), String.valueOf(details.get("channel")),
-                    String.valueOf(details.get("recipient"))));
+            String kind = String.valueOf(details.get("kind"));
+            String stage = String.valueOf(details.get("stage"));
+            String entered = String.valueOf(details.get("stageEnteredAt"));
+            if (sent) {
+                keys.add(String.join("|", kind, stage, entered, String.valueOf(details.get("channel")),
+                        String.valueOf(details.get("recipient"))));
+            } else {
+                keys.add(String.join("|", kind, stage, entered, SKIPPED, String.valueOf(details.get("role"))));
+            }
         }
         return keys;
     }
