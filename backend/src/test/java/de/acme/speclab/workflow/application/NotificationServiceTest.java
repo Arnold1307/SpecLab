@@ -2,13 +2,20 @@ package de.acme.speclab.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.persona.domain.Persona;
+import de.acme.speclab.shared.Role;
+import de.acme.speclab.workflow.infrastructure.WorkflowPersonaRepository;
 import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
@@ -143,7 +150,30 @@ class NotificationServiceTest {
 
         assertThat(sent).isZero();
         assertThat(notificationEvents(instance.getId())).isEmpty();
+        assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId()))
+                .filteredOn(e -> "EscalationSkipped".equals(e.getEventType())).hasSize(1);
         verify(emailChannel, never()).send(any());
+    }
+
+    @Test
+    void eventRowIsWrittenBeforeTheEmailIsSent() {
+        var eventRepo = mock(WorkflowEventRepository.class);
+        var personaRepo = mock(WorkflowPersonaRepository.class);
+        var channel = mock(NotificationChannel.class);
+        var paul = mock(Persona.class);
+        when(paul.getId()).thenReturn("paul");
+        when(personaRepo.findByRole(Role.PO)).thenReturn(List.of(paul));
+        var service = new NotificationService(eventRepo, personaRepo, channel);
+        var stage = stage("proposal");
+        var instance = new WorkflowInstance(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "proposal", ENTERED, ENTERED, ENTERED);
+
+        service.notifyOnce(instance, stage, NotificationKind.WARNING, List.of("role:product-owner"),
+                TriggeredBy.TIMEOUT, NOW);
+
+        var order = inOrder(eventRepo, channel);
+        order.verify(eventRepo).save(argThat(e -> e.getDetails().contains("\"channel\":\"email\"")));
+        order.verify(channel).send(any(NotificationChannel.OutboundNotification.class));
     }
 
     private List<WorkflowEvent> notificationEvents(UUID instanceId) {

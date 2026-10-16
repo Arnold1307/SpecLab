@@ -98,6 +98,11 @@ public class TemplateService {
             if (stage.getTimeout() != null && stage.getTimeout() < 0) {
                 throw new DomainRuleViolation("Stage '" + stage.getId() + "': timeout must be >= 0");
             }
+            // The timeout job reads seconds only. Other units are rejected, not converted (YAGNI).
+            if (stage.getTimeoutUnit() != null && !"seconds".equals(stage.getTimeoutUnit())) {
+                throw new DomainRuleViolation("Stage '" + stage.getId() + "': timeoutUnit must be 'seconds' (got '"
+                        + stage.getTimeoutUnit() + "'); other units are not supported");
+            }
             validateApprovers(stage);
             for (String role : nullToEmpty(stage.getEscalateTo())) {
                 requireRoleFormat(stage, "escalateTo entry", role);

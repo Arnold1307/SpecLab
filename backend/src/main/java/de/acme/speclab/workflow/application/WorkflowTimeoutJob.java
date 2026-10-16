@@ -1,14 +1,12 @@
 package de.acme.speclab.workflow.application;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Hourly timeout check (spec 8.2). Scheduling is enabled here and not globally: the application had
-// no @EnableScheduling, and this bean only exists while workflow.enabled=true.
+// Hourly timeout check (spec 8.2). Scheduling is enabled application-wide on SpeclabApplication (house
+// pattern, like @EnableAsync). This bean only exists while workflow.enabled=true, so the job is off by default.
 @Component
-@EnableScheduling
 @ConditionalOnProperty(name = "workflow.enabled", havingValue = "true")
 public class WorkflowTimeoutJob {
 
