@@ -1,4 +1,4 @@
-﻿import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 async function a11y(page: Page, where: string) {
@@ -155,4 +155,39 @@ test("Stufe 2: Conditional Acceptance – requires follow-up testing", async ({
   // Item should still allow re-testing
   await page.getByRole("button", { name: /Nachtest/ }).click();
   await expect(page.getByText("Test durchführen")).toBeVisible();
+});
+
+test("Stufe 2: Workflow Board & Approval Modal – Filterung und Entscheidung", async ({
+  page,
+  request,
+}) => {
+  await request.post("/api/demo/reset", { headers: { "X-Persona": "paul" } });
+
+  await page.goto("/workflows/board");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Workflow Board" }),
+  ).toBeVisible();
+  await a11y(page, "Workflow Board Initial");
+
+  // Filter buttons should be present
+  await expect(page.getByRole("button", { name: /Alle/i })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Meine Freigaben/i }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Blockiert/i })).toBeVisible();
+
+  // PROJ-365 is in 'proposal' stage awaiting Paul
+  const card365 = page.getByTestId("board-card-PROJ-365");
+  await expect(card365).toBeVisible();
+  await card365.getByRole("button", { name: /Entscheiden/i }).click();
+
+  // Approval modal opens
+  const modal = page.getByTestId("approval-modal");
+  await expect(modal).toBeVisible();
+  await a11y(page, "Workflow Approval Modal");
+
+  await modal.getByLabel(/Kommentar/i).fill("Fachlich durch PO freigegeben.");
+  await modal.getByRole("button", { name: "Entscheidung senden" }).click();
+
+  await expect(modal).toBeHidden();
 });

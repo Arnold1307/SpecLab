@@ -13,7 +13,7 @@ SpecLab provides a RESTful API documented via OpenAPI 3.0. The API is auto-docum
 
 ## Authentication
 
-Currently, SpecLab does **not require authentication**. In production, add:
+Currently, SpecLab uses the `X-Persona` HTTP header (e.g., `X-Persona: lena`) to select the active persona in development/demo mode. In production, add:
 - OAuth2 / JWT tokens
 - API key headers
 - Spring Security configuration
@@ -79,7 +79,7 @@ GET /api/features
 ```
 
 **Query Parameters**:
-- `stage` (optional) — Filter by stage: SPECIFICATION, DEVELOPMENT, QA, RELEASE, ACCEPTANCE
+- `stage` (optional) — Filter by stage: DRAFT, APPROVAL, IMPLEMENTATION, ACCEPTANCE, RELEASED
 - `status` (optional) — Filter by status
 - `priority` (optional) — Filter by priority: HIGH, MEDIUM, LOW
 - `page` (optional) — Page number (0-based)
@@ -225,21 +225,6 @@ Content-Type: application/json
 }
 ```
 
-**Path Parameters**:
-- `workItemId` — Work item to start workshop for
-
-**Response**:
-```json
-{
-    "id": "550e8400-e29b-41d4-a716-446655440002",
-    "workItemId": "550e8400-e29b-41d4-a716-446655440000",
-    "mode": "FULL",
-    "step": "CHALLENGE_AREAS",
-    "status": "ACTIVE",
-    "startedAt": "2024-09-26T12:00:00Z"
-}
-```
-
 #### Get Workshop Session
 ```http
 GET /api/workshop/{sessionId}
@@ -256,25 +241,10 @@ Content-Type: application/json
 }
 ```
 
-**Response**:
-```json
-{
-    "id": "550e8400-e29b-41d4-a716-446655440003",
-    "sessionId": "550e8400-e29b-41d4-a716-446655440002",
-    "sender": "USER",
-    "content": "We need to handle concurrent users",
-    "createdAt": "2024-09-26T12:05:00Z"
-}
-```
-
 #### Get Workshop Messages
 ```http
 GET /api/workshop/{sessionId}/messages
 ```
-
-**Query Parameters**:
-- `step` (optional) — Filter by step
-- `limit` (optional) — Max messages (default 50)
 
 ---
 
@@ -284,10 +254,6 @@ GET /api/workshop/{sessionId}/messages
 ```http
 GET /api/reviews
 ```
-
-**Query Parameters**:
-- `specVersionId` (optional) — Filter by spec version
-- `status` (optional) — Filter by status
 
 #### Submit Review
 ```http
@@ -315,28 +281,11 @@ Content-Type: application/json
 
 ---
 
-### Approval API
+### Approval API (Gate 1)
 
 #### Get Approval Gates
 ```http
 GET /api/approvals/{specVersionId}
-```
-
-**Response**:
-```json
-{
-    "specVersionId": "550e8400-e29b-41d4-a716-446655440001",
-    "gates": [
-        {
-            "gateId": "GATE_1",
-            "name": "Requirements Review",
-            "requiredRole": "RE",
-            "status": "APPROVED",
-            "decisions": [...]
-        }
-    ],
-    "allGatesPassed": true
-}
 ```
 
 #### Approve at Gate
@@ -352,15 +301,160 @@ Content-Type: application/json
 
 ---
 
+### Workflow Engine API (`WorkflowController`)
+
+All feature-scoped workflow endpoints accept either `/api/features/{featureId}/...` or `/api/work-items/{featureId}/...` where `{featureId}` can be the work item UUID, the workflow instance UUID, or the ticket key (e.g., `PROJ-365`).
+
+#### List Workflow Templates
+```http
+GET /api/workflows/templates
+```
+
+**Response**: List of built-in and custom workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`, etc.) with stage definitions.
+
+#### Get Workflow Template
+```http
+GET /api/workflows/templates/{templateId}
+```
+
+**Path Parameters**:
+- `templateId` — Template UUID or `templateKey` (e.g., `standard-approval`)
+
+#### Create Custom Workflow Template
+```http
+POST /api/workflows/templates
+Content-Type: application/json
+
+{
+    "templateKey": "custom-compliance",
+    "name": "Custom Compliance Workflow",
+    "version": "1.0",
+    "description": "Custom approval stages",
+    "stages": [
+        {
+            "id": "draft",
+            "name": "Draft",
+            "requiredApprovals": 0,
+            "approvers": []
+        },
+        {
+            "id": "review",
+            "name": "Compliance Review",
+            "requiredApprovals": 1,
+            "approvers": ["role:product-owner"]
+        }
+    ]
+}
+```
+
+#### Clone Workflow Template
+```http
+POST /api/workflows/templates/{id}/clone
+Content-Type: application/json
+
+{
+    "newTemplateKey": "team-fast-track",
+    "newName": "Team Fast-Track",
+    "version": "1.0"
+}
+```
+
+#### Get Feature Workflow Status
+```http
+GET /api/features/{featureId}/workflow
+```
+
+**Response**: Current stage, gate status (`gateMet`, `paused`, `requiredApprovals`, `currentApprovals`), stage list with approval decisions, and `nextStageId`.
+
+#### Start / Assign Workflow to Feature
+```http
+POST /api/features/{featureId}/workflow
+Content-Type: application/json
+
+{
+    "templateKey": "security-review"
+}
+```
+
+#### Record Workflow Approval Decision
+```http
+POST /api/features/{featureId}/workflow/approve
+Content-Type: application/json
+
+{
+    "personaId": "paul",
+    "decision": "APPROVED",
+    "comment": "Fachlich freigegeben"
+}
+```
+
+**Supported `decision` values**: `APPROVED`, `REJECTED`, `ABSTAIN`.
+When `REJECTED`, `comment` is required and the workflow pauses until resubmitted. When `APPROVED` and `requiredApprovals` is reached, the workflow automatically advances to the next stage.
+
+#### Manual Stage Transition
+```http
+POST /api/features/{featureId}/workflow/transition
+Content-Type: application/json
+
+{
+    "targetStage": "proposal",
+    "force": false
+}
+```
+
+#### Resubmit Paused Workflow After Rejection
+```http
+POST /api/features/{featureId}/workflow/resubmit
+```
+
+Clears the rejection pause by updating `stageEnteredAt` and appends a `Resubmitted` audit event so fresh approvals can be collected.
+
+#### Get Workflow Audit History
+```http
+GET /api/features/{featureId}/workflow/history
+```
+
+**Response**: Ordered list of `WorkflowEventView` entries (`WorkflowStarted`, `StageChanged`, `ApprovalRecorded`, `Resubmitted`, `Escalated`).
+
+#### List Pending Approvals for Persona
+```http
+GET /api/workflows/approvals/pending?personaId=paul
+```
+
+Returns all active workflow instances currently waiting on a stage gate where the given persona (or `X-Persona` header) is an eligible approver and has not yet approved.
+
+#### Get Workflow Board
+```http
+GET /api/workflows/board?filter=ALL&personaId=paul
+```
+
+**Query Parameters**:
+- `filter` — `ALL` (default), `AWAITING_ME`, or `BLOCKED`
+- `personaId` (optional) — Persona identifier (defaults to current persona)
+
+**Response**: Dynamic stage columns with `BoardCardView` cards and aggregate counts (`total`, `awaitingMe`, `blocked`).
+
+#### Bidirectional Jira Status Sync
+```http
+POST /api/workflows/jira/sync
+Content-Type: application/json
+
+{
+    "ticketKey": "PROJ-365",
+    "status": "In Review"
+}
+```
+
+Also available at `POST /api/features/{featureId}/workflow/jira-sync`. Transitions the workflow instance to the first stage whose `syncJiraStatus` matches the incoming Jira status.
+
+---
+
 ### Release API
 
 #### List Releases
 ```http
 GET /api/releases
 ```
-
-**Query Parameters**:
-- `status` (optional) — PLANNING, IN_PROGRESS, COMPLETED
 
 #### Create Release
 ```http
@@ -394,29 +488,10 @@ Auto-progresses release through phases (demo mode).
 GET /api/overview/board
 ```
 
-**Response**: Kanban board grouped by stage.
-
-```json
-{
-    "stages": [
-        {
-            "stage": "SPECIFICATION",
-            "items": [...]
-        },
-        {
-            "stage": "DEVELOPMENT",
-            "items": [...]
-        }
-    ]
-}
-```
-
 #### Get Timeline
 ```http
 GET /api/overview/timeline
 ```
-
-**Response**: Timeline of items with dates.
 
 #### Get My Day
 ```http
@@ -438,30 +513,11 @@ POST /api/demo/reset
 
 **Warning**: Destructive operation! Deletes all data and reloads demo fixtures.
 
-**Response**:
-```json
-{
-    "status": "success",
-    "message": "Demo data reset successfully",
-    "recordsLoaded": 42
-}
-```
-
 ---
 
 ## Error Responses
 
-All error responses follow this format:
-
-```json
-{
-    "timestamp": "2024-09-26T12:00:00Z",
-    "status": 404,
-    "error": "Not Found",
-    "message": "Work item PROJ-999 not found",
-    "path": "/api/features/550e8400-..."
-}
-```
+All error responses follow RFC 7807 Problem Details / standard JSON error format:
 
 ### Common Status Codes
 
@@ -472,7 +528,8 @@ All error responses follow this format:
 | 204 | No Content — Success with no body |
 | 400 | Bad Request — Invalid input |
 | 404 | Not Found — Resource doesn't exist |
-| 409 | Conflict — Version mismatch (optimistic locking) |
+| 409 | Conflict — Version mismatch or domain rule violation |
+| 422 | Unprocessable Entity — Validation error |
 | 500 | Server Error — Internal error |
 
 ### Specific Errors
@@ -480,65 +537,9 @@ All error responses follow this format:
 | Error | Status | Meaning |
 |-------|--------|---------|
 | `NotFoundException` | 404 | Resource not found |
-| `DomainRuleViolation` | 400 | Business rule violated |
+| `DomainRuleViolation` | 400 / 409 | Business rule violated (e.g., unmet approval gate) |
 | `AiUnavailableException` | 503 | AI service not available |
 | Version mismatch | 409 | Optimistic locking conflict |
-
----
-
-## Rate Limiting
-
-Currently, SpecLab has **no rate limiting**. In production, add:
-- Per-user limits
-- Per-endpoint limits
-- Burst allowances
-
----
-
-## Pagination
-
-List endpoints support pagination:
-
-**Query Parameters**:
-- `page` — 0-based page number (default: 0)
-- `size` — Items per page (default: 20, max: 100)
-- `sort` — Sort field and direction (e.g., `sort=createdAt,desc`)
-
-**Response**:
-```json
-{
-    "content": [...],
-    "pageable": {
-        "pageNumber": 0,
-        "pageSize": 20,
-        "totalElements": 150,
-        "totalPages": 8
-    }
-}
-```
-
----
-
-## Filtering
-
-List endpoints support common filters:
-
-```http
-GET /api/features?stage=DEVELOPMENT&priority=HIGH&sort=createdAt,desc
-```
-
-**Available filters vary by endpoint** — check Swagger UI for specifics.
-
----
-
-## Sorting
-
-Sort by field name with direction:
-
-```http
-GET /api/features?sort=createdAt,desc
-GET /api/specs?sort=status,asc&sort=versionNo,desc
-```
 
 ---
 
@@ -551,49 +552,6 @@ npm run api:gen  # Regenerate after backend changes
 ```
 
 **Generated file**: `frontend/src/api/schema.d.ts`
-
-**Usage**:
-```typescript
-import { createClient } from 'openapi-fetch';
-import type { paths } from '@/api/schema';
-
-const client = createClient<paths>({ baseUrl: 'http://localhost:8080' });
-
-// Type-safe request and response
-const { data, error } = await client.GET('/api/personas/{id}', {
-    params: { path: { id: 'lena' } }
-});
-```
-
----
-
-## Webhooks (Future)
-
-Planned for future releases:
-- Spec status changed
-- Approval gate passed
-- Release completed
-- Work item transitioned
-
----
-
-## Versioning
-
-Currently, the API is **unversioned** (v1 by default).
-
-**Future versioning strategy**:
-- URL path: `/api/v1/`, `/api/v2/`
-- Header: `Accept: application/vnd.speclab.v2+json`
-
----
-
-## Authentication (Future)
-
-Planned security improvements:
-- OAuth2 integration
-- JWT tokens
-- Role-based access control (RBAC)
-- API key management
 
 ---
 

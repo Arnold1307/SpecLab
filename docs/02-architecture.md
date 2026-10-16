@@ -5,12 +5,12 @@
 SpecLab uses a **modular monolithic architecture** with clear separation of concerns. The application is organized around business capabilities (modules) rather than technical layers.
 
 ```
-┌─────────────────────────────────────────────┐
+┌──────────────────────────────────────────────┐
 │         Frontend (React + TypeScript)        │
 │  Pages, Components, Hooks, OpenAPI Client  │
-└──────────────────┬──────────────────────────┘
+└──────────────────┬───────────────────────────┘
                    │ REST/JSON
-┌──────────────────▼──────────────────────────┐
+┌──────────────────▼───────────────────────────┐
 │      Backend (Spring Boot + Modulith)       │
 │                                              │
 │  Module 1    Module 2    Module 3  ...      │
@@ -25,11 +25,11 @@ SpecLab uses a **modular monolithic architecture** with clear separation of conc
 │  └─────┘    └─────┘     └─────┘            │
 │       ▲          ▲            ▲              │
 │       └──────Domain Events────┘             │
-└──────────────────┬──────────────────────────┘
+└──────────────────┬───────────────────────────┘
                    │ JDBC
-┌──────────────────▼──────────────────────────┐
+┌──────────────────▼───────────────────────────┐
 │   PostgreSQL Database (Flyway Migrations)   │
-└─────────────────────────────────────────────┘
+└──────────────────────────────────────────────┘
 ```
 
 ## Architectural Principles
@@ -111,11 +111,16 @@ class SpecListener {
 ```
 
 **Key Domain Events**:
+- `WorkItemCreated` — New work item created (auto-initializes workflow instance)
 - `SpecSubmitted` — Spec moved to review
 - `SpecApproved` — Spec approved by gate
+- `SpecReleased` — Spec deployed/released to production
 - `ChangesRequested` — Reviewer requested modifications
 - `StageChanged` — Work item transitioned to new stage
 - `DecisionsChanged` — Decisions updated in workshop
+- `WorkflowStageChanged` — Workflow instance transitioned to a new stage
+- `ApprovalRequired` — Workflow entered a gated stage requiring approvals
+- `ApprovalDenied` — Approver rejected a stage gate (pauses workflow)
 
 ### 4. Repository Pattern
 
@@ -174,7 +179,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 #### `shared`
 - Common exceptions: `NotFoundException`, `DomainRuleViolation`, `AiUnavailableException`
 - Value objects: `Role` (RE, DEV, QA, PO)
-- Domain events: Base events and shared event types
+- Domain events: Base events and shared event types (`WorkItemCreated`, `SpecSubmitted`, `SpecApproved`, `SpecReleased`, `ChangesRequested`, `StageChanged`, `DecisionsChanged`)
 - Utilities: `JsonListConverter` for JSONB columns
 - **Scope**: Used by all other modules
 
@@ -187,7 +192,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 #### `feature`
 - **Responsibility**: Work items (features, incidents) and their lifecycle
 - **Key Entity**: `WorkItem` (type, category, priority, stage, ticket_status)
-- **Stages**: SPECIFICATION → DEVELOPMENT → QA → RELEASE
+- **Stages**: DRAFT → APPROVAL → IMPLEMENTATION → ACCEPTANCE → RELEASED
 - **Operations**: Create, update, list, archive work items
 - **Dependencies**: Persona (creator), Integration (ticket sync)
 
@@ -213,33 +218,43 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 - **Dependencies**: Spec (reviews specs), Persona (reviewers)
 
 #### `approval`
-- **Responsibility**: Multi-stage approval gates for specs
-- **Key Entities**: `ApprovalGate`, `GateDecision`
-- **Gates**: Gate-1 (Requirements), Gate-2 (Design), Gate-3 (Readiness)
-- **Operations**: Check gate status, approve/decline, track decisions
-- **Status Transitions**: Automatic APPROVED when all gates pass
+- **Responsibility**: Gate-1 approval workflows for specs
+- **Key Entity**: `Approval` (`gate1_approval` table)
+- **Operations**: Check gate status, approve/reject, track RE + DEV decisions
 - **Dependencies**: Spec, Persona (approvers)
 
 #### `acceptance`
-- **Responsibility**: Acceptance testing workflows and test results
-- **Key Entity**: `AcceptanceTest` (test_case, status, result)
-- **Status**: NOT_STARTED → IN_PROGRESS → PASSED → FAILED
-- **Operations**: Record test results, mark completion
-- **Dependencies**: Feature (tests per work item), Release
+- **Responsibility**: Gate-2 acceptance testing workflows and test results
+- **Key Entity**: `Acceptance`
+- **Status**: PENDING → ACCEPTED / RETEST_NEEDED
+- **Operations**: Record test results, request retest, mark completion
+- **Dependencies**: Feature (tests per work item), Spec, Persona
 
 #### `release`
-- **Responsibility**: Release management and demo simulation
-- **Key Entities**: `Release`, `ReleasePhase`
-- **Phases**: PLANNING → DEVELOPMENT → QA → DEPLOYMENT
+- **Responsibility**: Gate-3 release management and 3-phase demo simulation
+- **Key Entities**: `Release`, `DemoPhase`
+- **Phases**: DESIGN_REVIEW → BUILD → DEPLOY (Alpha → Beta → Production)
 - **Operations**: Start release, run simulation, track phase transitions
-- **Demo Mode**: Automatically progresses phases with demo data
-- **Dependencies**: Feature (items in release), Approval (requires approval)
+- **Dependencies**: Feature (items in release), Spec, Integration
+
+#### `workflow`
+- **Responsibility**: Configurable template-based workflow engine, multi-stage approval gates, timeout escalations, notifications, and Jira status synchronization
+- **Key Entities**: `WorkflowTemplate`, `WorkflowInstance`, `WorkflowStage`, `ApprovalDecision`, `WorkflowEvent`
+- **Built-in Templates**: `standard-approval`, `fast-track`, `security-review`, `urgent-hotfix` (loaded from `classpath:workflows/*.json`)
+- **Key Services**:
+  - `TemplateService` — Parses, validates, creates, and clones JSON workflow templates
+  - `WorkflowService` — Evaluates stage gates, advances stages, records immutable `WorkflowEvent` audit trail, handles re-submissions
+  - `ApprovalService` — Records `APPROVED` / `REJECTED` / `ABSTAIN` decisions, auto-advances when `requiredApprovals` is reached, pauses workflow on rejection
+  - `NotificationService` — Dispatches stage entry, reminder (75% timeout), escalation (100% timeout), and rejection notifications
+  - `WorkflowTimeoutJob` / `WorkflowTimeoutService` — Hourly scheduled check for approaching and expired stage timeouts
+  - `WorkflowJiraSyncService` — Bidirectional stage ↔ Jira status synchronization
+- **Dependencies**: Feature, Persona, Integration, Shared events
 
 #### `archive`
-- **Responsibility**: Historical archival of completed work items
-- **Key Entity**: `ArchivedItem` (original_id, summary, archive_date)
-- **Operations**: Archive work items, search archived items
-- **Dependencies**: Feature (archives work items)
+- **Responsibility**: Changelog tracking and historical archival of completed work items
+- **Key Entity**: `ChangelogEntry`
+- **Operations**: Record spec lifecycle changelog entries, search archived items
+- **Dependencies**: Feature, Spec
 
 ### Support Modules
 
@@ -272,7 +287,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 #### `demo`
 - **Responsibility**: Demo data generation and reset functionality
 - **Operations**: Populate demo data, reset database to initial state
-- **Data**: Sample personas, work items, specs, reviews
+- **Data**: Sample personas, work items, specs, reviews, workflow instances
 - **Trigger**: Admin endpoint `/api/demo/reset`
 - **Dependencies**: All modules (populates sample data)
 
@@ -282,7 +297,8 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 
 ```
 1. User creates WorkItem (feature module)
-   └─> WorkItem created with stage SPECIFICATION
+   └─> WorkItem created with stage DRAFT
+   └─> WorkItemCreated event auto-initializes WorkflowInstance (workflow module)
 
 2. User starts Workshop (workshop module)
    └─> WorkshopSession created for WorkItem
@@ -301,30 +317,27 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 
 6. Spec submitted for review
    └─> SpecSubmitted event published
-   └─> Review module receives event
-   └─> Spec status → IN_REVIEW
+   └─> Review module receives event → Spec status → IN_REVIEW
+   └─> Workflow module receives event → Auto-transitions draft → proposal
 ```
 
-### Approval Flow
+### Template-Based Workflow & Approval Gate Flow
 
 ```
-1. Spec ready for approval
-   └─> Approval gates checked (approval module)
+1. WorkItem enters gated stage (e.g. 'proposal' in standard-approval)
+   └─> WorkflowStageChanged event published
+   └─> StageEntryNotificationListener notifies required approvers (role:lead-engineer, role:product-owner)
+   └─> WorkflowTicketSyncListener updates Jira ticket status
 
-2. Gate-1: Requirements review
-   └─> RE approval required
-   └─> Decision tracked
+2. Approvers submit decisions via /api/features/{id}/workflow/approve
+   └─> ApprovalDecision persisted in workflow_approvals
+   └─> WorkflowEvent ('ApprovalRecorded') appended to workflow_events
+   └─> If REJECTED: ApprovalDenied published, workflow paused until resubmit
+   └─> If APPROVED and requiredApprovals met: auto-transitions to next stage ('approved')
 
-3. Gate-2: Design review
-   └─> DEV approval required
-   └─> Feedback incorporated
-
-4. Gate-3: Readiness review
-   └─> QA sign-off required
-
-5. All gates APPROVED
-   └─> WorkItem stage → DEVELOPMENT
-   └─> Automatic state transition
+3. Stage Timeout & Escalation (WorkflowTimeoutJob)
+   └─> At ≥ 75% of stage timeout: sends Reminder notification to pending approvers
+   └─> At ≥ 100% of stage timeout: sends Escalation notification to escalateTo roles and logs 'Escalated' event
 ```
 
 ## Frontend Architecture
@@ -337,39 +350,30 @@ TypeScript types are auto-generated from OpenAPI schema:
 npm run api:gen  # Generates src/api/schema.d.ts
 ```
 
-Uses `openapi-fetch` library for type-safe API calls:
-
-```typescript
-import { createClient } from 'openapi-fetch';
-import type { paths } from '@/api/schema';
-
-const client = createClient<paths>({ baseUrl: 'http://localhost:8080' });
-const response = await client.GET('/api/personas');
-```
+Uses `openapi-fetch` library and typed API modules (`src/api/workflowApi.ts`, `src/api/workflowHooks.ts`) for type-safe API calls.
 
 ### Component Organization
 
 ```
 src/
 ├── pages/          # Page components (route-based)
-│   ├── Persona/
-│   ├── Features/
-│   ├── Specifications/
-│   └── Dashboard/
-├── components/     # Reusable components
-│   ├── Form/
-│   ├── Dialog/
-│   ├── Card/
-│   └── Layout/
-├── hooks/         # Custom React hooks
-│   ├── usePersona
-│   ├── useWorkItems
-│   └── useFetch
-├── lib/           # Utilities
-│   ├── api.ts     # API helpers
-│   ├── format.ts  # Formatting utilities
-│   └── cn.ts      # Class merge utility
-└── App.tsx        # Main app with routing
+│   ├── BoardPage.tsx
+│   ├── WorkflowBoardPage.tsx
+│   ├── MyDayPage.tsx
+│   ├── NewFeaturePage.tsx
+│   ├── DemoPage.tsx
+│   └── workitem/
+├── features/       # Domain feature components
+│   ├── workflow/   # WorkflowTimeline, WorkflowStatus, ApprovalModal, TemplateSelector, WorkflowBoardCard
+│   ├── board/
+│   ├── spec/
+│   ├── review/
+│   └── workshop/
+├── components/     # Reusable UI primitives (ui/)
+├── api/            # API clients, types, and React Query hooks
+├── shared/         # Shared domain components
+├── lib/            # Utilities
+└── app/            # Router & providers
 ```
 
 ### State Management
@@ -377,7 +381,7 @@ src/
 - **Server State**: React Query (`@tanstack/react-query`) for API data
 - **UI State**: Local React state with `useState`
 - **Theme**: `next-themes` for dark/light mode
-- **Navigation**: React Router v8
+- **Navigation**: React Router v7/v8
 
 ### Styling
 
@@ -399,7 +403,7 @@ src/
 - Testcontainers for test database
 
 ### External Systems
-- **Jira/Azure DevOps**: Ticket sync via `TicketSystem` adapter
+- **Jira/Azure DevOps**: Bidirectional ticket sync via `TicketSystem` adapter and `WorkflowJiraSyncService`
 - **GitLab/GitHub**: MR/PR creation via `CodeRepository` adapter
 - **Anthropic Claude**: LLM API via Spring AI
 
@@ -423,7 +427,7 @@ Production:
 2. **Connection Pooling**: HikariCP (Spring default)
 3. **N+1 Queries**: Use JPA fetch strategies (`@Fetch(FetchMode.JOIN)`)
 4. **Caching**: React Query client-side caching
-5. **Indexing**: Strategic indexes on `work_item_id`, stage transitions
+5. **Indexing**: Strategic indexes on `work_item_id`, stage transitions, and workflow tables
 6. **Pagination**: Implement for large lists
 
 ## Security Considerations
@@ -440,15 +444,15 @@ Production:
 ### Unit Tests
 - Domain objects and services
 - Mock repositories
-- Located in `src/test/java/`
+- Located in `src/test/java/` and `frontend/src/**/*.test.ts(x)`
 
 ### Integration Tests
 - Use Testcontainers for real PostgreSQL
-- Test cross-module interactions via events
+- Test cross-module interactions via events (`WorkflowIntegrationTest`, `ModularityTest`)
 - Full Spring context
 
 ### E2E Tests
-- Playwright in `frontend/e2e/`
+- Playwright in `frontend/e2e/` (`stufe1.spec.ts`, `stufe2.spec.ts`)
 - Test complete workflows
 - Accessibility checks with axe-core
 

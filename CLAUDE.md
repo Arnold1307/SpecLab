@@ -88,33 +88,36 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **workshop** — Workshop/collaborative work sessions
 - **spec** — Specification documents and state management
 - **review** — Spec review workflows
-- **approval** — Approval workflows and decision tracking
-- **acceptance** — Acceptance testing workflows
-- **release** — Release management and simulation
+- **approval** — Gate-1 approval workflows and decision tracking
+- **acceptance** — Gate-2 acceptance testing workflows
+- **release** — Gate-3 release management and demo simulation
+- **workflow** — Template-based workflow state machine (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`), multi-stage approval gates, timeout escalation, notifications, and bidirectional Jira status synchronization
+- **archive** — Changelog tracking and historical archival
 - **overview** — Dashboard/board views (Kanban board, timeline, my day)
 - **demo** — Demo data generation and reset functionality
 - **ai** — AI/LLM integration layer using Spring AI with Anthropic Claude
 - **integration** — External system adapters (ticket system, wiki, code repository)
 
 **Key architectural patterns:**
-- **Event-driven**: Domain events (`SpecSubmitted`, `SpecApproved`, `ChangesRequested`, `StageChanged`, `DecisionsChanged`) flow between modules
+- **Event-driven**: Domain events (`WorkItemCreated`, `SpecSubmitted`, `SpecApproved`, `SpecReleased`, `ChangesRequested`, `StageChanged`, `DecisionsChanged`, `WorkflowStageChanged`, `ApprovalRequired`, `ApprovalDenied`) flow between modules
 - **DDD**: Each module has domain, application, and infrastructure layers
 - **Repository pattern**: JPA repositories for data access
 - **Spring Data JPA**: ORM for PostgreSQL
 
 ### Frontend Structure
 
-- **src/api** — OpenAPI-generated TypeScript client (run `npm run api:gen` to update)
-- **src/components** — Reusable React components
-- **src/pages** — Page-level components organized by feature
-- **src/hooks** — Custom React hooks
+- **src/api** — OpenAPI-generated TypeScript client + typed workflow client & React Query hooks (`workflowApi.ts`, `workflowHooks.ts`, `workflowTypes.ts`)
+- **src/components** — Reusable UI components (`src/components/ui/`)
+- **src/features** — Feature-specific components (`workflow/`, `board/`, `spec/`, `review/`, `workshop/`, `approval/`, `acceptance/`, `release/`)
+- **src/pages** — Page-level components (`BoardPage`, `WorkflowBoardPage`, `MyDayPage`, `NewFeaturePage`, `DemoPage`, `workitem/*`)
+- **src/shared** — Shared UI building blocks (`PersonaAvatar`, `StagePath`, `QualityLight`, `EmptyState`)
 - **src/lib** — Utilities and helper functions
 - **Vite config** — Fast builds with React plugin and Tailwind CSS
 
 ### Database
 
 - **PostgreSQL** — Production database
-- **Flyway migrations** — Version-controlled schema in `backend/src/main/resources/db/migration/`
+- **Flyway migrations** — Version-controlled schema in `backend/src/main/resources/db/migration/` (`V1__schema.sql` through `V5__demo_workflow_seed.sql`)
 - **Spring Data JPA** — ORM with `@Entity` models in `domain/` packages
 
 ## AI Integration
@@ -137,15 +140,16 @@ The application integrates Anthropic's Claude API via Spring AI:
 - **Location**: `backend/src/test/java/`
 - **Key test classes**:
   - `ApplicationStartsTest` — Smoke test that app starts
-  - `SchemaTest` — Database schema validation
+  - `SchemaTest` & `WorkflowSchemaTest` — Database schema validation
   - `ModularityTest` — Spring Modulith compliance checks
-  - Module-specific tests (e.g., `PersonaApiTest`, `DemoAdaptersTest`)
+  - `WorkflowIntegrationTest` — End-to-end lifecycle & Jira sync test suite for the workflow engine
+  - Module-specific tests (e.g., `PersonaApiTest`, `WorkflowApiTest`, `DemoAdaptersTest`)
 
 ### E2E Tests
 
 - **Framework**: Playwright
 - **Configuration**: `frontend/playwright.config.ts`
-- **Location**: `frontend/e2e/` (run `npm run e2e`)
+- **Location**: `frontend/e2e/` (`stufe1.spec.ts`, `stufe2.spec.ts` — run `npm run e2e`)
 - **Accessibility**: Includes axe-core checks via `@axe-core/playwright`
 
 ## Common Development Workflows
@@ -175,6 +179,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 ## Configuration
 
 - **Backend config**: `backend/src/main/resources/application.yml`
+- **Built-in workflow templates**: `backend/src/main/resources/workflows/*.json`
 - **Frontend build**: `frontend/vite.config.ts`
 - **Linting**: `frontend/.oxlintrc.json` (Oxlint rules)
 - **Tailwind**: `frontend/tailwind.config.ts`
@@ -191,5 +196,6 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 - The application uses virtual threads (enabled in `application.yml` — `spring.threads.virtual.enabled: true`)
 - Async methods marked `@Async` require `@EnableAsync` on the main class (already enabled)
+- Scheduled jobs (`@Scheduled`) such as `WorkflowTimeoutJob` are enabled via `speclab.workflow.timeout-job.enabled`
 - Spring Modulith enforces module boundaries — use application events for cross-module communication
 - OpenAPI/Swagger docs are auto-generated; update `@Operation` and `@Parameter` annotations for custom documentation

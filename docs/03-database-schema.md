@@ -71,7 +71,7 @@ CREATE TABLE work_item (
 - `title` — Display title
 - `description` — Detailed description
 - `change_name` — Friendly name for the change
-- `stage` — Current workflow stage (SPECIFICATION, DEVELOPMENT, QA, RELEASE, ACCEPTANCE, ARCHIVED)
+- `stage` — Current workflow stage (DRAFT, APPROVAL, IMPLEMENTATION, ACCEPTANCE, RELEASED)
 - `stage_hint` — Optional hint about current stage
 - `ticket_status` — Status in external ticket system
 - `origin` — Where the work originated (JIRA, MANUAL, MONITORING, ACCEPTANCE)
@@ -127,20 +127,6 @@ CREATE TABLE spec_version (
 );
 ```
 
-**Columns**:
-- `id` — Unique spec version UUID
-- `work_item_id` — Parent work item
-- `version_no` — Version number (1, 2, 3...)
-- `status` — DRAFT, IN_REVIEW, APPROVED, SUPERSEDED, ARCHIVED
-- `why` — Business rationale
-- `what` — What to build (requirements summary)
-- `design_md` — Design document in Markdown
-- `outdated` — Flag if replaced by newer version
-- `changes_requested` — Flag if reviewer requested changes
-- `merge_request_ref` — Link to merge request (e.g., 'MR-482')
-- `created_at` — Version creation timestamp
-- `version` — Optimistic locking version
-
 ---
 
 ### requirement
@@ -156,8 +142,6 @@ CREATE TABLE requirement (
   seq             int NOT NULL
 );
 ```
-
-**Purpose**: List of requirements for a specification.
 
 ---
 
@@ -179,8 +163,6 @@ CREATE TABLE scenario (
   version              bigint NOT NULL DEFAULT 0
 );
 ```
-
-**Purpose**: BDD-style acceptance scenarios for testing.
 
 ---
 
@@ -219,12 +201,6 @@ CREATE TABLE workshop_session (
 );
 ```
 
-**Columns**:
-- `mode` — FULL, FOCUSED, QUICK (session depth)
-- `step` — Current step: CHALLENGE_AREAS, REQUIREMENTS, EDGE_CASES, VERIFICATION
-- `challenge_areas_done` — JSONB array of addressed challenges
-- `status` — ACTIVE, COMPLETED, ABANDONED
-
 ---
 
 ### workshop_message
@@ -247,8 +223,6 @@ CREATE TABLE workshop_message (
 );
 ```
 
-**Purpose**: Conversation history between AI and team during workshop.
-
 ---
 
 ### decision
@@ -268,11 +242,9 @@ CREATE TABLE decision (
 );
 ```
 
-**Purpose**: Track architectural and functional decisions made during workshop.
-
 ---
 
-## Review & Approval Entities
+## Review, Approval, Acceptance & Release Entities
 
 ### review_comment
 Comments on spec during review.
@@ -290,12 +262,10 @@ CREATE TABLE review_comment (
 );
 ```
 
-**Purpose**: Structured feedback on specs.
-
 ---
 
-### approval
-Approval decision by a gate reviewer.
+### approval & gate1_approval
+Approval decisions by gate reviewers (`approval` in `V1__schema.sql` for review module verdicts; `gate1_approval` in `V3__stufe2.sql` for Gate 1 approvals).
 
 ```sql
 CREATE TABLE approval (
@@ -308,9 +278,170 @@ CREATE TABLE approval (
   at              timestamptz NOT NULL,
   UNIQUE (spec_version_id, persona_id)
 );
+
+CREATE TABLE gate1_approval (
+  id              uuid PRIMARY KEY,
+  spec_version_id uuid NOT NULL REFERENCES spec_version(id) ON DELETE CASCADE,
+  role            varchar(8) NOT NULL CHECK (role IN ('RE','DEV','QA','PO')),
+  persona_id      varchar(32) NOT NULL REFERENCES persona(id),
+  approved_at     timestamptz NOT NULL,
+  comment         text NOT NULL DEFAULT '',
+  version         bigint NOT NULL DEFAULT 0,
+  UNIQUE (spec_version_id, persona_id)
+);
 ```
 
-**Purpose**: Track approval decisions at each gate.
+---
+
+### acceptance
+Gate 2 acceptance decisions by QA/RE/PO (`V3__stufe2.sql`).
+
+```sql
+CREATE TABLE acceptance (
+  id              uuid PRIMARY KEY,
+  spec_version_id uuid NOT NULL REFERENCES spec_version(id) ON DELETE CASCADE,
+  role            varchar(8) NOT NULL CHECK (role IN ('RE','QA','PO')),
+  persona_id      varchar(32) NOT NULL REFERENCES persona(id),
+  status          varchar(16) NOT NULL CHECK (status IN ('PENDING','ACCEPTED','RETEST_NEEDED')),
+  accepted_at     timestamptz,
+  retest_reason   text,
+  comment         text NOT NULL DEFAULT '',
+  version         bigint NOT NULL DEFAULT 0,
+  UNIQUE (spec_version_id, persona_id)
+);
+```
+
+---
+
+### release & demo_phase
+Gate 3 release tracking and 3-phase demo simulation (`V3__stufe2.sql`).
+
+```sql
+CREATE TABLE release (
+  id                    uuid PRIMARY KEY,
+  work_item_id          uuid NOT NULL UNIQUE REFERENCES work_item(id) ON DELETE CASCADE,
+  spec_version_id       uuid NOT NULL REFERENCES spec_version(id),
+  status                varchar(16) NOT NULL CHECK (status IN ('IN_DEMO','DEMO_DONE','IN_DEPLOYMENT','DEPLOYED','RELEASED')),
+  released_at           timestamptz,
+  deployed_to_prod_at   timestamptz,
+  merge_commit_sha      varchar(40),
+  version               bigint NOT NULL DEFAULT 0
+);
+
+CREATE TABLE demo_phase (
+  id              uuid PRIMARY KEY,
+  release_id      uuid NOT NULL REFERENCES release(id) ON DELETE CASCADE,
+  phase           varchar(20) NOT NULL CHECK (phase IN ('DESIGN_REVIEW','BUILD','DEPLOY')),
+  started_at      timestamptz NOT NULL,
+  completed_at    timestamptz,
+  persona_id      varchar(32) REFERENCES persona(id),
+  simulator_notes text,
+  version         bigint NOT NULL DEFAULT 0,
+  UNIQUE (release_id, phase)
+);
+```
+
+---
+
+### changelog & ask_code_log
+Changelog entries per spec version and "Frag den Code" query log (`V3__stufe2.sql`).
+
+```sql
+CREATE TABLE changelog (
+  id              uuid PRIMARY KEY,
+  spec_version_id uuid NOT NULL REFERENCES spec_version(id) ON DELETE CASCADE,
+  title           varchar(200) NOT NULL,
+  description     text NOT NULL,
+  changed_by      varchar(32) REFERENCES persona(id),
+  changed_at      timestamptz NOT NULL,
+  entry_type      varchar(16) NOT NULL CHECK (entry_type IN ('CREATED','APPROVED','ACCEPTED','RELEASED','UPDATED'))
+);
+
+CREATE TABLE ask_code_log (
+  id              uuid PRIMARY KEY,
+  spec_version_id uuid NOT NULL REFERENCES spec_version(id) ON DELETE CASCADE,
+  persona_id      varchar(32) NOT NULL REFERENCES persona(id),
+  question        text NOT NULL,
+  answer          text,
+  sources         jsonb NOT NULL DEFAULT '[]',
+  ai_model        varchar(32),
+  duration_ms     int,
+  queried_at      timestamptz NOT NULL
+);
+```
+
+---
+
+## Workflow Engine Entities (`V4__create_workflow_tables.sql`)
+
+### workflow_templates
+Immutable, versioned workflow definitions stored as JSONB.
+
+```sql
+CREATE TABLE workflow_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  template_key VARCHAR(50) NOT NULL UNIQUE,
+  name VARCHAR(200) NOT NULL,
+  version VARCHAR(20) NOT NULL,
+  definition JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+**Built-in `template_key` values**: `standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`.
+
+---
+
+### workflow_instances
+One active workflow instance per `work_item`, tracking its current stage and entry timestamp.
+
+```sql
+CREATE TABLE workflow_instances (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  work_item_id UUID NOT NULL UNIQUE REFERENCES work_item(id) ON DELETE CASCADE,
+  template_id UUID NOT NULL REFERENCES workflow_templates(id),
+  current_stage VARCHAR(50) NOT NULL,
+  stage_entered_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+---
+
+### workflow_approvals
+Audit log of approval decisions (`APPROVED`, `REJECTED`, `ABSTAIN`) per workflow instance.
+
+```sql
+CREATE TABLE workflow_approvals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  workflow_instance_id UUID NOT NULL REFERENCES workflow_instances(id) ON DELETE CASCADE,
+  persona_id VARCHAR(32) NOT NULL REFERENCES persona(id) ON DELETE CASCADE,
+  decision VARCHAR(20) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED', 'ABSTAIN')),
+  comment TEXT,
+  decided_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+---
+
+### workflow_events
+Immutable audit trail of workflow state changes (`WorkflowStarted`, `StageChanged`, `ApprovalRecorded`, `Resubmitted`, `Escalated`, etc.).
+
+```sql
+CREATE TABLE workflow_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  workflow_instance_id UUID NOT NULL REFERENCES workflow_instances(id) ON DELETE CASCADE,
+  event_type VARCHAR(100) NOT NULL,
+  from_stage VARCHAR(50),
+  to_stage VARCHAR(50),
+  triggered_by VARCHAR(50) NOT NULL CHECK (triggered_by IN ('USER', 'EVENT', 'TIMEOUT', 'ESCALATION')),
+  details JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
 
 ---
 
@@ -324,9 +455,9 @@ CREATE TABLE llm_call (
   id           uuid PRIMARY KEY,
   work_item_id uuid,
   persona_id   varchar(32),
-  purpose      varchar(40) NOT NULL,  -- 'generate_questions', 'generate_spec', 'understand_ticket'
-  provider     varchar(16) NOT NULL,  -- 'anthropic', 'scripted'
-  model        varchar(60) NOT NULL,  -- 'claude-sonnet-5'
+  purpose      varchar(40) NOT NULL,
+  provider     varchar(16) NOT NULL,
+  model        varchar(60) NOT NULL,
   tokens_in    int,
   tokens_out   int,
   latency_ms   int NOT NULL,
@@ -335,158 +466,34 @@ CREATE TABLE llm_call (
 );
 ```
 
-**Purpose**: Track AI usage for monitoring, cost, and debugging.
-
 ---
 
-### demo_jira_ticket
-Demo data: simulated Jira tickets.
-
-```sql
-CREATE TABLE demo_jira_ticket (
-  key              varchar(32) PRIMARY KEY,
-  title            varchar(200) NOT NULL,
-  type             varchar(16) NOT NULL,
-  priority         varchar(8)  NOT NULL,
-  status           varchar(24) NOT NULL,
-  description      text NOT NULL,
-  linked           boolean NOT NULL DEFAULT false,
-  module_hint      varchar(40)
-);
-```
-
----
-
-### demo_wiki_page
-Demo data: simulated wiki/documentation pages with full-text search.
-
-```sql
-CREATE TABLE demo_wiki_page (
-  path           varchar(120) NOT NULL,
-  branch         varchar(40)  NOT NULL,
-  title          varchar(200) NOT NULL,
-  content_md     text NOT NULL,
-  commit_hash    varchar(12)  NOT NULL,
-  updated_at     timestamptz  NOT NULL,
-  search_vector  tsvector GENERATED ALWAYS AS (to_tsvector('german', title || ' ' || content_md)) STORED,
-  PRIMARY KEY (path, branch)
-);
-CREATE INDEX ix_wiki_search ON demo_wiki_page USING gin(search_vector);
-```
-
-**Purpose**: Full-text search for documentation context during AI operations.
-
----
-
-### demo_merge_request
-Demo data: simulated merge/pull requests.
-
-```sql
-CREATE TABLE demo_merge_request (
-  iid            int PRIMARY KEY,
-  title          varchar(200) NOT NULL,
-  source_branch  varchar(120) NOT NULL,
-  target_branch  varchar(40)  NOT NULL,
-  state          varchar(16)  NOT NULL,
-  files          jsonb NOT NULL DEFAULT '[]',
-  created_at     timestamptz NOT NULL
-);
-```
+### demo_jira_ticket, demo_wiki_page, demo_merge_request
+Simulated external system records for Jira tickets, documentation wiki pages (with German full-text search index), and merge requests.
 
 ---
 
 ## Infrastructure Entities
 
 ### event_publication
-Spring Modulith event publication registry.
-
-```sql
-CREATE TABLE event_publication (
-  id                     uuid NOT NULL PRIMARY KEY,
-  completion_attempts    integer NOT NULL,
-  completion_date        timestamp(6) with time zone,
-  event_type             varchar(255) NOT NULL,
-  last_resubmission_date timestamp(6) with time zone,
-  listener_id            varchar(255) NOT NULL,
-  publication_date       timestamp(6) with time zone NOT NULL,
-  serialized_event       varchar(255) NOT NULL,
-  status                 varchar(255) CHECK (status IN ('PUBLISHED','PROCESSING','COMPLETED','FAILED','RESUBMITTED'))
-);
-```
-
-**Purpose**: Ensures reliable delivery of domain events across modules (Spring Modulith infrastructure).
+Spring Modulith event publication registry ensuring reliable delivery of domain events across modules.
 
 ---
-
-## Entity Relationship Diagram
-
-```
-                    persona
-                       △
-                       │
-        ┌──────────────┼──────────────┐
-        │              │              │
-    created_by      persona_id    approver_id
-        │              │              │
-    work_item──────workshop_session──decision
-        │              │
-    work_item_id  session_id
-        │              │
-    stage_transition  workshop_message
-        │
-    work_item_id
-        │
-    spec_version
-        ├─→ requirement
-        │       └─→ scenario
-        ├─→ spec_task
-        ├─→ review_comment
-        └─→ approval
-
-    work_item ←─→ llm_call (audit trail)
-    work_item ←─→ stage_transition (audit trail)
-```
-
-## Data Lifecycle
-
-### Work Item Lifecycle
-```
-SPECIFICATION ──→ DEVELOPMENT ──→ QA ──→ RELEASE ──→ ACCEPTANCE ──→ ARCHIVED
-  (Spec)           (Dev)      (QA)    (Release)    (Tests)      (History)
-```
-
-### Specification Lifecycle
-```
-DRAFT ──→ IN_REVIEW ──→ APPROVED ──→ RELEASED
-       (Feedback)    (Gate approval)
-                           ↓
-                    SUPERSEDED (if new version)
-                           ↓
-                       ARCHIVED
-```
 
 ## Migrations
 
 Database schema changes are version-controlled in `backend/src/main/resources/db/migration/`:
 
-- `V1__schema.sql` — Initial schema with all core entities
+- `V1__schema.sql` — Initial schema with core Stufe 1 entities (`persona`, `work_item`, `spec_version`, `workshop_session`, `review_comment`, `approval`, etc.)
+- `V2__demo_seed.sql` — Initial demo seed data
+- `V3__stufe2.sql` — Stufe 2 entities (`gate1_approval`, `acceptance`, `release`, `demo_phase`, `changelog`, `ask_code_log`)
+- `V4__create_workflow_tables.sql` — Workflow engine tables (`workflow_templates`, `workflow_instances`, `workflow_approvals`, `workflow_events`) and performance indexes
+- `V5__demo_workflow_seed.sql` — Default workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) and demo workflow instances/approvals/events
 
 **To add a new migration**:
 1. Create `V<N>__description.sql`
 2. Add SQL statements
 3. Run `./backend/mvnw flyway:migrate` (or automatic on startup)
-
-## Performance Indexes
-
-```sql
-CREATE INDEX ix_transition_item ON stage_transition(work_item_id, at);
-CREATE INDEX ix_wiki_search ON demo_wiki_page USING gin(search_vector);
-```
-
-Consider adding indexes for:
-- `spec_version(work_item_id, version_no)` — Frequently queried
-- `workshop_message(session_id, seq)` — Message retrieval
-- `requirement(spec_version_id)` — Requirements listing
 
 ---
 

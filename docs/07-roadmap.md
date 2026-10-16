@@ -22,17 +22,20 @@ SpecLab aims to become the central platform for AI-assisted specification manage
 
 ---
 
-### Phase 2: Advanced Workflows 🚀 (Stufe 2)
+### Phase 2: Advanced Workflows ✅ (Stufe 2)
 
-**In Progress/Completed**:
+**Completed**:
 - ✅ Multi-stage approval gates (Gate-1, Gate-2, Gate-3)
-- ✅ Automatic state transitions on approvals
+- ✅ Configurable template-based Workflow Engine (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`, plus custom/cloned templates)
+- ✅ Role-based approval decisions (`APPROVED`, `REJECTED`, `ABSTAIN`) with automatic stage transitions and rejection pause/resubmit flow
+- ✅ Stage timeout monitoring (`WorkflowTimeoutJob`) with 75% reminders and 100% escalations
+- ✅ Bidirectional Jira status synchronization (`WorkflowJiraSyncService`)
+- ✅ Workflow Board UI (`/workflows/board`, `/freigaben`) with filters (`ALL`, `AWAITING_ME`, `BLOCKED`), `WorkflowTimeline`, `WorkflowStatus`, `ApprovalModal`, and `TemplateSelector`
 - ✅ Acceptance testing workflows
-- ✅ Release management and simulation
-- ✅ Changelog tracking
-- ✅ Enhanced demo simulation
+- ✅ Release management and 3-phase demo simulation
+- ✅ Changelog tracking & immutable workflow audit trail (`workflow_events`)
 
-**Key Achievement**: Production-ready approval workflows and release management.
+**Key Achievement**: Production-ready template-driven approval workflows, timeout escalations, and release management.
 
 ---
 
@@ -68,10 +71,9 @@ SpecLab aims to become the central platform for AI-assisted specification manage
   - Quality trends
 
 #### Integration Ecosystem
-- [ ] Real Jira integration
-  - Bi-directional sync
+- [ ] Real Jira REST/Webhook integration
+  - Live bi-directional sync with external Jira Cloud/Server
   - Custom field mapping
-  - Workflow synchronization
 - [ ] GitHub/GitLab integration
   - Auto-create branches
   - Generate pull requests
@@ -90,7 +92,7 @@ SpecLab aims to become the central platform for AI-assisted specification manage
   - Organization-specific templates
   - Domain-specific language
 - [ ] Multi-model support
-  - Claude 3.5 Sonnet (latest)
+  - Claude Sonnet (latest)
   - Alternative models (Gemini, GPT-4)
   - Model comparison
 - [ ] Prompt optimization
@@ -117,9 +119,9 @@ SpecLab aims to become the central platform for AI-assisted specification manage
   - What changed and why
   - Blame/history tracking
 - [ ] Notifications
-  - In-app notifications
-  - Email summaries
-  - Slack integration
+  - Persistent in-app notification inbox
+  - SMTP email delivery channel
+  - Slack/Teams webhook channel
 
 #### Advanced Search & Discovery
 - [ ] Full-text search across all specs
@@ -194,7 +196,7 @@ SpecLab aims to become the central platform for AI-assisted specification manage
 Current State:
 - Single-server backend
 - No caching layer
-- N+1 query patterns possible
+- Strategic database indexes on core & workflow tables
 
 Target State:
 - Redis caching for frequently accessed data
@@ -208,9 +210,9 @@ Target State:
 
 ```
 Current:
-- Monolithic backend
+- Modular monolithic backend (Spring Modulith)
 - Single database
-- No async processing
+- Virtual threads + scheduled jobs
 
 Target:
 - Message queue for async tasks (Kafka/RabbitMQ)
@@ -223,9 +225,8 @@ Target:
 
 ```
 Current:
-- Basic error handling
-- No retry logic for AI calls
-- No circuit breaker
+- Structured error handling
+- Transactional event publication (Spring Modulith)
 
 Target:
 - Resilience4j for fault tolerance
@@ -239,9 +240,9 @@ Target:
 
 ```
 Current:
-- No authentication
+- Persona-based header selection (X-Persona)
 - API key in environment variable
-- Basic SQL injection protection (JPA)
+- Parameterized JPA queries
 
 Target:
 - OAuth2/OIDC integration
@@ -254,185 +255,4 @@ Target:
 
 ---
 
-## Technology Upgrades
-
-### Java & Spring
-- [ ] Java 23 (latest LTS pattern)
-- [ ] Spring Boot 4.2+ (new features)
-- [ ] Spring Security 7+ (modern auth)
-- [ ] Spring Cloud for distributed features
-
-### Frontend
-- [ ] React 20+ (when stable)
-- [ ] Vite 10+ (latest improvements)
-- [ ] Tailwind CSS 5+ (upcoming)
-- [ ] TypeScript 5.5+ (new features)
-
-### Database
-- [ ] PostgreSQL 18+ (latest)
-- [ ] Advanced JSONB features
-- [ ] Logical replication
-- [ ] Partitioning strategies
-
-### AI/ML
-- [ ] Latest Claude models
-- [ ] Prompt caching optimization
-- [ ] Fine-tuning capabilities
-- [ ] Multimodal support (images, diagrams)
-
----
-
-## Community & Documentation
-
-### Developer Experience
-- [ ] Better error messages
-- [ ] Comprehensive API docs
-- [ ] Video tutorials
-- [ ] Example projects
-- [ ] Contributing guide
-- [ ] Design system documentation
-
-### User Documentation
-- [ ] Admin guide
-- [ ] User manual
-- [ ] FAQ
-- [ ] Best practices guide
-- [ ] Troubleshooting guide
-
-### Community
-- [ ] GitHub Discussions
-- [ ] Community Slack
-- [ ] Regular releases
-- [ ] Changelog automation
-- [ ] Sponsor program
-
----
-
-## Feature Priorities
-
-### Q4 2024 (Immediate)
-1. **Authentication** — OAuth2 + JWT (CRITICAL)
-2. **Analytics Dashboard** — Usage metrics and insights
-3. **Real Jira Sync** — Bi-directional synchronization
-4. **Performance** — Caching, indexing, query optimization
-5. **Documentation** — User guide + API docs
-
-### Q1 2025 (Short-term)
-1. **Real-time Collaboration** — WebSocket support
-2. **Advanced Search** — Full-text search + filters
-3. **GitHub Integration** — Auto PR creation
-4. **AI Improvements** — New prompt templates, model selection
-5. **Mobile Responsive** — Improve mobile UX
-
-### Q2 2025 (Medium-term)
-1. **Microservices** — Extract AI service (if needed)
-2. **Multi-tenancy** — Support multiple organizations
-3. **Webhooks** — Event streaming
-4. **Plugin System** — Custom extensions
-5. **Advanced Testing** — Automated test generation
-
----
-
-## Known Limitations & Technical Debt
-
-### Current Limitations
-
-1. **No Authentication** — Currently all users are anonymous
-   - *Impact*: Not suitable for multi-user production
-   - *Timeline*: Phase 3, Q4 2024
-
-2. **Limited AI Features** — Only basic question/spec generation
-   - *Impact*: Missed opportunities for specialized expertise
-   - *Timeline*: Phase 3, Q1 2025
-
-3. **No Caching** — All queries hit the database
-   - *Impact*: Performance degrades with scale
-   - *Timeline*: Phase 2.5, Q4 2024
-
-4. **Single-server Deployment** — Not horizontally scalable
-   - *Impact*: Can't handle high load
-   - *Timeline*: Phase 3, Q2 2025
-
-5. **No Event Streaming** — Events only within single JVM
-   - *Impact*: Can't scale to distributed system
-   - *Timeline*: Phase 3, Q2 2025
-
-### Technical Debt
-
-1. **Testcontainers Startup Time** — ~30s per test run
-   - *Impact*: Slow local feedback loop
-   - *Fix*: Shared database or H2 for tests
-
-2. **Frontend Bundle Size** — Check webpack analysis
-   - *Impact*: Slower initial load
-   - *Fix*: Code splitting, lazy loading, tree-shaking
-
-3. **Missing Indexes** — Database schema could use more indexes
-   - *Impact*: Slow queries at scale
-   - *Fix*: Run `EXPLAIN ANALYZE` and add strategic indexes
-
-4. **Hard-coded URLs** — Backend/frontend URLs in code
-   - *Impact*: Harder to configure environments
-   - *Fix*: Use environment-based configuration
-
----
-
-## Success Metrics
-
-### User Adoption
-- Number of specs created per week
-- User retention rate
-- Team size
-- Organizations using SpecLab
-
-### Quality
-- Average spec quality score
-- Approval cycle time
-- Requirements completeness
-- Test coverage
-
-### Performance
-- API response times
-- Spec generation time
-- Search latency
-- Page load time
-
-### Cost
-- AI API costs per spec
-- Infrastructure costs
-- Development velocity
-
----
-
-## How to Contribute
-
-See `CONTRIBUTING.md` for guidelines on:
-- Reporting bugs
-- Suggesting features
-- Submitting code
-- Writing documentation
-- Code review process
-
----
-
-## Questions & Discussion
-
-For questions about the roadmap or to discuss priorities:
-- GitHub Issues (feature requests)
-- GitHub Discussions (questions)
-- Team Slack channel
-
----
-
-## Links
-
-- **Repository**: [SpecLab GitHub](https://github.com/acme/speclab)
-- **Project Board**: [GitHub Projects](https://github.com/acme/speclab/projects)
-- **Issue Tracker**: [GitHub Issues](https://github.com/acme/speclab/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/acme/speclab/discussions)
-
----
-
-Last Updated: 2024-09-26
-
-Next Review: 2025-01-26 (Quarterly)
+Last Updated: 2026-10-16
