@@ -1,0 +1,49 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import BoardPage from './BoardPage';
+
+let role = 'RE';
+vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ persona: { id: 'x', name: 'X', role, avatarColor: '#000' } }) }));
+vi.mock('@/api/hooks', () => ({
+  useMoveCard: () => ({ mutateAsync: vi.fn() }),
+  useBoard: () => ({
+    data: {
+      counts: { all: 22, features: 14, incidents: 8 },
+      lastSync: new Date().toISOString(),
+      columns: ['Entwurf', 'Freigabe', 'Umsetzung', 'Dev-Test', 'Dev-Staging', 'Production'].map((label, i) => ({
+        stage: ['DRAFT', 'APPROVAL', 'IMPLEMENTATION', 'DEV_TEST', 'STAGING', 'PRODUCTION'][i],
+        label,
+        jiraStatus: ['To Do', 'To Do', 'In Progress', 'In Review', 'In Review', 'Done'][i],
+        cards:
+          i === 1
+            ? [
+                {
+                  key: 'PROJ-365',
+                  title: 'Benachrichtigung',
+                  type: 'FEATURE',
+                  category: 'FEATURE',
+                  priority: 'MEDIUM',
+                  stageHint: 'Wartet auf Freigabe',
+                  responsible: [{ id: 'lena', name: 'Lena', role: 'RE', avatarColor: '#4f46e5' }],
+                },
+              ]
+            : [],
+      })),
+    },
+  }),
+}));
+
+test('zeigt sechs Spalten mit JIRA-Status und Karten als Links', () => {
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.getAllByRole('region')).toHaveLength(6);
+  expect(screen.getByRole('region', { name: /Freigabe/ })).toHaveTextContent('To Do');
+  expect(screen.getByRole('link', { name: /PROJ-365/ })).toHaveAttribute('href', '/items/PROJ-365');
+  expect(screen.getByText('Alle 22')).toBeInTheDocument();
+});
+
+test('PO sieht einen Hinweis, dass das Board nur lesbar ist', () => {
+  role = 'PO';
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.getByText(/nur lesend/)).toBeInTheDocument();
+  role = 'RE';
+});

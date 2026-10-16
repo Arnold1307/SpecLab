@@ -1,0 +1,44 @@
+{
+  "id": "urgent-hotfix",
+  "name": "Urgent Hotfix",
+  "version": "1.0",
+  "description": "Production incidents with 1 approver, 2h timeout, immediate escalation",
+  "stages": [
+    {
+      "id": "draft",
+      "name": "Incident",
+      "description": "Production incident created",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["IncidentCreated"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "approval",
+      "name": "Manager Approval",
+      "description": "Urgent managerial review",
+      "approvers": ["role:manager"],
+      "requiredApprovals": 1,
+      "autoTransitionOn": [],
+      "timeout": 7200,
+      "timeoutUnit": "seconds",
+      "escalateAfterTimeout": true,
+      "escalateTo": ["role:cto"],
+      "notifications": ["email"],
+      "syncJiraStatus": "In Review"
+    },
+    {
+      "id": "deploy",
+      "name": "Deploy",
+      "description": "Emergency production deployment",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["ApprovedByAll"],
+      "timeout": null,
+      "notifications": ["email"],
+      "syncJiraStatus": "Done"
+    }
+  ]
+}

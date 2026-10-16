@@ -1,0 +1,618 @@
+# Development Guide
+
+## Prerequisites
+
+- **Java 21** — For backend development
+- **Node.js 22** — For frontend development
+- **PostgreSQL 17** (optional) — Use Docker Compose instead
+- **Docker & Docker Compose** — For containerized development
+- **Git** — Version control
+
+## Initial Setup
+
+### 1. Clone Repository
+```bash
+git clone <repository-url>
+cd SpecLab
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
+
+# Build the project
+./mvnw clean package
+
+# Run tests
+./mvnw test
+
+# Run the application
+./mvnw spring-boot:run
+```
+
+**Expected Output**:
+```
+Started SpeclabApplication in 3.5 seconds
+```
+
+**Verify**:
+- Backend runs on `http://localhost:8080`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI schema: `http://localhost:8080/v3/api-docs`
+
+### 3. Frontend Setup
+
+```bash
+cd frontend
+
+# Install dependencies
+npm install
+
+# Run development server
+npm run dev
+```
+
+**Expected Output**:
+```
+Local: http://localhost:5173
+```
+
+**Verify**: Open `http://localhost:5173` in browser
+
+### 4. Database Setup
+
+#### Option A: Docker Compose (Recommended for Development)
+```bash
+cd ../..  # Root directory
+docker-compose up -d
+```
+
+This starts:
+- PostgreSQL on `localhost:5432`
+- Backend on `localhost:8080`
+- Frontend on `localhost:8081`
+
+**Access**:
+```bash
+# View logs
+docker-compose logs -f
+
+# Connect to database
+psql -h localhost -U speclab -d speclab -W
+
+# Stop services
+docker-compose down
+
+# Reset database (delete all data)
+docker-compose down -v
+```
+
+#### Option B: Local PostgreSQL
+```bash
+# On macOS with Homebrew
+brew install postgresql
+
+# Start server
+brew services start postgresql
+
+# Create database
+createdb -U postgres speclab
+
+# Or use Docker just for database
+docker run -d \
+  -e POSTGRES_DB=speclab \
+  -e POSTGRES_USER=speclab \
+  -e POSTGRES_PASSWORD=speclab \
+  -p 5432:5432 \
+  postgres:17-alpine
+```
+
+## Build & Test Commands
+
+### Backend (Maven)
+
+```bash
+cd backend
+
+# Clean build
+./mvnw clean package
+
+# Run tests
+./mvnw test
+
+# Run specific test
+./mvnw test -Dtest=PersonaApiTest
+
+# Run specific test method
+./mvnw test -Dtest=PersonaApiTest#testGetPersonas
+
+# Skip tests during build
+./mvnw package -DskipTests
+
+# Check dependencies
+./mvnw dependency:tree
+
+# Format code
+./mvnw spotless:apply  # if configured
+
+# Run linting/verification
+./mvnw verify
+
+# Generate Spring Modulith documentation
+./mvnw org.springframework.modulith:spring-modulith-maven-plugin:document
+```
+
+### Frontend (npm)
+
+```bash
+cd frontend
+
+# Install/update dependencies
+npm install
+
+# Development server with HMR
+npm run dev
+
+# Production build
+npm run build
+
+# Preview production build
+npm preview
+
+# Lint code
+npm run lint
+
+# Run unit tests
+npm run test
+
+# Run e2e tests
+npm run e2e
+
+# Generate API types from OpenAPI schema
+npm run api:gen
+```
+
+### Database
+
+```bash
+# Run Flyway migrations (automatic on app start)
+./backend/mvnw flyway:migrate
+
+# Validate schema against migrations
+./backend/mvnw flyway:validate
+
+# Clean database (destructive!)
+./backend/mvnw flyway:clean
+
+# Info about applied migrations
+./backend/mvnw flyway:info
+```
+
+## Development Workflow
+
+### Creating a New Feature
+
+#### 1. Backend: Create Domain Entity
+
+File: `backend/src/main/java/de/acme/speclab/<module>/domain/<Entity>.java`
+
+```java
+@Entity
+@Table(name = "your_table")
+public class YourEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+    
+    @Column(nullable = false)
+    private String name;
+    
+    // getters, setters, equals, hashCode
+}
+```
+
+#### 2. Create Repository
+
+File: `backend/src/main/java/de/acme/speclab/<module>/infrastructure/<Entity>Repository.java`
+
+```java
+@Repository
+public interface YourEntityRepository extends JpaRepository<YourEntity, UUID> {
+    List<YourEntity> findByName(String name);
+}
+```
+
+#### 3. Create Service
+
+File: `backend/src/main/java/de/acme/speclab/<module>/application/<Entity>Service.java`
+
+```java
+@Service
+public class YourEntityService {
+    private final YourEntityRepository repository;
+    private final ApplicationEventPublisher publisher;
+    
+    public YourEntity create(String name) {
+        YourEntity entity = new YourEntity(name);
+        YourEntity saved = repository.save(entity);
+        publisher.publishEvent(new YourEntityCreated(saved.getId()));
+        return saved;
+    }
+}
+```
+
+#### 4. Create REST Controller
+
+File: `backend/src/main/java/de/acme/speclab/<module>/api/<Entity>Controller.java`
+
+```java
+@RestController
+@RequestMapping("/api/your-entities")
+public class YourEntityController {
+    private final YourEntityService service;
+    
+    @GetMapping
+    public List<YourEntityView> list() {
+        return service.findAll()
+            .stream()
+            .map(YourEntityView::from)
+            .toList();
+    }
+    
+    @PostMapping
+    public YourEntityView create(@RequestBody CreateRequest req) {
+        YourEntity entity = service.create(req.name());
+        return YourEntityView.from(entity);
+    }
+}
+```
+
+#### 5. Create DTOs
+
+File: `backend/src/main/java/de/acme/speclab/<module>/api/Dtos.java`
+
+```java
+record CreateRequest(String name) {}
+
+record YourEntityView(
+    UUID id,
+    String name
+) {
+    static YourEntityView from(YourEntity entity) {
+        return new YourEntityView(entity.getId(), entity.getName());
+    }
+}
+```
+
+#### 6. Create Tests
+
+File: `backend/src/test/java/de/acme/speclab/<module>/<Entity>Test.java`
+
+```java
+@SpringBootTest
+class YourEntityTest {
+    @Autowired private YourEntityService service;
+    @Autowired private YourEntityRepository repository;
+    
+    @Test
+    void shouldCreateEntity() {
+        YourEntity entity = service.create("Test");
+        
+        assertThat(entity.getId()).isNotNull();
+        assertThat(entity.getName()).isEqualTo("Test");
+        assertThat(repository.findById(entity.getId())).isPresent();
+    }
+}
+```
+
+#### 7. Update Frontend
+
+```bash
+cd frontend
+
+# Generate API types
+npm run api:gen
+
+# Create component
+# src/pages/YourEntities/index.tsx
+import { useQuery } from '@tanstack/react-query';
+import { client } from '@/lib/api';
+
+export function YourEntitiesPage() {
+    const { data = [] } = useQuery({
+        queryKey: ['your-entities'],
+        queryFn: () => client.GET('/api/your-entities'),
+    });
+    
+    return (
+        <div>
+            {data.map(item => (
+                <div key={item.id}>{item.name}</div>
+            ))}
+        </div>
+    );
+}
+```
+
+### Debugging
+
+#### Backend Logs
+```bash
+# Run with debug logging
+./backend/mvnw spring-boot:run -Dspring-boot.run.arguments="--logging.level.de.acme.speclab=DEBUG"
+
+# View logs in Docker
+docker-compose logs -f backend
+```
+
+#### Frontend Console
+```bash
+# Check browser console for errors
+# http://localhost:5173
+
+# Vite debug output
+export DEBUG='vite:*'
+npm run dev
+```
+
+#### Database Queries
+```bash
+# Enable SQL logging
+# Add to application.yml:
+spring:
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+# Or via environment variable
+SPRING_JPA_SHOW_SQL=true ./backend/mvnw spring-boot:run
+```
+
+#### Connect to Database Directly
+```bash
+# Using psql
+psql -h localhost -U speclab -d speclab
+
+# Using database client (e.g., DBeaver, IntelliJ)
+# Host: localhost
+# Port: 5432
+# Database: speclab
+# User: speclab
+# Password: speclab
+```
+
+## Testing
+
+### Unit Tests
+
+```bash
+cd backend
+
+# Run all tests
+./mvnw test
+
+# Run tests in a module
+./mvnw test -Dtest=de/acme/speclab/persona/**
+
+# Run with coverage
+./mvnw test jacoco:report
+```
+
+### Integration Tests
+
+```bash
+# Uses Testcontainers (starts real PostgreSQL)
+./mvnw test -Dtest=*Test
+
+# View test output
+# Look for:
+# - "Starting PostgreSQL container"
+# - "Test passed"
+# - "Stopping PostgreSQL container"
+```
+
+### E2E Tests
+
+```bash
+cd frontend
+
+# Run all e2e tests
+npm run e2e
+
+# Run specific test file
+npm run e2e -- login.spec.ts
+
+# Run in UI mode
+npx playwright test --ui
+
+# Debug mode
+npx playwright test --debug
+```
+
+### Test Fixtures
+
+Create test data for development:
+
+```bash
+# Reset database with demo data
+curl -X POST http://localhost:8080/api/demo/reset
+```
+
+## Code Quality
+
+### Linting
+
+```bash
+cd frontend
+
+# Run Oxlint
+npm run lint
+
+# Fix lint issues (if auto-fixable)
+npm run lint -- --fix
+```
+
+### Code Formatting
+
+```bash
+# Backend: Use IDE (IntelliJ, VSCode with Spring Boot Extensions)
+# IntelliJ: Code → Reformat Code (Ctrl+Alt+L)
+
+# Frontend: Use Prettier via ESLint
+cd frontend
+npm run lint -- --fix
+```
+
+### Type Checking
+
+```bash
+cd backend
+./backend/mvnw clean build  # Type checking via Java compiler
+
+cd frontend
+npx tsc --noEmit  # TypeScript type checking
+```
+
+## Environment Variables
+
+### Backend
+
+```bash
+# .env or environment
+DB_HOST=localhost
+ANTHROPIC_API_KEY=sk-ant-v4-...
+SPECLAB_AI_PROVIDER=anthropic
+SPRING_JPA_SHOW_SQL=false
+```
+
+### Frontend
+
+```bash
+# .env.local
+VITE_API_BASE_URL=http://localhost:8080
+```
+
+### Docker Compose
+
+```yaml
+environment:
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  SPECLAB_AI_PROVIDER: anthropic
+```
+
+## Common Issues & Solutions
+
+### Issue: "Cannot find symbol" in backend
+**Solution**: Run `./backend/mvnw clean compile` to regenerate generated files.
+
+### Issue: Frontend can't connect to backend
+**Solution**: 
+- Ensure backend is running on `http://localhost:8080`
+- Check CORS settings in `application.yml`
+- Verify `VITE_API_BASE_URL` is correct
+
+### Issue: Testcontainers fails to start PostgreSQL
+**Solution**:
+- Ensure Docker is running
+- Check disk space
+- Review Docker logs: `docker ps -a`
+
+### Issue: "port 5432 already in use"
+**Solution**:
+```bash
+# Kill existing process on port 5432
+# macOS/Linux:
+lsof -ti :5432 | xargs kill -9
+
+# Windows:
+netstat -ano | findstr :5432
+taskkill /PID <PID> /F
+
+# Or change Docker port mapping
+docker-compose.yml:
+  ports: ["5433:5432"]
+```
+
+### Issue: Module boundary violation (Spring Modulith)
+**Solution**: 
+- Don't use `@Autowired` to inject beans from other modules
+- Use `ApplicationEventPublisher` to publish domain events
+- Other modules listen via `@EventListener`
+- Run `./backend/mvnw org.springframework.modulith:spring-modulith-maven-plugin:document` to diagnose
+
+### Issue: API types out of sync with backend
+**Solution**:
+```bash
+cd frontend
+
+# Ensure backend is running
+# Regenerate types
+npm run api:gen
+
+# Commit generated file
+git add src/api/schema.d.ts
+```
+
+## IDE Setup
+
+### IntelliJ IDEA
+
+**Plugins**:
+- Spring Boot (built-in)
+- Kubernetes (optional)
+- Database Tools (built-in)
+
+**Configuration**:
+- Mark `backend/src/main/java` as Sources Root
+- Mark `frontend/src` as Sources Root
+- Configure Spring Profiles for different environments
+
+### VSCode
+
+**Extensions**:
+- Extension Pack for Java
+- Spring Boot Extension Pack
+- Spring Data JPA Database Browser (optional)
+- REST Client (for API testing)
+
+**Settings**:
+```json
+{
+  "java.home": "/path/to/java21",
+  "[typescript]": {
+    "editor.formatOnSave": true
+  }
+}
+```
+
+## Performance Tips
+
+1. **Development Build**: Use `npm run dev` for faster feedback (no minification)
+2. **Skip Tests**: Use `./backend/mvnw package -DskipTests` for faster builds
+3. **Incremental Compilation**: IDEA/VSCode recompile on save automatically
+4. **React DevTools**: Use React Developer Tools browser extension
+5. **Network Tab**: Chrome DevTools Network tab to monitor API calls
+
+## Continuous Integration
+
+The project uses GitHub Actions (or similar) for:
+- Running tests on every commit
+- Linting and code quality checks
+- Building Docker images
+- Deploying to staging
+
+**To run locally**:
+```bash
+# Run all checks (backend)
+./backend/mvnw verify
+
+# Run all checks (frontend)
+cd frontend && npm run lint && npm run test && npm run build
+```
+
+---
+
+Next: See **[Code Quality & Standards](./05-code-quality.md)** for coding guidelines.
