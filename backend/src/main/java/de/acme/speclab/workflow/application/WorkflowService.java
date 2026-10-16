@@ -167,7 +167,7 @@ public class WorkflowService {
         events.save(new WorkflowEvent(null, instance.getId(),
                 overridden ? EVENT_GATE_OVERRIDDEN : EVENT_STAGE_CHANGED,
                 fromStageId, targetStageId, triggeredBy, toJson(details), now));
-        publisher.publishEvent(new WorkflowStageChanged(instance.getId(), targetStageId));
+        publisher.publishEvent(new WorkflowStageChanged(instance.getId(), targetStageId, triggeredBy));
     }
 
     private WorkflowInstance lock(UUID workflowInstanceId) {

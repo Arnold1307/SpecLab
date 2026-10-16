@@ -29,8 +29,8 @@ class WorkflowEventListenerFlagOffTest {
     private static final String DEFINITION = """
         {"id":"event-flag-off","name":"Event flag off","version":"1.0","description":"",
          "stages":[
-           {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":[]},
-           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":["SpecSubmitted"]}]}
+           {"id":"draft","name":"Draft","approvers":[],"autoTransitionOn":["SpecSubmitted"]},
+           {"id":"proposal","name":"Proposal","approvers":[],"autoTransitionOn":[]}]}
         """;
 
     @Autowired WorkflowInstanceRepository instances;

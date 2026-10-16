@@ -122,7 +122,7 @@ class WorkflowServiceTest {
         var recorded = events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId());
         assertThat(recorded).extracting(WorkflowEvent::getEventType).containsExactly("StageChanged");
         assertThat(publishedEvents.stream(WorkflowStageChanged.class))
-                .containsExactly(new WorkflowStageChanged(instance.getId(), "approved"));
+                .containsExactly(new WorkflowStageChanged(instance.getId(), "approved", TriggeredBy.USER));
     }
 
     @Test

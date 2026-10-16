@@ -19,14 +19,18 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// Event-driven auto-transitions (spec 5.3, 2 decisions). A stage lists the event types that move the
-// instance INTO it in its autoTransitionOn array (e.g. "proposal" lists "SpecSubmitted"). The mapping
-// therefore lives on the template as data; nothing here names a stage.
+// Event-driven auto-transitions (spec 4.1, Appendix A). Source-side reading: a stage lists the event types
+// that move the instance OUT of it in its autoTransitionOn array. On event E, if the CURRENT stage lists E,
+// the instance advances to the next stage in template order. Forward-only holds by construction (index + 1).
+// No stage id is hardcoded here, and the mapping lives on the template as data.
 //
 // Only events that exist in shared.events are wired. Listeners run AFTER_COMMIT, so they only react to
-// committed source-module state. Every transition goes through WorkflowService.transitionStage with
-// TriggeredBy.EVENT, so gates, the jump rule and the rejection pause still apply. A refused transition is
-// logged at INFO and does not fail anything. Other failures are logged at ERROR with the instance id.
+// committed source-module state. The current stage is read under the instance row lock, inside the
+// transaction that performs the transition. Every transition goes through WorkflowService.transitionStage
+// with TriggeredBy.EVENT, so gates, the jump rule and the rejection pause still apply. A refused transition
+// is logged at INFO and does not fail anything. Other failures are logged at ERROR with the instance id.
+//
+// The workflow.auto-approve flag alone enables these transitions. workflow.enabled is not checked here (ruling).
 @Component
 public class WorkflowEventListener {
 
@@ -66,38 +70,32 @@ public class WorkflowEventListener {
     private void autoTransition(UUID workItemId, String eventType) {
         UUID instanceId = null;
         try {
-            var instance = instances.findByWorkItemId(workItemId).orElse(null);
-            if (instance == null) {
+            instanceId = instances.findByWorkItemId(workItemId).map(WorkflowInstance::getId).orElse(null);
+            if (instanceId == null) {
                 return; // feature has no workflow yet
             }
-            instanceId = instance.getId();
-            var stages = stagesOf(instance);
-            var targets = stages.stream()
-                    .filter(stage -> stage.getAutoTransitionOn() != null
-                            && stage.getAutoTransitionOn().contains(eventType))
-                    .toList();
-            if (targets.isEmpty()) {
-                return; // template does not auto-transition on this event
-            }
-            if (targets.size() > 1) {
-                log.error("Template of workflow instance {} lists {} on more than one stage; no auto-transition",
-                        instanceId, eventType);
-                return;
-            }
-            String target = targets.get(0).getId();
-            if (indexOf(stages, target, instanceId) <= indexOf(stages, instance.getCurrentStage(), instanceId)) {
-                log.info("Auto-transition on {} skipped for workflow instance {}: not a forward move to '{}'",
-                        eventType, instanceId, target);
-                return;
-            }
-            newTransaction.executeWithoutResult(status ->
-                    workflow.transitionStage(instance.getId(), target, TriggeredBy.EVENT));
+            UUID id = instanceId;
+            newTransaction.executeWithoutResult(status -> {
+                var instance = instances.findByIdForUpdate(id)
+                        .orElseThrow(() -> new IllegalStateException("Workflow instance " + id + " vanished"));
+                var stages = stagesOf(instance);
+                int current = indexOf(stages, instance.getCurrentStage(), id);
+                if (!listsEvent(stages.get(current), eventType)) {
+                    return; // the current stage does not auto-transition on this event
+                }
+                if (current + 1 >= stages.size()) {
+                    log.info("Auto-transition on {} skipped for workflow instance {}: stage '{}' is the last stage",
+                            eventType, id, stages.get(current).getId());
+                    return;
+                }
+                workflow.transitionStage(id, stages.get(current + 1).getId(), TriggeredBy.EVENT);
+            });
         } catch (DomainRuleViolation refused) {
             log.info("Auto-transition on {} refused for workflow instance {} (work item {}): {}",
-                    eventType, instanceId, workItemId, refused.getMessage());
+                    eventType, instanceLabel(instanceId), workItemId, refused.getMessage());
         } catch (RuntimeException failure) {
             log.error("Auto-transition on {} failed for workflow instance {} (work item {})",
-                    eventType, instanceId, workItemId, failure);
+                    eventType, instanceLabel(instanceId), workItemId, failure);
         }
     }
 
@@ -105,6 +103,10 @@ public class WorkflowEventListener {
         var template = templates.findById(instance.getTemplateId())
                 .orElseThrow(() -> new IllegalStateException("Template of instance " + instance.getId() + " is missing"));
         return templateService.parse(template.getDefinition()).stages();
+    }
+
+    private static boolean listsEvent(WorkflowStage stage, String eventType) {
+        return stage.getAutoTransitionOn() != null && stage.getAutoTransitionOn().contains(eventType);
     }
 
     private static int indexOf(List<WorkflowStage> stages, String stageId, UUID instanceId) {
@@ -115,5 +117,10 @@ public class WorkflowEventListener {
         }
         throw new IllegalStateException("Stage '" + stageId + "' is not defined in the template of instance "
                 + instanceId);
+    }
+
+    // Log-safe label: the instance id is null when the failure happened before it was resolved.
+    private static String instanceLabel(UUID instanceId) {
+        return instanceId == null ? "(unresolved)" : instanceId.toString();
     }
 }
