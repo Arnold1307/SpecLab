@@ -1,0 +1,50 @@
+{
+  "id": "standard-approval",
+  "name": "Standard Approval",
+  "version": "1.0",
+  "description": "Brainstorm → Grill → Proposal → Approval → Deploy",
+  "stages": [
+    {
+      "id": "draft",
+      "name": "Brainstorm & Grill",
+      "description": "Feature is being researched and clarified",
+      "approvers": [],
+      "autoTransitionOn": ["SpecSubmitted"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "proposal",
+      "name": "Proposal Review",
+      "description": "Technical and product review of the proposal",
+      "approvers": ["role:lead-engineer", "role:product-owner"],
+      "requiredApprovals": 2,
+      "autoTransitionOn": [],
+      "timeout": 172800,
+      "timeoutUnit": "seconds",
+      "notifications": ["email", "in-app"],
+      "escalateAfterTimeout": true,
+      "escalateTo": ["role:manager"],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "approved",
+      "name": "Approved for Deployment",
+      "approvers": [],
+      "autoTransitionOn": ["ApprovedByAll"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "In Review"
+    },
+    {
+      "id": "deploy",
+      "name": "Deployment",
+      "approvers": [],
+      "autoTransitionOn": ["DeploymentTriggered"],
+      "timeout": null,
+      "notifications": ["email"],
+      "syncJiraStatus": "Done"
+    }
+  ]
+}

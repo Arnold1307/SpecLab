@@ -1,0 +1,233 @@
+package de.acme.speclab.spec.application;
+
+import de.acme.speclab.feature.WorkItemView;
+import de.acme.speclab.feature.WorkItems;
+import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.spec.SpecSummary;
+import de.acme.speclab.spec.Specs;
+import de.acme.speclab.spec.domain.*;
+import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
+import de.acme.speclab.workshop.DecisionView;
+import de.acme.speclab.workshop.WorkshopDecisions;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@Transactional
+public class SpecService implements Specs {
+    private final SpecVersionRepository repo;
+    private final WorkItems workItems;
+    private final WorkshopDecisions decisions;
+    private final OpenSpecRenderer renderer;
+    private final SpecQualityService qualityService;
+    private final de.acme.speclab.integration.CodeRepository repository;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
+                       OpenSpecRenderer renderer, SpecQualityService qualityService,
+                       de.acme.speclab.integration.CodeRepository repository,
+                       org.springframework.context.ApplicationEventPublisher events) {
+        this.repo = repo; this.workItems = workItems; this.decisions = decisions;
+        this.renderer = renderer; this.qualityService = qualityService; this.repository = repository; this.events = events;
+    }
+
+    // ---- Lesen ----
+    @Transactional(readOnly = true)
+    public SpecView current(String key) {
+        WorkItemView item = workItems.get(key);
+        return repo.findTopByWorkItemIdOrderByVersionNoDesc(item.id()).map(this::view)
+                .orElseThrow(() -> new NotFoundException("Für " + key + " gibt es noch keine Spec."));
+    }
+
+    @Transactional(readOnly = true)
+    public SpecView get(UUID vid) { return view(entity(vid)); }
+
+    // ---- Erzeugen (von SpecGenerationService) ----
+    SpecView applyDraft(UUID workItemId, SpecDraft draft) {
+        Optional<SpecVersion> latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(workItemId);
+        SpecVersion target;
+        List<Scenario> manual = List.of();
+        if (latest.isEmpty()) {
+            target = new SpecVersion(workItemId, 1);
+        } else if (latest.get().getStatus() == SpecStatus.DRAFT) {
+            target = latest.get();
+            manual = target.getRequirements().stream().flatMap(r -> r.getScenarios().stream())
+                    .filter(s -> "MANUAL".equals(s.getOrigin())).toList();
+        } else {
+            throw new DomainRuleViolation("Die Spec liegt zur Freigabe vor oder ist freigegeben und kann nicht neu erzeugt werden.");
+        }
+        record Kept(String reqTitle, String title, String given, String when, String then, List<String> topics) {}
+        List<Kept> kept = manual.stream().map(s -> new Kept(s.getRequirement().getTitle(), s.getTitle(), s.getGiven(),
+                s.getWhen(), s.getThen(), s.getDecisionTopics())).toList();
+
+        target.clearGenerated();
+        target.setTexts(draft.why(), draft.what(), draft.designMd());
+        repo.saveAndFlush(target);
+        for (SpecDraft.RequirementDraft rd : draft.requirements()) {
+            Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text());
+            for (SpecDraft.ScenarioDraft sd : rd.scenarios())
+                r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
+        }
+        for (Kept k : kept) {
+            Requirement home = target.getRequirements().stream().filter(r -> r.getTitle().equals(k.reqTitle()))
+                    .findFirst().orElse(target.getRequirements().get(0));
+            home.addScenario(k.title(), k.given(), k.when(), k.then(), "MANUAL", k.topics());
+        }
+        draft.tasks().forEach(target::addTask);
+        target.markOutdated(false);
+        SpecVersion saved = repo.save(target);
+        workItems.updateStageHint(workItemId, "Spec-Entwurf v" + saved.getVersionNo());
+        return view(saved);
+    }
+
+    // ---- Bearbeiten ----
+    public SpecView addScenario(UUID vid, ScenarioInput in) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        Requirement r = v.getRequirements().stream().filter(x -> x.getId().equals(in.requirementId())).findFirst()
+                .orElseThrow(() -> new NotFoundException("Diese Anforderung gibt es nicht."));
+        r.addScenario(in.title(), in.given(), in.when(), in.then(), "MANUAL", List.of());
+        return view(repo.save(v));
+    }
+
+    public SpecView updateScenario(UUID vid, UUID sid, ScenarioInput in) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        scenario(v, sid).update(in.title(), in.given(), in.when(), in.then());
+        return view(repo.save(v));
+    }
+
+    public SpecView deleteScenario(UUID vid, UUID sid) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        Scenario s = scenario(v, sid);
+        s.getRequirement().getScenarios().remove(s);
+        return view(repo.save(v));
+    }
+
+    public SpecView addTask(UUID vid, String text) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        v.addTask(text);
+        return view(repo.save(v));
+    }
+
+    public SpecView updateTask(UUID vid, UUID tid, String text, boolean done) {
+        SpecVersion v = entity(vid);
+        SpecTask t = v.getTasks().stream().filter(x -> x.getId().equals(tid)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Diese Aufgabe gibt es nicht."));
+        if (v.getStatus() == SpecStatus.APPROVED && text.equals(t.getText())) t.setDone(done);
+        else { v.requireEditable(); t.update(text, done); }
+        return view(repo.save(v));
+    }
+
+    public SpecView deleteTask(UUID vid, UUID tid) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        v.getTasks().removeIf(t -> t.getId().equals(tid));
+        return view(repo.save(v));
+    }
+
+    // ---- Einreichen & Qualität ----
+    @Transactional(readOnly = true)
+    public QualityReport quality(UUID vid) {
+        SpecVersion v = entity(vid);
+        return qualityService.assess(view(v), decisions.decisionsFor(v.getWorkItemId()),
+                decisions.challengeAreasDone(v.getWorkItemId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<de.acme.speclab.integration.RepoFile> files(UUID vid) {
+        SpecVersion v = entity(vid);
+        return renderer.render(view(v), workItems.getById(v.getWorkItemId()).changeName());
+    }
+
+    public SpecView submit(UUID vid, boolean confirmWarnings, de.acme.speclab.persona.PersonaView who) {
+        SpecVersion v = entity(vid);
+        SpecVersion latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(v.getWorkItemId()).orElseThrow();
+        if (v.getStatus() != SpecStatus.DRAFT || !latest.getId().equals(vid))
+            throw new DomainRuleViolation("Diese Version wurde bereits eingereicht.");
+        if (!"GREEN".equals(quality(vid).overall()) && !confirmWarnings)
+            throw new DomainRuleViolation("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest.");
+        WorkItemView item = workItems.getById(v.getWorkItemId());
+        var mr = repository.openMergeRequest(item.changeName(), "Spec: " + item.title() + " (v" + v.getVersionNo() + ")", files(vid));
+        v.submit(mr.label());
+        repo.save(v);
+        events.publishEvent(new de.acme.speclab.shared.events.SpecSubmitted(v.getWorkItemId(), v.getId()));
+        return view(v);
+    }
+
+    /** Für die Freigabe: MR-Nummer der Version (z. B. "!482"). */
+    @Transactional(readOnly = true)
+    public String mergeRequestOf(UUID vid) {
+        return repo.findById(vid).map(SpecVersion::getMergeRequestRef).orElse(null);
+    }
+
+    // ---- Reaktionen auf Events ----
+    public void markOutdated(UUID workItemId) {
+        repo.findTopByWorkItemIdOrderByVersionNoDesc(workItemId)
+                .filter(v -> v.getStatus() == SpecStatus.DRAFT).ifPresent(v -> v.markOutdated(true));
+    }
+
+    public void markApproved(UUID vid) {
+        repo.findById(vid).ifPresent(SpecVersion::approve);
+    }
+
+    public SpecView reviseAfterChanges(UUID vid) {
+        return repo.findById(vid).map(old -> {
+            if (old.getStatus() != SpecStatus.IN_REVIEW) return view(old);
+            SpecVersion next = old.copyAsNext();
+            old.supersedeAfterChanges();
+            repo.saveAndFlush(old);
+            return view(repo.save(next));
+        }).orElseThrow(() -> new NotFoundException("Spec version not found"));
+    }
+
+    // ---- Specs (öffentlich) ----
+    @Override @Transactional(readOnly = true)
+    public SpecSummary summary(UUID vid) { return summaryOf(entity(vid)); }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<SpecSummary> latestFor(UUID workItemId) {
+        return repo.findTopByWorkItemIdOrderByVersionNoDesc(workItemId).map(SpecService::summaryOf);
+    }
+
+    @Override @Transactional(readOnly = true)
+    public List<SpecSummary> versionsOf(UUID workItemId) {
+        return repo.findByWorkItemIdOrderByVersionNoAsc(workItemId).stream().map(SpecService::summaryOf).toList();
+    }
+
+    // ---- intern ----
+    SpecVersion entity(UUID vid) {
+        return repo.findById(vid).orElseThrow(() -> new NotFoundException("Diese Spec-Version gibt es nicht."));
+    }
+
+    private static Scenario scenario(SpecVersion v, UUID sid) {
+        return v.getRequirements().stream().flatMap(r -> r.getScenarios().stream()).filter(s -> s.getId().equals(sid))
+                .findFirst().orElseThrow(() -> new NotFoundException("Dieses Szenario gibt es nicht."));
+    }
+
+    private static SpecSummary summaryOf(SpecVersion v) {
+        return new SpecSummary(v.getId(), v.getWorkItemId(), v.getVersionNo(), v.getStatus().name(),
+                v.isChangesRequested(), v.isOutdated(), v.getMergeRequestRef(), v.getCreatedAt());
+    }
+
+    SpecView view(SpecVersion v) {
+        String key = workItems.getById(v.getWorkItemId()).key();
+        var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(), r.getCapability(),
+                r.getTitle(), r.getText(), r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
+                        s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList()))
+                .toList();
+        var tasks = v.getTasks().stream().map(t -> new SpecView.TaskView(t.getId(), t.getSeq(), t.getText(), t.isDone())).toList();
+        var versions = repo.findByWorkItemIdOrderByVersionNoAsc(v.getWorkItemId()).stream()
+                .map(x -> new SpecView.VersionRef(x.getId(), x.getVersionNo(), x.getStatus().name())).toList();
+        var open = decisions.decisionsFor(v.getWorkItemId()).stream().filter(d -> "OPEN".equals(d.status()))
+                .map(DecisionView::text).toList();
+        return new SpecView(v.getId(), key, v.getVersionNo(), v.getStatus().name(), v.getWhy(), v.getWhat(), v.getDesignMd(),
+                v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open);
+    }
+}

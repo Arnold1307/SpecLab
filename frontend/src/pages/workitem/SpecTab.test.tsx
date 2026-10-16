@@ -1,0 +1,103 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import SpecTab from './SpecTab';
+
+const submit = vi.fn(async () => ({}));
+let spec: Record<string, unknown>;
+let quality: Record<string, unknown>;
+
+vi.mock('./WorkItemLayout', () => ({ useItemContext: () => ({ item: { key: 'PROJ-347', stage: 'DRAFT' } }) }));
+vi.mock('@/api/useEventStream', () => ({ useEventStream: () => ({ run: vi.fn(), status: null, running: false, error: null }) }));
+vi.mock('@/api/hooks', () => ({
+  useSpec: () => ({ data: spec, isLoading: false, error: null }),
+  useSpecVersion: () => ({ data: undefined }),
+  useSpecFiles: () => ({ data: [{ path: 'openspec/changes/x/proposal.md', content: '## Why' }] }),
+  useQuality: () => ({ data: quality }),
+  useReview: () => ({ data: undefined }),
+  useScenarioSave: () => ({ mutateAsync: vi.fn() }),
+  useScenarioDelete: () => ({ mutateAsync: vi.fn() }),
+  useTaskSave: () => ({ mutateAsync: vi.fn() }),
+  useTaskDelete: () => ({ mutateAsync: vi.fn() }),
+  useSubmitSpec: () => ({ mutateAsync: submit, isPending: false, error: null }),
+}));
+
+beforeEach(() => {
+  submit.mockClear();
+  spec = {
+    id: 'v1',
+    workItemKey: 'PROJ-347',
+    versionNo: 1,
+    status: 'DRAFT',
+    why: 'Weil',
+    what: 'Was',
+    designMd: '- Ansatz',
+    outdated: false,
+    changesRequested: false,
+    openPoints: ['Doppelbestellung?'],
+    versions: [{ id: 'v1', versionNo: 1, status: 'DRAFT' }],
+    requirements: [
+      {
+        id: 'r1',
+        capability: 'payment',
+        title: 'Retry',
+        text: 'Das System SHALL wiederholen.',
+        scenarios: [
+          {
+            id: 's1',
+            title: 'Timeout',
+            given: 'ein Timeout',
+            when: 'Retry greift',
+            then: 'neuer Versuch',
+            origin: 'GENERATED',
+            decisionTopics: [],
+          },
+        ],
+      },
+    ],
+    tasks: [{ id: 't1', seq: 1, text: 'Layer bauen', done: false }],
+  };
+  quality = {
+    overall: 'YELLOW',
+    checks: [
+      { code: 'TESTABILITY', label: 'Testbarkeit', level: 'GREEN', reason: 'ok' },
+      { code: 'OPEN_POINTS', label: 'Offene Punkte', level: 'YELLOW', reason: '1 offene Punkte.' },
+    ],
+  };
+});
+
+const renderTab = () =>
+  render(
+    <MemoryRouter>
+      <SpecTab />
+    </MemoryRouter>
+  );
+
+test('zeigt Szenarien mit Angenommen/Wenn/Dann und die Ampel mit Text', () => {
+  renderTab();
+  expect(screen.getByText('Angenommen')).toBeInTheDocument();
+  expect(screen.getByText('neuer Versuch')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Qualitätsampel' })).toHaveTextContent('Gelb');
+  expect(screen.getByRole('region', { name: 'Qualitätsampel' })).toHaveTextContent('1 offene Punkte.');
+});
+
+test('bei Hinweisen fragt Einreichen nach Bestätigung', async () => {
+  renderTab();
+  await userEvent.click(screen.getByRole('button', { name: 'Zur Freigabe einreichen' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Doppelbestellung?');
+  await userEvent.click(screen.getByRole('button', { name: 'Trotzdem einreichen' }));
+  expect(submit).toHaveBeenCalledWith(true);
+});
+
+test('eingereichte Version ist nur lesbar', () => {
+  spec = { ...spec, status: 'IN_REVIEW' };
+  renderTab();
+  expect(screen.queryByRole('button', { name: 'Zur Freigabe einreichen' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Szenario hinzufügen/ })).not.toBeInTheDocument();
+});
+
+test('Repo-Ansicht zeigt die OpenSpec-Dateien', async () => {
+  renderTab();
+  await userEvent.click(screen.getByRole('button', { name: 'Als Dateien im Repo ansehen' }));
+  expect(screen.getByText('openspec/changes/x/proposal.md')).toBeInTheDocument();
+});

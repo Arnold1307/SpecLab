@@ -1,0 +1,39 @@
+{
+  "why": "Fehlgeschlagene Zahlungen führen heute direkt zu verlorenen Bestellungen. Ein automatischer, sicherer Wiederholungsversuch soll Umsatzverluste und Support-Anfragen verringern.",
+  "what": "Ein eigener Retry-Layer vor dem Circuit Breaker wiederholt Zahlungen bei Timeouts und Soft Declines für Stripe und PayPal. Doppelzahlungen werden per Idempotency-Key verhindert, Kartennummern werden nicht mehr geloggt.",
+  "requirements": [
+    {"capability": "payment", "title": "Retry bei Timeouts und Soft Declines",
+     "text": "Das System SHALL fehlgeschlagene Zahlungen bei Stripe und PayPal bis zu drei Mal automatisch wiederholen.",
+     "scenarios": [
+       {"title": "Timeout wird wiederholt", "given": "eine Zahlung bei Stripe läuft in einen Netzwerk-Timeout",
+        "when": "der Retry-Layer den Fehler erkennt", "then": "wird die Zahlung nach kurzer Wartezeit erneut ausgelöst, höchstens drei Mal",
+        "decisionTopics": ["Zahlungsanbieter", "Retry-Fälle", "Versuche und Benachrichtigung", "Position des Retry-Layers", "Retries und Circuit Breaker"]},
+       {"title": "Alle Versuche scheitern", "given": "drei Versuche sind fehlgeschlagen",
+        "when": "der letzte Versuch endet", "then": "erhält der Kunde eine Mail und der Support ein Ticket; nach 5 Sekunden sieht der Kunde 'Zahlung wird geprüft'",
+        "decisionTopics": ["Versuche und Benachrichtigung", "Anbieter dauerhaft nicht erreichbar", "Maximale Wartezeit"]}
+     ]},
+    {"capability": "payment", "title": "Keine Doppelzahlung",
+     "text": "Das System MUST pro Bestellung einen Idempotency-Key an den Zahlungsanbieter übergeben.",
+     "scenarios": [
+       {"title": "Doppelbestellung im Retry", "given": "für eine Bestellung läuft ein Retry",
+        "when": "der Kunde während des Retrys erneut bestellt", "then": "wird keine zweite Zahlung ausgelöst",
+        "decisionTopics": ["Doppelbestellung im Retry-Fenster", "Gleichzeitige Retries"]}
+     ]},
+    {"capability": "payment", "title": "Kartennummern werden maskiert",
+     "text": "Das System MUST Kartennummern in Logs maskieren (nur die letzten vier Ziffern sichtbar).",
+     "scenarios": [
+       {"title": "Log ohne Kartennummer", "given": "ein Retry wird protokolliert",
+        "when": "der Log-Eintrag geschrieben wird", "then": "enthält er höchstens die letzten vier Ziffern der Karte",
+        "decisionTopics": ["Kartennummer im Log"]}
+     ]}
+  ],
+  "designMd": "## Ansatz\n- `PaymentRetryLayer` vor dem bestehenden Circuit Breaker.\n- Exponential Backoff (1 s, 4 s, 16 s), Retries zählen nicht für den Circuit Breaker.\n- Sperre pro Bestellung in der Datenbank verhindert parallele Retries.\n- Nach 5 Sekunden sieht der Kunde 'Zahlung wird geprüft'.",
+  "tasks": [
+    "PaymentRetryLayer mit Exponential Backoff anlegen",
+    "Idempotency-Key pro Bestellung an Stripe und PayPal übergeben",
+    "Sperre pro Bestellung gegen parallele Retries",
+    "Kartennummern im RetryHandler-Log maskieren",
+    "Mail an Kunden und Support-Ticket nach drittem Fehlschlag",
+    "Tests für alle Szenarien"
+  ]
+}
