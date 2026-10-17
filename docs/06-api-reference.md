@@ -4,12 +4,13 @@
 
 SpecLab provides a RESTful API documented via OpenAPI 3.0. The API is auto-documented in Swagger UI.
 
-**Base URL**: `http://localhost:8080`
+**Base URL**: `http://localhost:8080` (backend directly). Through the Vite dev server (`:5173`) or Nginx (`:8081`) the same routes are available under `/api`.
 
-**Documentation**:
+**Documentation** (backend run directly; no login needed):
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
-- OpenAPI Schema: `http://localhost:8080/v3/api-docs`
-- ReDoc (alternative): `http://localhost:8080/v3/api-docs.yaml`
+- OpenAPI Schema: `http://localhost:8080/v3/api-docs` (YAML: `/v3/api-docs.yaml`)
+
+All routes below require a session unless stated otherwise. The acting persona always comes from the session; no endpoint accepts a `personaId` for the actor.
 
 ## Authentication
 
@@ -37,286 +38,82 @@ answers `401` without a session. The active persona is derived from the logged-i
 
 ## Core Endpoints
 
+Long-running AI calls (spec generation, workshop questions) answer as **Server-Sent Events** (`text/event-stream`): status events while working, then the result.
+
 ### Persona API
 
-#### List Personas
-```http
-GET /api/personas
-```
+| Method & Path | Description |
+|---|---|
+| `GET /api/personas` | All personas (`id`, `name`, `role`, `avatarColor`) |
+| `GET /api/persona-check` | Persona of the logged-in account |
 
-**Query Parameters**:
-- `role` (optional) — Filter by role: RE, DEV, QA, PO
+### Tickets & Work Items
 
-**Response**:
-```json
-{
-    "content": [
-        {
-            "id": "lena",
-            "name": "Lena Müller",
-            "role": "RE",
-            "avatarColor": "#FF5733"
-        }
-    ]
-}
-```
+| Method & Path | Description |
+|---|---|
+| `GET /api/tickets/open?type=&priority=&q=` | Open tickets from the ticket system (currently demo data), filterable |
+| `GET /api/tickets/{key}` | Ticket with an optional wiki hint |
+| `POST /api/tickets` | Create a ticket `{ "title", "type": "Story\|Task\|Bug\|Epic", "priority": "HIGH\|MEDIUM\|LOW", "description" }` → `201` |
+| `GET /api/work-items` | All work items |
+| `GET /api/work-items/{key}` | One work item by ticket key |
+| `POST /api/work-items/from-ticket` | Create a work item from a ticket `{ "ticketKey" }` → `201` |
+| `PATCH /api/work-items/{key}/stage` | Move to a stage `{ "stage", "reason" }` (stage rules apply, `409` on violation) |
+| `GET /api/work-items/{key}/timeline` | Timeline of a work item |
 
-#### Get Persona
-```http
-GET /api/personas/{id}
-```
-
-**Path Parameters**:
-- `id` — Persona identifier (e.g., "lena")
-
-**Response**:
-```json
-{
-    "id": "lena",
-    "name": "Lena Müller",
-    "role": "RE",
-    "avatarColor": "#FF5733"
-}
-```
-
-#### Get Current Persona
-```http
-GET /api/personas/current
-```
-
-Returns the persona of the logged-in account (taken from the session).
-
----
-
-### Feature / Work Item API
-
-#### List Work Items
-```http
-GET /api/features
-```
-
-**Query Parameters**:
-- `stage` (optional) — Filter by stage: DRAFT, APPROVAL, IMPLEMENTATION, ACCEPTANCE, RELEASED
-- `status` (optional) — Filter by status
-- `priority` (optional) — Filter by priority: HIGH, MEDIUM, LOW
-- `page` (optional) — Page number (0-based)
-- `size` (optional) — Page size (default 20)
-
-**Response**:
-```json
-{
-    "content": [
-        {
-            "id": "550e8400-e29b-41d4-a716-446655440000",
-            "key": "PROJ-347",
-            "type": "FEATURE",
-            "title": "User Authentication",
-            "stage": "DEVELOPMENT",
-            "priority": "HIGH",
-            "createdBy": "lena",
-            "createdAt": "2024-09-26T10:30:00Z"
-        }
-    ],
-    "totalElements": 42,
-    "totalPages": 3
-}
-```
-
-#### Get Work Item
-```http
-GET /api/features/{id}
-```
-
-**Response**: Detailed work item with all fields.
-
-#### Create Work Item
-```http
-POST /api/features
-Content-Type: application/json
-
-{
-    "key": "PROJ-348",
-    "type": "FEATURE",
-    "category": "FEATURE",
-    "priority": "MEDIUM",
-    "title": "Notification System",
-    "description": "Send real-time notifications to users",
-    "origin": "MANUAL"
-}
-```
-
-#### Update Work Item
-```http
-PATCH /api/features/{id}
-Content-Type: application/json
-
-{
-    "title": "Notification System (Updated)",
-    "stage": "QA"
-}
-```
-
-#### Archive Work Item
-```http
-POST /api/features/{id}/archive
-```
-
----
-
-### Specification API
-
-#### List Specifications
-```http
-GET /api/specs
-```
-
-**Query Parameters**:
-- `workItemId` (optional) — Filter by work item
-- `status` (optional) — Filter by status: DRAFT, IN_REVIEW, APPROVED, ARCHIVED
-- `page`, `size` — Pagination
-
-**Response**:
-```json
-{
-    "content": [
-        {
-            "id": "550e8400-e29b-41d4-a716-446655440001",
-            "workItemId": "550e8400-e29b-41d4-a716-446655440000",
-            "versionNo": 1,
-            "status": "APPROVED",
-            "createdAt": "2024-09-26T11:00:00Z"
-        }
-    ]
-}
-```
-
-#### Get Specification
-```http
-GET /api/specs/{id}
-```
-
-**Response**:
-```json
-{
-    "id": "550e8400-e29b-41d4-a716-446655440001",
-    "workItemId": "550e8400-e29b-41d4-a716-446655440000",
-    "versionNo": 1,
-    "status": "APPROVED",
-    "why": "Improve user experience with real-time notifications",
-    "what": "System should send notifications within 1 second of event",
-    "designMd": "# Architecture\n## Components\n...",
-    "requirements": [
-        {
-            "id": "...",
-            "capability": "Real-time delivery",
-            "title": "Messages delivered within 1 second",
-            "text": "When a notification is triggered..."
-        }
-    ]
-}
-```
-
-#### Create Specification
-```http
-POST /api/specs
-Content-Type: application/json
-
-{
-    "workItemId": "550e8400-e29b-41d4-a716-446655440000",
-    "why": "Improve user experience",
-    "what": "Build notification system"
-}
-```
-
----
+**Stages**: `DRAFT`, `APPROVAL`, `APPROVED`, `IMPLEMENTATION`, `IN_DEMO`, `DEMO_DONE`, `DEV_TEST`, `STAGING`, `IN_ACCEPTANCE`, `ACCEPTED`, `PRODUCTION`, `RELEASED`, `ARCHIVED`.
 
 ### Workshop API
 
-#### Start Workshop
-```http
-POST /api/workshop/{workItemId}/start
-Content-Type: application/json
+| Method & Path | Description |
+|---|---|
+| `POST /api/work-items/{key}/workshop` | Start (or resume) the workshop for a work item |
+| `GET /api/workshops/{id}` | Workshop session with messages and decisions |
+| `POST /api/workshops/{id}/next` | Next AI question (SSE) |
+| `POST /api/workshops/{id}/answers` | Answer a question `{ "questionId", "text" }`, then the next question (SSE) |
+| `POST /api/workshops/{id}/step` | Change step `{ "step": "UNDERSTAND\|CHALLENGE\|GENERATE\|HANDOVER" }` |
+| `PATCH /api/workshops/{id}/decisions/{decisionId}` | Edit a decision `{ "text" }` |
+| `POST /api/specs/{specId}/ask-code` | "Ask the code" `{ "question" }` |
 
-{
-    "mode": "FULL"
-}
-```
+### Specification API
 
-#### Get Workshop Session
-```http
-GET /api/workshop/{sessionId}
-```
+| Method & Path | Description |
+|---|---|
+| `POST /api/work-items/{key}/spec` | Generate a spec draft with AI (SSE) |
+| `GET /api/work-items/{key}/spec` | Current spec version of a work item |
+| `GET /api/specs/{vid}` | Spec version by id |
+| `POST /api/specs/{vid}/scenarios` | Add scenario `{ "requirementId", "title", "given", "when", "then" }` |
+| `PUT /api/specs/{vid}/scenarios/{sid}` | Update scenario (same body) |
+| `DELETE /api/specs/{vid}/scenarios/{sid}` | Delete scenario |
+| `POST /api/specs/{vid}/tasks` | Add task `{ "text" }` |
+| `PUT /api/specs/{vid}/tasks/{tid}` | Update task `{ "text", "done" }` |
+| `DELETE /api/specs/{vid}/tasks/{tid}` | Delete task |
+| `GET /api/specs/{vid}/files` | Affected repository files |
+| `GET /api/specs/{vid}/quality` | Quality report (traffic light) |
+| `POST /api/specs/{vid}/submit` | Submit for review `{ "confirmWarnings": boolean }` |
 
-#### Send Workshop Message
-```http
-POST /api/workshop/{sessionId}/message
-Content-Type: application/json
-
-{
-    "personaId": "tom",
-    "content": "We need to handle concurrent users"
-}
-```
-
-#### Get Workshop Messages
-```http
-GET /api/workshop/{sessionId}/messages
-```
-
----
+All spec mutations return the updated spec.
 
 ### Review API
 
-#### List Reviews
-```http
-GET /api/reviews
-```
+| Method & Path | Description |
+|---|---|
+| `GET /api/specs/{vid}/review` | Review state with comments |
+| `POST /api/specs/{vid}/comments` | Comment `{ "anchorType": "REQUIREMENT\|SCENARIO\|GENERAL", "anchorId", "text" }` |
+| `PATCH /api/comments/{id}/resolve` | Resolve a comment |
 
-#### Submit Review
-```http
-POST /api/reviews
-Content-Type: application/json
+### Approval, Acceptance & Archive
 
-{
-    "specVersionId": "550e8400-e29b-41d4-a716-446655440001",
-    "verdict": "APPROVED",
-    "comment": "Looks good, ready to proceed"
-}
-```
+Approvals (Gate 1) run exclusively through the workflow engine (`POST /api/features/{featureId}/workflow/approve`, below).
+The former endpoints `POST /api/specs/{vid}/approvals` and `POST /api/specs/{specId}/gate1-approvals` answer `410 Gone`.
 
-#### Add Review Comment
-```http
-POST /api/reviews/{reviewId}/comments
-Content-Type: application/json
-
-{
-    "anchorType": "REQUIREMENT",
-    "anchorId": "550e8400-e29b-41d4-a716-446655440004",
-    "text": "Need clarification on performance requirements"
-}
-```
-
----
-
-### Approval API (Gate 1)
-
-#### Get Approval Gates
-```http
-GET /api/approvals/{specVersionId}
-```
-
-#### Approve at Gate
-```http
-POST /api/approvals/{specVersionId}/{gateId}
-Content-Type: application/json
-
-{
-    "verdict": "APPROVED",
-    "comment": "Requirements are clear and complete"
-}
-```
-
----
+| Method & Path | Description |
+|---|---|
+| `GET /api/specs/{specId}/gate1-approvals` | Gate-1 approvals of a spec (read-only) |
+| `GET /api/specs/{specId}/acceptance` | Acceptances (Gate 2) |
+| `POST /api/specs/{specId}/acceptance/accept` | Accept `{ "role", "comment" }` |
+| `POST /api/specs/{specId}/acceptance/request-retest` | Request a retest `{ "role", "reason" }` |
+| `POST /api/specs/{specId}/archive` | Archive with changelog entry `{ "summary" }` |
+| `GET /api/specs/{specId}/archive/changelog` | Changelog |
 
 ### Workflow Engine API (`WorkflowController`)
 
@@ -399,14 +196,13 @@ POST /api/features/{featureId}/workflow/approve
 Content-Type: application/json
 
 {
-    "personaId": "paul",
     "decision": "APPROVED",
     "comment": "Fachlich freigegeben"
 }
 ```
 
 **Supported `decision` values**: `APPROVED`, `REJECTED`, `ABSTAIN`.
-When `REJECTED`, `comment` is required and the workflow pauses until resubmitted. When `APPROVED` and `requiredApprovals` is reached, the workflow automatically advances to the next stage.
+The decision is recorded for the persona of the session. When `REJECTED`, `comment` is required and the workflow pauses until resubmitted. When `APPROVED` and `requiredApprovals` is reached, the workflow automatically advances to the next stage.
 
 #### Manual Stage Transition
 ```http
@@ -435,19 +231,18 @@ GET /api/features/{featureId}/workflow/history
 
 #### List Pending Approvals for Persona
 ```http
-GET /api/workflows/approvals/pending?personaId=paul
+GET /api/workflows/approvals/pending
 ```
 
-Returns all active workflow instances currently waiting on a stage gate where the given persona (or the persona of the session) is an eligible approver and has not yet approved.
+Returns all active workflow instances currently waiting on a stage gate where the persona of the session is an eligible approver and has not yet approved.
 
 #### Get Workflow Board
 ```http
-GET /api/workflows/board?filter=ALL&personaId=paul
+GET /api/workflows/board?filter=ALL
 ```
 
 **Query Parameters**:
-- `filter` — `ALL` (default), `AWAITING_ME`, or `BLOCKED`
-- `personaId` (optional) — Persona identifier (defaults to current persona)
+- `filter` — `ALL` (default), `AWAITING_ME` (relative to the persona of the session), or `BLOCKED`
 
 **Response**: Dynamic stage columns with `BoardCardView` cards and aggregate counts (`total`, `awaitingMe`, `blocked`).
 
@@ -462,73 +257,45 @@ Content-Type: application/json
 }
 ```
 
-Also available at `POST /api/features/{featureId}/workflow/jira-sync`. Transitions the workflow instance to the first stage whose `syncJiraStatus` matches the incoming Jira status.
+Also available at `POST /api/features/{featureId}/workflow/jira-sync`. Transitions the workflow instance to the first stage whose `syncJiraStatus` matches the incoming Jira status. Requires a session; the ticket data currently lives in the demo ticket system (live Jira: Stufe 3 Phase D).
 
 ---
 
 ### Release API
 
-#### List Releases
-```http
-GET /api/releases
-```
-
-#### Create Release
-```http
-POST /api/releases
-Content-Type: application/json
-
-{
-    "name": "v2.0.0",
-    "description": "Major feature release"
-}
-```
-
-#### Start Release
-```http
-POST /api/releases/{releaseId}/start
-```
-
-#### Simulate Release Phases
-```http
-POST /api/releases/{releaseId}/simulate
-```
-
-Auto-progresses release through phases (demo mode).
+| Method & Path | Description |
+|---|---|
+| `POST /api/items/{itemId}/releases/start-demo` | Start the 3-phase demo simulation for a work item |
+| `GET /api/items/{itemId}/releases/demo-status` | Phases of the release (`404` if none) |
+| `POST /api/items/{itemId}/releases/release-to-prod` | Release to production |
 
 ---
 
-### Overview/Dashboard API
+### Overview / Dashboard API
 
-#### Get Board
-```http
-GET /api/overview/board
-```
-
-#### Get Timeline
-```http
-GET /api/overview/timeline
-```
-
-#### Get My Day
-```http
-GET /api/overview/my-day?personaId=lena
-```
-
-**Response**: Personalized dashboard for a user.
+| Method & Path | Description |
+|---|---|
+| `GET /api/board?filter=ALL` | Kanban board: columns per stage, counts, `lastSync` (real timestamp of the last ticket sync) |
+| `GET /api/my-day` | Personal dashboard of the session persona (tasks, stats, recent items) |
+| `GET /api/inbox` | Inbox / notifications of the session persona |
 
 ---
 
 ### Demo API
 
-#### Reset Demo Data
-```http
-POST /api/demo/reset
-```
+| Method & Path | Description |
+|---|---|
+| `GET /api/demo/status` | AI mode (`provider`, `model`, `scripted`, `description`) and recent LLM calls |
+| `POST /api/demo/reset` | Only in profile `demo` (`404` elsewhere), admin only. Cleans and re-seeds the database, recreates demo accounts, ends **all** sessions. `204` |
 
-**Purpose**: Reset database and populate with demo data.
+---
 
-**Warning**: Destructive operation! Deletes all data and reloads demo fixtures.
+### Actuator
+
+| Path | Access |
+|---|---|
+| `/actuator/health/liveness`, `/actuator/health/readiness` | public (blocked by Nginx from outside the container network) |
+| `/actuator/health`, `/actuator/info`, `/actuator/metrics` | admin session |
 
 ---
 
@@ -544,8 +311,11 @@ All error responses follow RFC 7807 Problem Details / standard JSON error format
 | 201 | Created — Resource created |
 | 204 | No Content — Success with no body |
 | 400 | Bad Request — Invalid input |
+| 401 | Unauthorized — No session (ProblemDetail "Nicht angemeldet") |
+| 403 | Forbidden — Missing CSRF header or missing admin role |
 | 404 | Not Found — Resource doesn't exist |
 | 409 | Conflict — Version mismatch or domain rule violation |
+| 410 | Gone — Replaced endpoint (legacy approval routes) |
 | 422 | Unprocessable Entity — Validation error |
 | 500 | Server Error — Internal error |
 

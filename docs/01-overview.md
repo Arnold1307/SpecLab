@@ -21,10 +21,12 @@ SpecLab is a full-stack web application that helps teams:
 - **Template-Based Workflow Engine** — Configurable JSON workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) with role-based approval gates, stage timeouts, and escalations
 - **Multi-Stage Workflow** — Draft → In Review → Approval Gates → Release → Acceptance → Archive
 - **Decision Tracking** — Captures decisions made during workshops for traceability
-- **Role-Based Access** — Support for multiple personas (RE, DEV, QA, PO) with different responsibilities
-- **Integration Adapters & Jira Sync** — Connect to external systems (Jira, GitLab/GitHub, Wikis) with bidirectional ticket status synchronization
+- **Accounts & Login** — Session-based login; every action is attributed to the logged-in account and its persona. Admins manage accounts
+- **Role-Based Access** — Personas with roles (RE, DEV, QA, PO) determine approval responsibilities; the persona comes from the account and cannot be chosen by the client
+- **Integration Adapters & Jira Sync** — Adapter seam for external systems (Jira, GitLab/GitHub, Wikis) with bidirectional ticket status synchronization; currently backed by demo data, a live Jira Cloud integration is planned (Stufe 3 Phase D)
 - **Audit Trail** — Complete history of transitions, approvals, and workflow events
-- **Demo Mode** — Reset and re-populate data for testing and training
+- **Demo Mode** — Profile `demo` with demo data, demo accounts, scripted AI and a reset button (admin only); clearly separated from production mode
+- **Operations** — Hardened Docker Compose stack, health probes, CI on every push/PR
 
 ## Business Goals
 
@@ -60,7 +62,8 @@ SpecLab/
 ├── backend/           # Spring Boot application
 │   ├── src/main/java/de/acme/speclab/
 │   │   ├── shared/      # Common utilities, events, exceptions
-│   │   ├── persona/     # User management
+│   │   ├── persona/     # Personas (team members & roles)
+│   │   ├── identity/    # Accounts, login, sessions, admin users
 │   │   ├── feature/     # Work items and features
 │   │   ├── spec/        # Specification documents
 │   │   ├── workshop/    # AI-facilitated sessions
@@ -73,7 +76,7 @@ SpecLab/
 │   │   ├── ai/          # LLM integration (Claude)
 │   │   ├── integration/ # External adapters (Jira, Git, Wiki)
 │   │   ├── overview/    # Dashboard views
-│   │   └── demo/        # Demo data & reset
+│   │   └── demo/        # Demo status & reset (profile demo)
 │   └── pom.xml
 ├── frontend/          # React application
 │   ├── src/
@@ -84,8 +87,9 @@ SpecLab/
 │   │   ├── shared/
 │   │   └── lib/
 │   └── package.json
-├── docs/              # This documentation
-├── docker-compose.yml # Local development setup
+├── docs/              # This documentation (plans/specs in docs/superpowers/)
+├── .github/workflows/ # CI pipeline
+├── docker-compose.yml # Full stack: db, backend, frontend (Nginx)
 ├── CLAUDE.md          # AI assistant guidance
 └── README.md          # Project readme
 ```
@@ -100,6 +104,8 @@ SpecLab/
 - **Database**: PostgreSQL 17
 - **Migrations**: Flyway 11
 - **AI**: Spring AI 2.0.1 (Anthropic Claude integration)
+- **Security**: Spring Security, Spring Session JDBC (cookie sessions, CSRF)
+- **Observability**: Spring Boot Actuator (liveness/readiness probes)
 - **Documentation**: SpringDoc OpenAPI 3.0.0
 
 ### Frontend
@@ -115,7 +121,8 @@ SpecLab/
 ### Infrastructure
 - **Container**: Docker & Docker Compose
 - **Database**: PostgreSQL 17 Alpine
-- **Web Server**: Nginx (for frontend)
+- **Web Server**: Nginx (serves the frontend, proxies `/api/`)
+- **CI**: GitHub Actions
 - **Testing**: JUnit 5, Testcontainers, Playwright, Vitest
 
 ## Development Stages
@@ -124,7 +131,8 @@ The project is organized in development stages (Stufen):
 
 - **Stufe 1** ✅ — Core application with basic workflows, workshop discovery, and spec generation
 - **Stufe 2** ✅ — Advanced workflows (Template-Based Workflow Engine, Multi-Stage Approval Gates, Acceptance Testing, Release Simulation, Bidirectional Jira Sync)
-- **Stufe 3+** — Future enhancements (Authentication, Analytics, Real External Integrations, etc.)
+- **Stufe 3** 🚧 — De-Prototyping: A) Identity & Security ✅, B) Frontend Truth ✅, C) Operations ✅, D) Real Jira Integration (open)
+- **Stufe 4+** — Future enhancements (SSO/OIDC, Analytics, further integrations, etc.)
 
 ## Next Steps
 

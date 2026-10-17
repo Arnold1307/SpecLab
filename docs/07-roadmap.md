@@ -39,12 +39,48 @@ SpecLab aims to become the central platform for AI-assisted specification manage
 
 ---
 
-### Phase 3: Enterprise Features (Stufe 3+)
+### Phase 3: De-Prototyping (Stufe 3) 🚧
+
+Goal: turn the prototype into credible software — demoable without apology, foundations that hold real users.
+Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.md`, plans in `docs/superpowers/plans/`.
+
+**A) Identity & Security ✅**
+- ✅ Accounts (`app_users`) with BCrypt passwords, session login (Spring Security + Spring Session JDBC), CSRF
+- ✅ Persona derived from the session — `X-Persona` header and `personaId` overrides removed (approval spoofing closed)
+- ✅ Admin role and account management (`/api/admin/users`), bootstrap admin via environment
+- ✅ Demo reset only in profile `demo` and only for admins
+
+**B) Frontend Truth ✅**
+- ✅ No fabricated content (fake sync times, placeholder cards, mock release data)
+- ✅ One approval path via the workflow engine; legacy approval endpoints answer `410`
+- ✅ TypeScript build green, honest error states, N+1 fetching removed
+- ✅ Vitest + axe-core tests, Playwright suite rewritten for session login
+
+**C) Operations ✅**
+- ✅ Demo seeds separated (`db/demo`, profile `demo` only), `flyway.clean` disabled outside demo
+- ✅ Authoritative `AiStatus`, fail fast without `ANTHROPIC_API_KEY` in production
+- ✅ Actuator liveness/readiness probes, other actuator endpoints admin-only
+- ✅ Multi-stage, non-root Dockerfiles; Compose with named volume, healthchecks, internal backend
+- ✅ GitHub Actions CI (backend, frontend, Docker), operations runbook (`08-operations.md`)
+
+**D) Real Jira Integration — open**
+- [ ] Outbound status sync and inbound status polling against a live Jira Cloud sandbox
+- [ ] Adapter selectable by profile without code changes (demo adapters stay for profile `demo`)
+- [ ] Signed/authenticated inbound sync
+
+**Follow-ups**
+- [ ] Playwright E2E suite in CI (needs a running stack)
+- [ ] DB credentials via environment instead of fixed values in `docker-compose.yml`
+- [ ] k6 load test in CI
+
+---
+
+### Phase 4: Enterprise Features (Stufe 4+)
 
 #### Authentication & Authorization
-- [ ] OAuth2/OpenID Connect integration
-- [ ] JWT token-based authentication
-- [ ] Role-based access control (RBAC)
+- [x] Session-based authentication with accounts (Stufe 3 A)
+- [ ] OAuth2/OpenID Connect integration (SSO)
+- [ ] Role-based access control (RBAC) beyond admin / persona roles
   - Organization admin
   - Team lead
   - Contributor
@@ -225,27 +261,31 @@ Target:
 
 ```
 Current:
-- Structured error handling
+- Structured error handling (ProblemDetail)
 - Transactional event publication (Spring Modulith)
+- Actuator liveness/readiness probes, Compose healthchecks and restart policies
+- Persistent DB volume, documented backup/restore
 
 Target:
 - Resilience4j for fault tolerance
-- Retry logic with exponential backoff
+- Retry logic with exponential backoff (AI gateway already retries)
 - Circuit breaker for external services
 - Graceful degradation
-- Health checks
+- Metrics dashboards / alerting on top of Actuator
 ```
 
 ### Security
 
 ```
 Current:
-- Persona-based header selection (X-Persona)
-- API key in environment variable
+- Session login (Spring Security + Spring Session JDBC), CSRF protection, BCrypt passwords
+- Persona taken from the session only; admin role for account management and demo reset
+- API key and bootstrap admin via environment variables
 - Parameterized JPA queries
 
 Target:
 - OAuth2/OIDC integration
+- DB credentials and other secrets via a secrets store
 - API key rotation
 - Encrypted secrets management
 - Rate limiting
@@ -255,4 +295,4 @@ Target:
 
 ---
 
-Last Updated: 2026-10-16
+Last Updated: 2026-10-17
