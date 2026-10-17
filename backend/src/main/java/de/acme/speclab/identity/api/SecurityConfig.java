@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.SecurityFilterChain;
@@ -25,8 +26,10 @@ import java.io.IOException;
  * Session-based security: the session (Spring Session JDBC, cookie {@code SESSION}) carries a
  * {@link SpeclabPrincipal}. Unauthenticated {@code /api/**} calls get a 401 ProblemDetail, never a
  * redirect. CSRF uses the SPA pattern: readable {@code XSRF-TOKEN} cookie, echoed as {@code X-XSRF-TOKEN}.
+ * Method security is on for {@code @PreAuthorize} on routes outside {@code /api/admin/**} (demo reset).
  */
 @Configuration(proxyBeanMethods = false)
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean

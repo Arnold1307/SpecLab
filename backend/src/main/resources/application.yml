@@ -9,7 +9,7 @@ spring:
     open-in-view: false
     hibernate.ddl-auto: validate
   flyway:
-    clean-disabled: false        # nur für "Demo zurücksetzen" (Profil demo, Task 16)
+    clean-disabled: true         # global gesperrt; nur application-demo.yml erlaubt clean() für "Demo zurücksetzen"
   ai:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:missing}
