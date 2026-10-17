@@ -18,6 +18,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import java.io.IOException;
 
 /**
@@ -29,15 +30,17 @@ import java.io.IOException;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
+                                            CsrfTokenRepository csrfTokenRepository) throws Exception {
         http.authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/status", "/api/auth/login", "/api/auth/me").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
-            // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie.
-            .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).spa())
+            // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie and
+            // rotates it on login.
+            .csrf(c -> c.csrfTokenRepository(csrfTokenRepository).spa())
             .securityContext(c -> c.securityContextRepository(contextRepository))
             .requestCache(c -> c.disable())
             .httpBasic(b -> b.disable())
@@ -57,6 +60,12 @@ public class SecurityConfig {
     SecurityContextRepository securityContextRepository() {
         return new DelegatingSecurityContextRepository(
             new RequestAttributeSecurityContextRepository(), new HttpSessionSecurityContextRepository());
+    }
+
+    /** Shared by the CSRF filter and AuthController (token rotation at login). */
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
     /** Delegates to {@link AccountService#authenticate}; unknown user, wrong password and disabled account fail identically. */

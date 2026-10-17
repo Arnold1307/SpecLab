@@ -10,15 +10,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 
 @DataJpaTest
 @Import({TestcontainersConfig.class, AccountService.class, PasswordConfig.class, PersonaService.class})
 class AccountServiceTest {
     @Autowired AccountService accounts;
     @Autowired AppUserRepository users;
+    @MockitoSpyBean PasswordEncoder encoder;
 
     @Test void createNormalizesUsername() {
         var user = accounts.create("  Lena.Muster ", "pw-12345678", "lena", false);
@@ -48,6 +55,22 @@ class AccountServiceTest {
         assertThat(accounts.authenticate("nobody", "x")).isEmpty();
         assertThat(accounts.authenticate("lena", "wrong")).isEmpty();
         assertThat(accounts.authenticate(" LENA ", "pw-12345678")).isPresent();
+    }
+
+    // Timing side channel: unknown and disabled users must pay the same BCrypt cost as a wrong password.
+    @Test void unknownUserStillRunsPasswordHashCheck() {
+        clearInvocations(encoder);
+        assertThat(accounts.authenticate("nobody", "x")).isEmpty();
+        verify(encoder).matches(eq("x"), anyString());
+    }
+
+    @Test void disabledUserStillRunsPasswordHashCheck() {
+        var user = accounts.create("lena", "pw-12345678", "lena", false);
+        user.setEnabled(false);
+        users.saveAndFlush(user);
+        clearInvocations(encoder);
+        assertThat(accounts.authenticate("lena", "pw-12345678")).isEmpty();
+        verify(encoder).matches(eq("pw-12345678"), anyString());
     }
 
     @Test void disabledAccountCannotAuthenticate() {
