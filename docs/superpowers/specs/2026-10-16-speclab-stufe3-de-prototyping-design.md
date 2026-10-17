@@ -120,7 +120,8 @@ An audit (backend, frontend, infrastructure, 2026-10-16) produced the inventory 
 - **Status-name alignment** (M): the sandbox's Jira workflow gets customized to carry the statuses the built-in templates already sync to ("To Do", "In Review", "Done"); templates are not reshaped. If the owner cannot edit the sandbox workflow, the fallback is mapping config per project — same seam either way.
 - Outbound: workflow stage transitions map to Jira transitions by configured mapping (project-key + status→transition-id resolution cached from `/transitions`), with retry and an error log visible in the workflow audit trail instead of silent swallowing.
 - Inbound: **polling** (configurable interval, delta by `updated` field) is the primary path — laptop demos have no public URL for webhooks; the HMAC webhook endpoint remains available for hosted instances. **Policy** (M): forward-only — an inbound Jira status that maps to a stage the engine wouldn't legally allow (including stages sharing one status, first-in-list ambiguity) is surfaced in SpecLab as a noted divergence, never force-applied. §6.3-D's "picked up and shown" means exactly this visible divergence state, not silent application.
-- Write scope toward Jira: **[pending owner answer — issue-creation vs. link-only]**
+- **Write scope toward Jira: link-only** (decided by owner, 2026-10-17). SpecLab syncs status only for tickets explicitly linked to a feature; it never creates issues in Jira. Issue creation is a possible later increment, not part of A–D.
+- **Status: approved by owner 2026-10-17.** Implementation plans per phase follow (`writing-plans`).
 - Credentials handling: the API token that appeared in the owner chat must be **revoked at Atlassian** and replaced; the new token is provided via environment/config, never committed, never echoed into logs.
 - `AskCode` repo search and wiki stay demo-profile adapters, explicitly labeled.
 
