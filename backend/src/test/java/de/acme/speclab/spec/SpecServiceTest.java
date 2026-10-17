@@ -17,7 +17,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,6 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest
 @Import(TestcontainersConfig.class)
-@TestPropertySource(properties = "speclab.ai.provider=scripted")
 class SpecServiceTest {
     static final PersonaView LENA = new PersonaView("lena", "Lena", Role.RE, "#4f46e5");
 

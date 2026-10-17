@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import java.util.UUID;
@@ -25,7 +24,6 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest
 @Import(TestcontainersConfig.class)
-@TestPropertySource(properties = "speclab.ai.provider=scripted")
 @RecordApplicationEvents
 class WorkshopServiceTest {
     static final PersonaView LENA = new PersonaView("lena", "Lena", Role.RE, "#4f46e5");
