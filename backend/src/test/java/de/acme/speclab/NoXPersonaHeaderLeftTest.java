@@ -6,26 +6,29 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
  * Guardrail (removed in Phase C): the legacy persona request header must not reappear in
- * backend/src/test or backend/src/main. This file is the only allowed hit.
+ * backend/src/test or backend/src/main. Exactly two files may contain the literal: this guard
+ * itself (it names the needle) and CurrentPersonaTest (it must send the legacy header to prove
+ * the header is ignored). The allowlist matches on file name.
  */
 class NoXPersonaHeaderLeftTest {
-    // Assembled so this file does not match itself; the literal stays out of every other file.
-    private static final String NEEDLE = "X-" + "Persona";
+    private static final String NEEDLE = "X-Persona";
+    private static final Set<String> ALLOWED_FILE_NAMES =
+            Set.of("NoXPersonaHeaderLeftTest.java", "CurrentPersonaTest.java");
 
     @Test
     void noLegacyHeaderUsageRemains() throws IOException {
-        Path self = Path.of("src/test/java/de/acme/speclab/NoXPersonaHeaderLeftTest.java").toAbsolutePath().normalize();
         List<String> hits;
         try (Stream<Path> files = Stream.of(Path.of("src/test"), Path.of("src/main"))
                 .filter(Files::exists)
                 .flatMap(NoXPersonaHeaderLeftTest::walk)) {
             hits = files.filter(Files::isRegularFile)
-                    .filter(p -> !p.toAbsolutePath().normalize().equals(self))
+                    .filter(p -> !ALLOWED_FILE_NAMES.contains(p.getFileName().toString()))
                     .filter(NoXPersonaHeaderLeftTest::containsNeedle)
                     .map(Path::toString)
                     .toList();
