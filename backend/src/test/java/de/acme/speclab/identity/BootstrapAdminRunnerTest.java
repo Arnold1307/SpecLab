@@ -9,12 +9,21 @@ import de.acme.speclab.identity.infrastructure.PasswordConfig;
 import de.acme.speclab.persona.application.PersonaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.Banner;
 import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.mock.env.MockEnvironment;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,6 +106,47 @@ class BootstrapAdminRunnerTest {
     @Test void bootstrapDoesNothingWithoutUsername() throws Exception {
         run(new MockEnvironment());
         assertThat(accounts.count()).isZero();
+    }
+
+    // ApplicationRunners are invoked by SpringApplication.run, not by a context refresh, so an
+    // ApplicationContextRunner would never call the runner. A minimal non-web SpringApplication
+    // (no auto-configuration, AccountService stubbed with count 0) exercises the real startup path.
+    @Test void startupFailsWhenOnlyUsernameIsSet() {
+        // SpringApplication rethrows the runner's exception as is, so startup aborts with it.
+        assertThatThrownBy(() -> startMinimalApp(Map.of(USERNAME, "admin")))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining(PASSWORD);
+    }
+
+    @Test void startupInDemoProfileIgnoresIncompleteBootstrapConfig() {
+        try (ConfigurableApplicationContext ctx = startMinimalApp(Map.of(USERNAME, "admin"), "demo")) {
+            assertThat(ctx.getBeansOfType(BootstrapAdminRunner.class)).isEmpty();
+        }
+    }
+
+    private static ConfigurableApplicationContext startMinimalApp(Map<String, Object> props, String... profiles) {
+        StandardEnvironment env = new StandardEnvironment();
+        // Isolate from the developer's shell, which may export the bootstrap variables.
+        env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        env.getPropertySources().addFirst(new MapPropertySource("bootstrap-test", props));
+        env.setActiveProfiles(profiles);
+        SpringApplication app = new SpringApplication(MinimalBootstrapConfig.class);
+        app.setWebApplicationType(WebApplicationType.NONE);
+        app.setEnvironment(env);
+        app.setBannerMode(Banner.Mode.OFF);
+        return app.run();
+    }
+
+    // Deliberately not @Configuration: a nested @Configuration would replace this test's @DataJpaTest
+    // context configuration. A lite configuration class still processes @Import and @Bean.
+    @Import(BootstrapAdminRunner.class)
+    static class MinimalBootstrapConfig {
+        @Bean AccountService accountService() {
+            AccountService stub = Mockito.mock(AccountService.class);
+            Mockito.when(stub.count()).thenReturn(0L);
+            return stub;
+        }
     }
 
     @Test void bootstrapIsInactiveInDemoProfile() {

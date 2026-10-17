@@ -10,4 +10,5 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByPersonaId(String personaId);
     boolean existsByUsername(String username);
     boolean existsByPersonaId(String personaId);
+    long countByAdminTrueAndEnabledTrue();
 }

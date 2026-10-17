@@ -49,10 +49,7 @@ class AdminUserApiTest {
 
     @AfterEach
     void restore() {
-        users.findByUsername("tom").filter(u -> !u.isEnabled()).ifPresent(u -> {
-            u.setEnabled(true);
-            users.saveAndFlush(u);
-        });
+        jdbc.update("UPDATE app_users SET enabled = true WHERE username IN ('tom', 'paul')");
         deleteSara();
     }
 
@@ -196,6 +193,62 @@ class AdminUserApiTest {
            .andExpect(status().isNoContent());
         loginAttempt("sara", SARA_PASSWORD).andExpect(status().isUnauthorized());
         loginAttempt("sara", "1234567890").andExpect(status().isOk());
+    }
+
+    @Test void passwordChangeEndsOtherSessionsButKeepsCurrent() throws Exception {
+        accounts.create("sara", SARA_PASSWORD, "sara", false);
+        Cookie sessionA = login("sara", SARA_PASSWORD);
+        Cookie sessionB = login("sara", SARA_PASSWORD);
+        mvc.perform(get("/api/work-items").cookie(sessionB)).andExpect(status().isOk());
+
+        mvc.perform(withCsrf(post("/api/auth/password"), sessionA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(passwordBody(SARA_PASSWORD, "sara-new-pw-123")))
+           .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/features").cookie(sessionB)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(sessionA))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.username").value("sara"));
+        assertThat(sessionRowsFor("sara")).isEqualTo(1);
+    }
+
+    @Test void adminCannotDisableOwnAccount() throws Exception {
+        // A second enabled admin exists, so only the self rule can refuse.
+        accounts.create("sara", SARA_PASSWORD, "sara", true);
+        Cookie admin = login("paul", ADMIN_PASSWORD);
+        mvc.perform(withCsrf(patch("/api/admin/users/" + id("paul")), admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+           .andExpect(status().isConflict());
+        assertThat(users.findByUsername("paul").orElseThrow().isEnabled()).isTrue();
+        mvc.perform(get("/api/auth/me").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test void adminCannotDisableLastEnabledAdmin() throws Exception {
+        // Through the API the caller is always an enabled admin, so the last enabled admin can only be
+        // reached as the caller's own account; the service rule itself is pinned in AccountServiceTest.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE admin AND enabled", Long.class))
+            .isEqualTo(1);
+        Cookie admin = login("paul", ADMIN_PASSWORD);
+        mvc.perform(withCsrf(patch("/api/admin/users/" + id("paul")), admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+           .andExpect(status().isConflict());
+        assertThat(users.findByUsername("paul").orElseThrow().isEnabled()).isTrue();
+    }
+
+    @Test void createAccountWithBlankUsernameOrPasswordIs400() throws Exception {
+        Cookie admin = login("paul", ADMIN_PASSWORD);
+        mvc.perform(withCsrf(post("/api/admin/users"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("   ", SARA_PASSWORD, "sara", false)))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(withCsrf(post("/api/admin/users"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("sara", "", "sara", false)))
+           .andExpect(status().isBadRequest());
+        mvc.perform(withCsrf(post("/api/admin/users"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("sara", "   ", "sara", false)))
+           .andExpect(status().isBadRequest());
+        assertThat(users.findByPersonaId("sara")).isEmpty();
     }
 
     @Test void passwordChangeWithoutSessionIs401() throws Exception {

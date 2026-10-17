@@ -2,6 +2,7 @@ package de.acme.speclab.identity.api;
 
 import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.InvalidAccountInput;
+import de.acme.speclab.identity.application.SessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -30,14 +31,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuthController {
     private final AccountService accounts;
+    private final SessionRevocation revocation;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contextRepository;
     private final CsrfAuthenticationStrategy csrfRotation;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
-    public AuthController(AccountService accounts, AuthenticationManager authenticationManager,
+    public AuthController(AccountService accounts, SessionRevocation revocation,
+                          AuthenticationManager authenticationManager,
                           SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository) {
         this.accounts = accounts;
+        this.revocation = revocation;
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
         this.csrfRotation = new CsrfAuthenticationStrategy(csrfTokenRepository);
@@ -88,12 +92,16 @@ public class AuthController {
 
     public record PasswordChangeRequest(String currentPassword, String newPassword) {}
 
-    /** Authenticated (covered by {@code /api/**}). Wrong current password or a too-short new one: 400. */
+    /**
+     * Authenticated (covered by {@code /api/**}). Wrong current password or a too-short new one: 400.
+     * On success every other session of the account ends; the current one stays signed in.
+     */
     @PostMapping("/api/auth/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@AuthenticationPrincipal SpeclabPrincipal principal,
-                               @RequestBody PasswordChangeRequest body) {
+                               @RequestBody PasswordChangeRequest body, HttpServletRequest req) {
         accounts.changePassword(principal.accountId(), body.currentPassword(), body.newPassword());
+        revocation.revokeOthersFor(principal.accountId(), req.getSession(false).getId());
     }
 
     @ExceptionHandler(InvalidAccountInput.class)
