@@ -4,6 +4,7 @@ import MyDayPage from '@/pages/MyDayPage';
 import NewFeaturePage from '@/pages/NewFeaturePage';
 import BoardPage from '@/pages/BoardPage';
 import WorkflowBoardPage from '@/pages/WorkflowBoardPage';
+import AdminUsersPage from '@/pages/AdminUsersPage';
 import DemoPage from '@/pages/DemoPage';
 import ComingSoonPage from '@/pages/ComingSoonPage';
 import AcceptancesPage from '@/pages/AcceptancesPage';
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
       { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
       { path: '/demo', element: <DemoPage /> },
+      { path: '/admin/users', element: <AdminUsersPage /> },
     ],
   },
 ]);
