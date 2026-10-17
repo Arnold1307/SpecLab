@@ -12,6 +12,13 @@ public class Persona {
     @Column(name = "avatar_color") private String avatarColor;
 
     protected Persona() {}
+
+    public Persona(String id, String name, Role role, String avatarColor) {
+        this.id = id;
+        this.name = name;
+        this.role = role;
+        this.avatarColor = avatarColor;
+    }
     public String getId() { return id; }
     public String getName() { return name; }
     public Role getRole() { return role; }
