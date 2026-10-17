@@ -15,24 +15,49 @@ export const options = {
 };
 
 const BASE_URL = 'http://localhost:8080';
-const PERSONAS = ['lena', 'tom', 'sarah'];
+// Demo account (backend must run with the demo profile). Sessions are cookie based;
+// k6 keeps a cookie jar per VU, state-changing requests also need the CSRF header.
+const USERNAME = 'lena';
+const PASSWORD = 'speclab-demo';
 
-function getRandomPersona() {
-  return PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
+let loggedIn = false;
+
+function csrfToken() {
+  const cookies = http.cookieJar().cookiesForURL(BASE_URL);
+  return cookies['XSRF-TOKEN'] ? cookies['XSRF-TOKEN'][0] : '';
+}
+
+function login() {
+  http.get(${'$'}{BASE_URL}/api/auth/status, { tags: { name: 'auth_status' } });
+  const res = http.post(
+    ${'$'}{BASE_URL}/api/auth/login,
+    JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    {
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+      tags: { name: 'login' },
+    },
+  );
+  check(res, { 'login ok': (r) => r.status === 200 });
+  return res.status === 200;
 }
 
 function resetDemo() {
-  const persona = getRandomPersona();
-  http.post(`${BASE_URL}/api/demo/reset`, null, {
-    headers: { 'X-Persona': persona },
+  http.post(${'$'}{BASE_URL}/api/demo/reset, null, {
+    headers: { 'X-XSRF-TOKEN': csrfToken() },
     tags: { name: 'demo_reset' },
   });
 }
 
 export default function () {
-  const persona = getRandomPersona();
-  const headers = { 'X-Persona': persona };
-
+  if (!loggedIn) {
+    loggedIn = login();
+    if (!loggedIn) {
+      sleep(1);
+      return;
+    }
+  }
+  // Session cookie is sent by the VU cookie jar; CSRF header is needed for writes.
+  const headers = { 'X-XSRF-TOKEN': csrfToken() };
   // Scenario 1: Basic API health check
   group('Health Check', () => {
     const res = http.get(`${BASE_URL}/api/board`, {
