@@ -27,6 +27,11 @@ server:
         http-only: true
         same-site: lax
 speclab:
+  # Bootstrap-Admin (BootstrapAdminRunner, nicht im Profil demo): legt beim Start ein Admin-Konto an,
+  # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
+  #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
+  #   SPECLAB_BOOTSTRAP_ADMIN_PASSWORD  - Pflicht, wenn USERNAME gesetzt ist; mindestens 10 Zeichen
+  #   SPECLAB_BOOTSTRAP_ADMIN_PERSONA   - Pflicht, wenn USERNAME gesetzt ist; ID einer vorhandenen Persona
   ai:
     provider: ${SPECLAB_AI_PROVIDER:anthropic}
     api-key-present: ${ANTHROPIC_API_KEY:}

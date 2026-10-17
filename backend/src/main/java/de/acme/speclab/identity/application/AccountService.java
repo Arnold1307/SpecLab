@@ -4,15 +4,22 @@ import de.acme.speclab.identity.domain.AppUser;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.NotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class AccountService {
+    /** Minimum length for a password chosen by the user (password change, bootstrap admin). */
+    public static final int MIN_PASSWORD_LENGTH = 10;
+
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final Personas personas;
@@ -31,10 +38,45 @@ public class AccountService {
         String name = normalize(username);
         if (name.isEmpty()) throw new DomainRuleViolation("Benutzername darf nicht leer sein");
         if (rawPassword == null || rawPassword.isEmpty()) throw new DomainRuleViolation("Passwort darf nicht leer sein");
-        if (personas.find(personaId).isEmpty()) throw new DomainRuleViolation("Unbekannte Persona: " + personaId);
+        if (personaId == null || personas.find(personaId).isEmpty()) throw new InvalidAccountInput("Unbekannte Persona: " + personaId);
         if (users.existsByUsername(name)) throw new DomainRuleViolation("Benutzername bereits vergeben");
         if (users.existsByPersonaId(personaId)) throw new DomainRuleViolation("Persona ist bereits mit einem Konto verknüpft");
-        return users.saveAndFlush(new AppUser(name, encoder.encode(rawPassword), personaId, admin));
+        try {
+            return users.saveAndFlush(new AppUser(name, encoder.encode(rawPassword), personaId, admin));
+        } catch (DataIntegrityViolationException e) {
+            // Concurrent create won the race on the username or persona unique constraint.
+            throw new DomainRuleViolation("Benutzername oder Persona bereits vergeben", e);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppUser> list() {
+        return users.findAll(Sort.by("username"));
+    }
+
+    @Transactional
+    public AppUser setEnabled(UUID accountId, boolean enabled) {
+        AppUser user = find(accountId);
+        user.setEnabled(enabled);
+        return user;
+    }
+
+    /** Wrong current password and a too-short new password are {@link InvalidAccountInput}. */
+    @Transactional
+    public void changePassword(UUID accountId, String currentPassword, String newPassword) {
+        AppUser user = find(accountId);
+        if (currentPassword == null || !encoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new InvalidAccountInput("Aktuelles Passwort ist falsch");
+        }
+        if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
+            throw new InvalidAccountInput("Neues Passwort muss mindestens " + MIN_PASSWORD_LENGTH + " Zeichen haben");
+        }
+        user.changePasswordHash(encoder.encode(newPassword));
+    }
+
+    @Transactional(readOnly = true)
+    public AppUser find(UUID accountId) {
+        return users.findById(accountId).orElseThrow(() -> new NotFoundException("Konto nicht gefunden"));
     }
 
     /**
