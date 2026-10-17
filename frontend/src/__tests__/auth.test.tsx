@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { api } from '@/api/client';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { UNAUTHORIZED_EVENT, api, apiFetch } from '@/api/client';
 import { workflowApi } from '@/api/workflowApi';
 import { PersonaProvider } from '@/app/PersonaProvider';
 import { AppLayout } from '@/app/AppLayout';
@@ -10,7 +11,11 @@ import { AppLayout } from '@/app/AppLayout';
 const ME = { personaId: 'lena', username: 'lena', admin: false };
 const PERSONAS = [{ id: 'lena', name: 'Lena', role: 'RE', avatarColor: '#4f46e5' }];
 
-type Handler = (url: string, init: RequestInit | undefined, req: Request | undefined) => Response | undefined;
+type Handler = (
+  url: string,
+  init: RequestInit | undefined,
+  req: Request | undefined,
+) => Response | Promise<Response> | undefined;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -38,14 +43,17 @@ function setCookie(value: string) {
   document.cookie = value;
 }
 
-function renderApp() {
+function renderApp(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  protectedContent: ReactNode = <p>Geschützter Inhalt</p>,
+) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <PersonaProvider>
         <MemoryRouter>
           <Routes>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<p>Geschützter Inhalt</p>} />
+              <Route path="/" element={protectedContent} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -202,4 +210,99 @@ test('persona select is gone from the header; logout returns to the login page',
   const logout = calls.find((c) => c.url === '/api/auth/logout');
   expect(logout?.method).toBe('POST');
   expect(logout?.headers.get('X-XSRF-TOKEN')).toBe('tok-out');
+});
+
+/** Protected view whose data belongs to the signed-in user. */
+function Secret() {
+  const { data } = useQuery({
+    queryKey: ['secret'],
+    queryFn: async () => ((await (await fetch('/api/secret')).json()) as { owner: string }).owner,
+  });
+  return <p>{data ?? 'lädt …'}</p>;
+}
+
+test('session expiry clears the query cache; the next user never sees cached data', async () => {
+  let current: 'A' | 'B' | null = 'A';
+  stubFetch((url) => {
+    if (url === '/api/auth/me') {
+      return current
+        ? json({ personaId: current, username: current, admin: false })
+        : json({ title: 'Nicht angemeldet' }, 401);
+    }
+    if (url === '/api/auth/status') return json({ accountsExist: true });
+    if (url === '/api/auth/login') { current = 'B'; return json({ personaId: 'B', username: 'B', admin: false }); }
+    if (url === '/api/personas') return json(PERSONAS);
+    if (url === '/api/secret') {
+      // B's own data never arrives in this test, so anything shown for B must come from the cache.
+      return current === 'A' ? json({ owner: 'Daten von A' }) : new Promise<Response>(() => {});
+    }
+    return undefined;
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderApp(client, <Secret />);
+  await screen.findByText('Daten von A');
+
+  current = null; // Session ist serverseitig abgelaufen
+  act(() => { window.dispatchEvent(new Event(UNAUTHORIZED_EVENT)); });
+  await screen.findByLabelText('Benutzername');
+  expect(client.getQueryCache().getAll()).toHaveLength(0);
+
+  client.setQueryData(['left-over'], 'vom Login-Bildschirm');
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Benutzername'), 'B');
+  await user.type(screen.getByLabelText('Passwort'), 'richtig');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+
+  await screen.findByText('lädt …');
+  expect(screen.queryByText('Daten von A')).not.toBeInTheDocument();
+  expect(client.getQueryData(['left-over'])).toBeUndefined();
+});
+
+test('failed logout keeps the session and shows an error', async () => {
+  let failure: 'status' | 'network' = 'status';
+  stubFetch((url) => {
+    if (url === '/api/auth/me') return json(ME);
+    if (url === '/api/personas') return json(PERSONAS);
+    if (url === '/api/auth/logout') {
+      if (failure === 'network') throw new TypeError('Failed to fetch');
+      return json({ title: 'Interner Fehler' }, 500);
+    }
+    return undefined;
+  });
+  renderApp();
+  await screen.findByText('Geschützter Inhalt');
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Abmelden fehlgeschlagen. Bitte erneut versuchen.');
+  expect(screen.getByText('Geschützter Inhalt')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Benutzername')).not.toBeInTheDocument();
+
+  failure = 'network';
+  await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Abmelden fehlgeschlagen. Bitte erneut versuchen.');
+  expect(screen.getByText('Geschützter Inhalt')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Benutzername')).not.toBeInTheDocument();
+});
+
+test('a malformed XSRF cookie does not break unsafe requests', async () => {
+  setCookie('XSRF-TOKEN=%E0%A4%A; path=/');
+  const calls = stubFetch(() => json({ ok: true }));
+  await expect(apiFetch('/api/features/PROJ-1/workflow/resubmit', { method: 'POST' })).resolves.toBeInstanceOf(Response);
+  await api.POST('/api/features/{featureId}/workflow/resubmit', { params: { path: { featureId: 'PROJ-1' } } });
+  expect(calls).toHaveLength(2);
+  for (const c of calls) expect(c.headers.get('X-XSRF-TOKEN')).toBe('%E0%A4%A');
+});
+
+test('a 401 on /api/personas does not loop through /api/auth/me', async () => {
+  const calls = stubFetch((url) => {
+    if (url === '/api/auth/me') return json(ME);
+    if (url === '/api/personas') return json({ title: 'Unauthorized' }, 401);
+    return undefined;
+  });
+  renderApp();
+  await screen.findByText('Geschützter Inhalt');
+  await waitFor(() => expect(calls.some((c) => c.url === '/api/personas')).toBe(true));
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  expect(calls.filter((c) => c.url === '/api/auth/me')).toHaveLength(1);
 });

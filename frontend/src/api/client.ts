@@ -11,7 +11,12 @@ const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export function readXsrfToken(): string | null {
   const entry = document.cookie.split(';').map((c) => c.trim()).find((c) => c.startsWith('XSRF-TOKEN='));
   const value = entry?.slice('XSRF-TOKEN='.length);
-  return value ? decodeURIComponent(value) : null;
+  if (!value) return null;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value; // malformed escape sequence: send it as is rather than break every unsafe request
+  }
 }
 
 /** Adds X-XSRF-TOKEN for state-changing methods (Spring Security SPA CSRF pattern). */
