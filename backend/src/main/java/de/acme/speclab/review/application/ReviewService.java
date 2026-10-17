@@ -17,6 +17,7 @@ import de.acme.speclab.shared.events.SpecApproved;
 import de.acme.speclab.spec.SpecSummary;
 import de.acme.speclab.spec.Specs;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -95,6 +96,20 @@ public class ReviewService implements Reviews {
             case PENDING -> { }
         }
         return review(vid);
+    }
+
+    @EventListener
+    void on(ChangesRequested e) {
+        if (e.specVersionId() == null) return;
+        try {
+            specs.summary(e.specVersionId());
+        } catch (NotFoundException ignored) {
+            return;
+        }
+        if (!approvals.existsBySpecVersionIdAndPersonaId(e.specVersionId(), e.personaId())) {
+            personas.find(e.personaId()).ifPresent(p ->
+                    approvals.save(Approval.requestChanges(e.specVersionId(), p.id(), p.role(), e.comment())));
+        }
     }
 
     @Override @Transactional(readOnly = true)

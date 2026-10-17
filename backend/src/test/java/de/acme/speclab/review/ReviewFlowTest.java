@@ -24,6 +24,7 @@ class ReviewFlowTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
     String vid;
+    String featureId;
 
     private void sse(String url) throws Exception {
         mvc.perform(asyncDispatch(mvc.perform(post(url).with(AsPersona.as("lena"))).andReturn()));
@@ -33,8 +34,9 @@ class ReviewFlowTest {
     void submittedSpec() throws Exception {
         jdbc.sql("DELETE FROM work_item WHERE key IN ('PROJ-347','PROJ-380')").update();
         jdbc.sql("UPDATE demo_jira_ticket SET linked = false WHERE key IN ('PROJ-347','PROJ-380')").update();
-        mvc.perform(post("/api/work-items/from-ticket").with(AsPersona.as("lena"))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"ticketKey\":\"PROJ-347\"}"));
+        featureId = JsonPath.read(mvc.perform(post("/api/work-items/from-ticket").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ticketKey\":\"PROJ-347\"}"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
         String sid = JsonPath.read(mvc.perform(post("/api/work-items/PROJ-347/workshop").with(AsPersona.as("lena")))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         sse("/api/workshops/" + sid + "/next");
@@ -49,45 +51,64 @@ class ReviewFlowTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}")).andExpect(status().isOk());
     }
 
-    private org.springframework.test.web.servlet.ResultActions vote(String who, String verdict, String comment) throws Exception {
-        return mvc.perform(post("/api/specs/" + vid + "/approvals").with(AsPersona.as(who))
+    private org.springframework.test.web.servlet.ResultActions vote(String who, String decision, String comment) throws Exception {
+        return mvc.perform(post("/api/features/" + featureId + "/workflow/approve").with(AsPersona.as(who))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"verdict\":\"" + verdict + "\",\"comment\":" + (comment == null ? "null" : "\"" + comment + "\"") + "}"));
+                .content("{\"decision\":\"" + decision + "\",\"comment\":" + (comment == null ? "null" : "\"" + comment + "\"") + "}"));
     }
 
     @Test
-    void reAndDevApproveMovesToImplementation() throws Exception {
-        vote("lena", "APPROVED", null).andExpect(status().isOk()).andExpect(jsonPath("$.missingRoles[0]").value("DEV"));
-        vote("lena", "APPROVED", null).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Du hast für diese Version bereits abgestimmt."));
-        vote("tom", "APPROVED", null).andExpect(status().isOk()).andExpect(jsonPath("$.specStatus").value("APPROVED"));
+    void devAndPoApproveViaWorkflowMovesToImplementation() throws Exception {
+        vote("tom", "APPROVED", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentGate.approvedCount").value(1));
+        vote("tom", "APPROVED", null).andExpect(status().isConflict());
+        vote("paul", "APPROVED", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentGate.met").value(true));
         mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.stage").value("IMPLEMENTATION"))
            .andExpect(jsonPath("$.ticketStatus").value("In Progress"));
+        mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 
     @Test
-    void qaAndPoCannotApprove() throws Exception {
-        vote("sara", "APPROVED", null).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Freigeben können nur RE und Dev."));
-        vote("paul", "APPROVED", null).andExpect(status().isConflict());
+    void reAndQaCannotApproveProposalStage() throws Exception {
+        vote("lena", "APPROVED", null).andExpect(status().isConflict());
+        vote("sara", "APPROVED", null).andExpect(status().isConflict());
     }
 
     @Test
     void changeRequestNeedsCommentAndCreatesVersionTwo() throws Exception {
-        vote("tom", "CHANGES_REQUESTED", "  ").andExpect(status().isConflict())
+        vote("tom", "REJECTED", "  ").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Bitte kurz beschreiben, was geändert werden soll."));
-        vote("tom", "CHANGES_REQUESTED", "Retry-Grenze fehlt").andExpect(status().isOk());
-        mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena"))).andExpect(jsonPath("$.stage").value("DRAFT"));
+        vote("tom", "REJECTED", "Retry-Grenze fehlt").andExpect(status().isOk())
+                .andExpect(jsonPath("$.paused").value(true));
+        mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.stage").value("DRAFT"));
         mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
-           .andExpect(jsonPath("$.versionNo").value(2)).andExpect(jsonPath("$.status").value("DRAFT"));
+           .andExpect(jsonPath("$.versionNo").value(2))
+           .andExpect(jsonPath("$.status").value("DRAFT"));
         String v2 = JsonPath.read(mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(get("/api/specs/" + v2 + "/review").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.previousChangeRequest.comment").value("Retry-Grenze fehlt"))
            .andExpect(jsonPath("$.previousChangeRequest.personaName").value("Tom"));
-        vote("lena", "APPROVED", null).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Diese Version ist nicht mehr in der Freigabe."));
+        mvc.perform(post("/api/specs/" + v2 + "/submit").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}")).andExpect(status().isOk());
+        mvc.perform(get("/api/features/" + featureId + "/workflow").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.paused").value(false));
+    }
+
+    @Test
+    void legacyApprovalEndpointsReturn410Gone() throws Exception {
+        mvc.perform(post("/api/specs/" + vid + "/approvals").with(AsPersona.as("tom"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"verdict\":\"APPROVED\"}"))
+                .andExpect(status().isGone());
+        mvc.perform(post("/api/specs/" + vid + "/gate1-approvals").with(AsPersona.as("tom"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"DEV\",\"comment\":\"ok\"}"))
+                .andExpect(status().isGone());
     }
 
     @Test

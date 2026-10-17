@@ -4,6 +4,10 @@ import de.acme.speclab.persona.domain.Persona;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.shared.Role;
+import de.acme.speclab.shared.events.ChangesRequested;
+import de.acme.speclab.shared.events.SpecApproved;
+import de.acme.speclab.spec.SpecSummary;
+import de.acme.speclab.spec.Specs;
 import de.acme.speclab.workflow.domain.ApprovalDecision;
 import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
@@ -14,8 +18,10 @@ import de.acme.speclab.workflow.infrastructure.WorkflowPersonaRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,15 +45,19 @@ public class ApprovalService {
     private final WorkflowTemplateRepository templates;
     private final WorkflowPersonaRepository personas;
     private final TemplateService templateService;
+    private final Specs specs;
+    private final ApplicationEventPublisher events;
 
     public ApprovalService(WorkflowInstanceRepository instances, ApprovalDecisionRepository decisions,
                            WorkflowTemplateRepository templates, WorkflowPersonaRepository personas,
-                           TemplateService templateService) {
+                           TemplateService templateService, Specs specs, ApplicationEventPublisher events) {
         this.instances = instances;
         this.decisions = decisions;
         this.templates = templates;
         this.personas = personas;
         this.templateService = templateService;
+        this.specs = specs;
+        this.events = events;
     }
 
     // Records one decision and returns the gate status after it. Lock, membership check, duplicate
@@ -58,6 +68,9 @@ public class ApprovalService {
                                              String comment) {
         if (decision == null) {
             throw new DomainRuleViolation("Approval decision must not be null");
+        }
+        if (decision == Decision.REJECTED && (comment == null || comment.isBlank())) {
+            throw new DomainRuleViolation("Bitte kurz beschreiben, was geändert werden soll.");
         }
         Persona persona = findPersona(personaId);
         WorkflowInstance instance = lock(workflowInstanceId);
@@ -74,7 +87,19 @@ public class ApprovalService {
         }
         Instant now = Instant.now();
         decisions.saveAndFlush(new ApprovalDecision(null, workflowInstanceId, personaId, decision, comment, now, now));
-        return gateStatus(instance, stage);
+
+        ApprovalGateStatus gate = gateStatus(instance, stage);
+        Optional<SpecSummary> specOpt = specs.latestFor(instance.getWorkItemId())
+                .filter(s -> "IN_REVIEW".equals(s.status()));
+
+        if (decision == Decision.REJECTED && specOpt.isPresent()) {
+            events.publishEvent(new ChangesRequested(
+                    instance.getWorkItemId(), specOpt.get().id(), personaId, comment.trim()));
+        } else if (decision == Decision.APPROVED && gate.met() && specOpt.isPresent()) {
+            events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id()));
+        }
+
+        return gate;
     }
 
     // Reads the gate under the same row lock as recordApproval, so the count never reflects a

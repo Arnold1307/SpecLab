@@ -38,3 +38,5 @@ speclab:
     question-timeout: 30s
     spec-timeout: 120s
 springdoc.api-docs.path: /v3/api-docs
+workflow:
+  auto-approve: true

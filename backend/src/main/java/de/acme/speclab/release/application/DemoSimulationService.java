@@ -98,8 +98,8 @@ public class DemoSimulationService {
         if (releases.findByWorkItemId(item.getId()).isPresent()) {
             return; // idempotent: Demo für dieses Feature läuft bereits oder ist schon fertig
         }
-        if (item.getStage() != Stage.APPROVED) {
-            throw new DomainRuleViolation("Nur APPROVED Specs können simuliert werden");
+        if (item.getStage() != Stage.APPROVED && item.getStage() != Stage.IMPLEMENTATION) {
+            throw new DomainRuleViolation("Nur APPROVED oder IMPLEMENTATION Specs können simuliert werden");
         }
         var spec = specVersions.findTopByWorkItemIdOrderByVersionNoDesc(item.getId())
                 .orElseThrow(() -> new DomainRuleViolation("Keine Spec-Version für dieses Feature gefunden"));

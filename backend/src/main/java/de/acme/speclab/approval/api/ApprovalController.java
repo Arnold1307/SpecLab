@@ -4,6 +4,9 @@ import de.acme.speclab.approval.application.ApprovalService;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.shared.Role;
 import de.acme.speclab.spec.Specs;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,10 +32,13 @@ class ApprovalController {
     }
 
     @PostMapping
-    List<ApprovalView> approve(@PathVariable UUID specId, @RequestBody ApprovalRequest request) {
-        specs.summary(specId);
-        approvals.recordApproval(specId, request.role(), persona.get().id(), request.comment());
-        return approvals.approvalsFor(specId);
+    ResponseEntity<ProblemDetail> approve(@PathVariable UUID specId,
+                                          @RequestBody(required = false) ApprovalRequest request) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+                HttpStatus.GONE,
+                "Dieser Gate-1-Endpunkt wurde abgelöst. Bitte /api/features/{featureId}/workflow/approve verwenden.");
+        pd.setTitle("Endpoint abgelöst");
+        return ResponseEntity.status(HttpStatus.GONE).body(pd);
     }
 
     @GetMapping
