@@ -1,5 +1,6 @@
 package de.acme.speclab.spec;
 
+import org.springframework.test.annotation.DirtiesContext;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.feature.application.WorkItemService;
 import de.acme.speclab.persona.PersonaView;
@@ -24,6 +25,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest
+// Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Import(TestcontainersConfig.class)
 class SpecServiceTest {
     static final PersonaView LENA = new PersonaView("lena", "Lena", Role.RE, "#4f46e5");
