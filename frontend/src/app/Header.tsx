@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,8 +9,8 @@ import { ThemeToggle } from './ThemeToggle';
 
 export function Header() {
   const { persona, username, logout } = usePersona();
-  const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const navigate = useNavigate();
 
   function search(e: FormEvent) {
@@ -22,9 +21,12 @@ export function Header() {
   }
 
   async function signOut() {
-    await logout();
-    // Drop the previous user's cached data; the next login loads fresh.
-    queryClient.clear();
+    setLogoutFailed(false);
+    try {
+      await logout(); // the provider also clears the query cache
+    } catch {
+      setLogoutFailed(true);
+    }
   }
 
   return (
@@ -34,6 +36,11 @@ export function Header() {
         <Input id="quick" value={q} onChange={(e) => setQ(e.target.value)} placeholder="PROJ-… öffnen" className="w-48" />
       </form>
       <div className="ml-auto flex items-center gap-2">
+        {logoutFailed && (
+          <p role="alert" className="text-sm text-destructive">
+            Abmelden fehlgeschlagen. Bitte erneut versuchen.
+          </p>
+        )}
         <ThemeToggle />
         <span className="text-sm text-muted-foreground">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}

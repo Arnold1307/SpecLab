@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { UNAUTHORIZED_EVENT, apiFetch } from '@/api/client';
 import { toApiError } from '@/api/problem';
 
@@ -37,6 +38,7 @@ async function readJson(res: Response): Promise<unknown> {
 
 /** Session-based identity: who is signed in comes from the server, never from the client. */
 export function PersonaProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [me, setMe] = useState<Me | null>(null);
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -44,17 +46,21 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback((next: Me) => {
     setMe(next);
     setStatus('authenticated');
-    apiFetch('/api/personas')
+    // Plain fetch, not apiFetch: a 401 here must not fire the unauthorized event, which would
+    // re-check /api/auth/me, sign in again and fetch the personas again (endless loop).
+    fetch('/api/personas')
       .then(async (r) => (r.ok ? ((await r.json()) as Persona[]) : []))
       .then((list) => setPersonas(Array.isArray(list) ? list : []))
       .catch(() => setPersonas([]));
   }, []);
 
+  /** Every way to become anonymous goes through here, so no cached data of the old identity survives. */
   const signOut = useCallback(() => {
+    queryClient.clear();
     setMe(null);
     setPersonas([]);
     setStatus('anonymous');
-  }, []);
+  }, [queryClient]);
 
   const checkSession = useCallback(async () => {
     try {
@@ -81,15 +87,16 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
     });
     const body = await readJson(res);
     if (!res.ok) throw toApiError(res, body);
+    // A new identity starts with an empty cache; nothing from before the login is served.
+    queryClient.clear();
     signIn(body as Me);
-  }, [signIn]);
+  }, [queryClient, signIn]);
 
+  /** Signs out only once the server has ended the session; otherwise throws and stays signed in. */
   const logout = useCallback(async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } finally {
-      signOut();
-    }
+    const res = await apiFetch('/api/auth/logout', { method: 'POST' });
+    if (!res.ok) throw toApiError(res, await readJson(res));
+    signOut();
   }, [signOut]);
 
   const value = useMemo<Ctx>(() => ({
