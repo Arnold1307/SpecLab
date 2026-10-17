@@ -1,6 +1,7 @@
 package de.acme.speclab.persona;
 
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.identity.AsPersona;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,8 +18,8 @@ class PersonaApiTest {
     @Autowired MockMvc mvc;
 
     @Test
-    void listsFourPersonasWithoutHeader() throws Exception {
-        mvc.perform(get("/api/personas"))
+    void listsFourPersonasWithSession() throws Exception {
+        mvc.perform(get("/api/personas").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.length()").value(4))
            .andExpect(jsonPath("$[0].id").value("lena"))
@@ -26,24 +27,22 @@ class PersonaApiTest {
     }
 
     @Test
-    void otherEndpointsRejectMissingHeader() throws Exception {
+    void personaListRequiresSession() throws Exception {
+        mvc.perform(get("/api/personas"))
+           .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void otherEndpointsRequireSession() throws Exception {
         mvc.perform(get("/api/persona-check"))
-           .andExpect(status().isBadRequest())
-           .andExpect(jsonPath("$.detail").value("Bitte oben rechts eine Person auswählen."));
+           .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void rejectsUnknownOrWronglyCasedPersona() throws Exception {
-        mvc.perform(get("/api/persona-check").header("X-Persona", "LENA"))
-           .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/persona-check").header("X-Persona", "nobody"))
-           .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void resolvesKnownPersona() throws Exception {
-        mvc.perform(get("/api/persona-check").header("X-Persona", "tom"))
+    void resolvesPersonaOfSession() throws Exception {
+        mvc.perform(get("/api/persona-check").with(AsPersona.as("tom")))
            .andExpect(status().isOk())
+           .andExpect(jsonPath("$.id").value("tom"))
            .andExpect(jsonPath("$.role").value("DEV"));
     }
 }

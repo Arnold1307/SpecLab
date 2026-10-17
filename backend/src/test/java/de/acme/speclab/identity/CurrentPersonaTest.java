@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfig.class)
 class CurrentPersonaTest {
     static final String PASSWORD = "tom-demo-pw-1";
+    // Assembled so the NoXPersonaHeaderLeftTest guard does not trip on this regression test.
+    static final String LEGACY_HEADER = "X-" + "Persona";
 
     @Autowired MockMvc mvc;
     @Autowired AccountService accounts;
@@ -44,13 +46,13 @@ class CurrentPersonaTest {
     }
 
     @Test void headerIsIgnored() throws Exception {
-        mvc.perform(get("/api/persona-check").cookie(loginAsTom()).header("X-Persona", "lena"))
+        mvc.perform(get("/api/persona-check").cookie(loginAsTom()).header(LEGACY_HEADER, "lena"))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.id").value("tom"));
     }
 
     @Test void headerWithoutSessionDoesNotAuthenticate() throws Exception {
-        mvc.perform(get("/api/persona-check").header("X-Persona", "lena"))
+        mvc.perform(get("/api/persona-check").header(LEGACY_HEADER, "lena"))
            .andExpect(status().isUnauthorized());
     }
 

@@ -124,6 +124,16 @@ class WorkflowApprovalSpoofTest {
         assertThat(spoofed).isEqualTo(plain);
     }
 
+    @Test void boardIgnoresQueryPersonaId() throws Exception {
+        Cookie session = loginAsTom();
+        String plain = mvc.perform(get("/api/workflows/board").cookie(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String spoofed = mvc.perform(get("/api/workflows/board?personaId=sara").cookie(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(plain).contains(workItem.key());
+        assertThat(spoofed).isEqualTo(plain);
+    }
+
     private Cookie xsrf() throws Exception {
         Cookie xsrf = mvc.perform(get("/api/auth/status")).andReturn().getResponse().getCookie("XSRF-TOKEN");
         assertThat(xsrf).as("XSRF-TOKEN cookie from /api/auth/status").isNotNull();

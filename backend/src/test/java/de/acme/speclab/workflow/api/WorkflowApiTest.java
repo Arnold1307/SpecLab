@@ -1,5 +1,6 @@
 package de.acme.speclab.workflow.api;
 
+import de.acme.speclab.identity.AsPersona;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
@@ -125,7 +126,7 @@ class WorkflowApiTest {
 
     @Test
     void listTemplatesReturnsSavedTemplates() throws Exception {
-        mvc.perform(get("/api/workflows/templates").header("X-Persona", "lena"))
+        mvc.perform(get("/api/workflows/templates").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", not(empty())))
                 .andExpect(jsonPath("$[?(@.templateKey=='standard-approval')].name").value("Standard Approval Flow"));
@@ -133,19 +134,19 @@ class WorkflowApiTest {
 
     @Test
     void getTemplateByIdAndKey() throws Exception {
-        mvc.perform(get("/api/workflows/templates/" + template.getId()).header("X-Persona", "lena"))
+        mvc.perform(get("/api/workflows/templates/" + template.getId()).with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.templateKey").value("standard-approval"))
                 .andExpect(jsonPath("$.name").value("Standard Approval Flow"));
 
-        mvc.perform(get("/api/workflows/templates/standard-approval").header("X-Persona", "lena"))
+        mvc.perform(get("/api/workflows/templates/standard-approval").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.templateKey").value("standard-approval"));
     }
 
     @Test
     void getTemplateNotFoundReturns404() throws Exception {
-        mvc.perform(get("/api/workflows/templates/non-existent-template").header("X-Persona", "lena"))
+        mvc.perform(get("/api/workflows/templates/non-existent-template").with(AsPersona.as("lena")))
                 .andExpect(status().isNotFound());
     }
 
@@ -160,7 +161,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/workflows/templates").header("X-Persona", "lena")
+        mvc.perform(post("/api/workflows/templates").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.templateKey").value("custom-track"))
@@ -178,7 +179,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/workflows/templates").header("X-Persona", "lena")
+        mvc.perform(post("/api/workflows/templates").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -194,7 +195,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/workflows/templates").header("X-Persona", "lena")
+        mvc.perform(post("/api/workflows/templates").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -209,7 +210,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/workflows/templates/standard-approval/clone").header("X-Persona", "lena")
+        mvc.perform(post("/api/workflows/templates/standard-approval/clone").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.templateKey").value("standard-approval-copy"))
@@ -225,7 +226,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/workflows/templates/missing-template/clone").header("X-Persona", "lena")
+        mvc.perform(post("/api/workflows/templates/missing-template/clone").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
     }
@@ -234,7 +235,7 @@ class WorkflowApiTest {
 
     @Test
     void getWorkflowStatusByFeatureKeyAndAlias() throws Exception {
-        mvc.perform(get("/api/features/PROJ-365/workflow").header("X-Persona", "lena"))
+        mvc.perform(get("/api/features/PROJ-365/workflow").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workItemId").value(workItem.id().toString()))
                 .andExpect(jsonPath("$.currentStage").value("proposal"))
@@ -249,19 +250,19 @@ class WorkflowApiTest {
                 .andExpect(jsonPath("$.currentGate.met").value(false));
 
         // Alias path /api/work-items/{id}/workflow
-        mvc.perform(get("/api/work-items/PROJ-365/workflow").header("X-Persona", "lena"))
+        mvc.perform(get("/api/work-items/PROJ-365/workflow").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentStage").value("proposal"));
 
         // By instance UUID
-        mvc.perform(get("/api/features/" + instance.getId() + "/workflow").header("X-Persona", "lena"))
+        mvc.perform(get("/api/features/" + instance.getId() + "/workflow").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.instanceId").value(instance.getId().toString()));
     }
 
     @Test
     void getWorkflowStatusNotFoundReturns404() throws Exception {
-        mvc.perform(get("/api/features/NON-EXISTENT-KEY/workflow").header("X-Persona", "lena"))
+        mvc.perform(get("/api/features/NON-EXISTENT-KEY/workflow").with(AsPersona.as("lena")))
                 .andExpect(status().isNotFound());
     }
 
@@ -274,14 +275,14 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-362/workflow").header("X-Persona", "lena")
+        mvc.perform(post("/api/features/PROJ-362/workflow").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.currentStage").value("draft"))
                 .andExpect(jsonPath("$.paused").value(false));
 
         // Duplicate start fails
-        mvc.perform(post("/api/features/PROJ-362/workflow").header("X-Persona", "lena")
+        mvc.perform(post("/api/features/PROJ-362/workflow").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -298,7 +299,7 @@ class WorkflowApiTest {
                 """;
 
         // tom has Role DEV -> maps to role:lead-engineer
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentGate.approvedCount").value(1))
@@ -315,7 +316,7 @@ class WorkflowApiTest {
                   "comment": "PO approval"
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "paul")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("paul"))
                         .contentType(MediaType.APPLICATION_JSON).content(paulBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentGate.approvedCount").value(2))
@@ -332,7 +333,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "lena")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -346,11 +347,11 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -364,7 +365,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(rejectBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paused").value(true));
@@ -376,18 +377,18 @@ class WorkflowApiTest {
                   "force": false
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(moveBody))
                 .andExpect(status().isConflict());
 
         // Re-submit unpauses workflow
-        mvc.perform(post("/api/features/PROJ-365/workflow/resubmit").header("X-Persona", "lena"))
+        mvc.perform(post("/api/features/PROJ-365/workflow/resubmit").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paused").value(false))
                 .andExpect(jsonPath("$.currentStage").value("proposal"));
 
         // Calling resubmit when not paused returns 409
-        mvc.perform(post("/api/features/PROJ-365/workflow/resubmit").header("X-Persona", "lena"))
+        mvc.perform(post("/api/features/PROJ-365/workflow/resubmit").with(AsPersona.as("lena")))
                 .andExpect(status().isConflict());
     }
 
@@ -402,7 +403,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
@@ -416,7 +417,7 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentStage").value("approved"));
@@ -433,7 +434,7 @@ class WorkflowApiTest {
                   "force": true
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
 
@@ -444,11 +445,11 @@ class WorkflowApiTest {
                   "force": false
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(nextBody))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/features/PROJ-365/workflow/history").header("X-Persona", "lena"))
+        mvc.perform(get("/api/features/PROJ-365/workflow/history").with(AsPersona.as("lena")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", not(empty())))
                 .andExpect(jsonPath("$[?(@.eventType=='GateOverridden')]").exists())
@@ -461,12 +462,12 @@ class WorkflowApiTest {
     void pendingApprovalsFiltersForPersonaRole() throws Exception {
         // PROJ-365 is in proposal stage requiring role:lead-engineer and role:product-owner
         // tom has Role DEV -> maps to role:lead-engineer
-        mvc.perform(get("/api/workflows/approvals/pending").header("X-Persona", "tom"))
+        mvc.perform(get("/api/workflows/approvals/pending").with(AsPersona.as("tom")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.workItemKey=='PROJ-365')]").exists());
 
         // paul has Role PO -> maps to role:product-owner
-        mvc.perform(get("/api/workflows/approvals/pending").header("X-Persona", "paul"))
+        mvc.perform(get("/api/workflows/approvals/pending").with(AsPersona.as("paul")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.workItemKey=='PROJ-365')]").exists());
 
@@ -477,16 +478,16 @@ class WorkflowApiTest {
                   "comment": "Done"
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/workflows/approvals/pending").header("X-Persona", "tom"))
+        mvc.perform(get("/api/workflows/approvals/pending").with(AsPersona.as("tom")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.workItemKey=='PROJ-365')]").isEmpty());
 
         // But still pending for paul
-        mvc.perform(get("/api/workflows/approvals/pending").header("X-Persona", "paul"))
+        mvc.perform(get("/api/workflows/approvals/pending").with(AsPersona.as("paul")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.workItemKey=='PROJ-365')]").exists());
     }
@@ -495,7 +496,7 @@ class WorkflowApiTest {
 
     @Test
     void boardReturnsColumnsAndCounts() throws Exception {
-        mvc.perform(get("/api/workflows/board").header("X-Persona", "tom"))
+        mvc.perform(get("/api/workflows/board").with(AsPersona.as("tom")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.columns", hasSize(greaterThanOrEqualTo(5))))
                 .andExpect(jsonPath("$.counts.total", greaterThanOrEqualTo(1)))
@@ -503,7 +504,7 @@ class WorkflowApiTest {
                 .andExpect(jsonPath("$.counts.blocked", equalTo(0)));
 
         // Filter AWAITING_ME
-        mvc.perform(get("/api/workflows/board?filter=AWAITING_ME").header("X-Persona", "tom"))
+        mvc.perform(get("/api/workflows/board?filter=AWAITING_ME").with(AsPersona.as("tom")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.columns[?(@.stage=='proposal')].cards[0].key").value("PROJ-365"));
 
@@ -514,12 +515,12 @@ class WorkflowApiTest {
                   "comment": "Block board card"
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/approve").header("X-Persona", "tom")
+        mvc.perform(post("/api/features/PROJ-365/workflow/approve").with(AsPersona.as("tom"))
                         .contentType(MediaType.APPLICATION_JSON).content(rejectBody))
                 .andExpect(status().isOk());
 
         // Filter BLOCKED
-        mvc.perform(get("/api/workflows/board?filter=BLOCKED").header("X-Persona", "tom"))
+        mvc.perform(get("/api/workflows/board?filter=BLOCKED").with(AsPersona.as("tom")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.counts.blocked", greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.columns[?(@.stage=='proposal')].cards[0].key").value("PROJ-365"));
