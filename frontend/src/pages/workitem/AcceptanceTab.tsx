@@ -27,8 +27,6 @@ export default function AcceptanceTab() {
     );
   }
 
-  const stageStr = String(item.stage ?? '');
-
   async function onAccept(role: string) {
     try {
       await recordAcceptance.mutateAsync({ role, comment: 'Abnahme erfolgreich' });
@@ -71,15 +69,9 @@ export default function AcceptanceTab() {
       </div>
 
       {acceptances.length === 0 ? (
-        <AcceptanceCard
-          acceptance={{
-            id: `pending-${specId}`,
-            specVersionId: specId,
-            personaId: persona?.name ?? 'QA / RE',
-            role: persona?.role ?? 'QA',
-            status: stageStr === 'ACCEPTED' || stageStr === 'PRODUCTION' ? 'ACCEPTED' : 'PENDING',
-            comment: 'Bereit zur Abnahme auf Staging.',
-          }}
+        <EmptyState
+          title="Keine Abnahmen"
+          text="Noch keine Abnahme-Entscheidungen für diese Spec-Version protokolliert."
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

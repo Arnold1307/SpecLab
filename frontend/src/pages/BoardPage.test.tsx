@@ -47,3 +47,8 @@ test('PO sieht einen Hinweis, dass das Board nur lesbar ist', () => {
   expect(screen.getByText(/nur lesend/)).toBeInTheDocument();
   role = 'RE';
 });
+
+test('enthaelt keinen fabrizierten JIRA-Sync-Hinweis ("Mit JIRA abgeglichen vor 2 Min.")', () => {
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.queryByText(/Mit JIRA abgeglichen vor 2 Min\./i)).not.toBeInTheDocument();
+});

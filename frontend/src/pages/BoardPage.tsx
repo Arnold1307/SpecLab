@@ -75,7 +75,6 @@ export default function BoardPage() {
             {l}
           </Button>
         ))}
-        <span className="ml-auto text-sm text-muted-foreground">Mit JIRA abgeglichen vor 2 Min.</span>
       </div>
       {readOnly && <p className="rounded-lg bg-muted p-2 text-sm">Als PO siehst du das Board nur lesend.</p>}
       <p className="sr-only">Karten lassen sich mit der Leertaste aufnehmen, mit den Pfeiltasten verschieben und mit der Leertaste ablegen.</p>
