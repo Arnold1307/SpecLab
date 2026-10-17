@@ -53,8 +53,8 @@ export function WorkflowTimeline({
           const isCompleted = state === 'COMPLETED';
           const isSelected = activeSelected === stage.id;
 
-          const isPaused = isCurrent && gateStatus?.paused;
-          const isGateMet = isCurrent && gateStatus?.gateMet;
+          const isPaused = isCurrent && Boolean(gateStatus?.paused);
+          const isGateMet = isCurrent && Boolean(gateStatus?.gateMet);
 
           return (
             <li
@@ -156,8 +156,8 @@ export function WorkflowTimeline({
                         const stageDecisions = isCurrent ? (gateStatus?.decisions ?? decisions) : [];
                         const roleDecisions = stageDecisions.filter(
                           (d) =>
-                            (role === 'role:lead-engineer' && (d.personaId === 'alex' || d.personaId === 'DEV')) ||
-                            (role === 'role:product-owner' && (d.personaId === 'po' || d.personaId === 'PO')) ||
+                            (role === 'role:lead-engineer' && (d.personaId === 'tom' || d.personaId === 'alex' || d.personaId === 'DEV')) ||
+                            (role === 'role:product-owner' && (d.personaId === 'paul' || d.personaId === 'po' || d.personaId === 'PO')) ||
                             d.personaId === role.replace('role:', '')
                         );
 

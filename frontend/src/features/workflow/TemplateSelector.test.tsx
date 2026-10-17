@@ -90,6 +90,7 @@ describe('TemplateSelector', () => {
 
     await waitFor(() => {
       expect(workflowApi.cloneTemplate).toHaveBeenCalledWith('t-1', {
+        newTemplateKey: 'standard-approval-custom',
         newKey: 'standard-approval-custom',
         newName: 'Standard Approval (Kopie)',
         newVersion: '1.0',

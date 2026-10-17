@@ -51,6 +51,7 @@ export function TemplateSelector({
       const cloned = await cloneMutation.mutateAsync({
         templateId: cloneTarget.id,
         payload: {
+          newTemplateKey: newKey.trim(),
           newKey: newKey.trim(),
           newName: newName.trim(),
           newVersion: '1.0',

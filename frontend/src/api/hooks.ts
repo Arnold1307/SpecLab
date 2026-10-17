@@ -90,6 +90,7 @@ function useSpecMutation<V>(fn: (v: V) => Promise<T.SpecView>) {
     qc.invalidateQueries({ queryKey: ['spec'] }); qc.invalidateQueries({ queryKey: ['spec-version'] });
     qc.invalidateQueries({ queryKey: ['quality'] }); qc.invalidateQueries({ queryKey: ['spec-files'] });
     qc.invalidateQueries({ queryKey: ['work-item'] }); qc.invalidateQueries({ queryKey: ['board'] });
+    qc.invalidateQueries({ queryKey: ['workflows'] }); qc.invalidateQueries({ queryKey: ['workflow'] });
   } });
 }
 export type ScenarioInput = { requirementId: string; title: string; given: string; when: string; then: string };
@@ -103,8 +104,23 @@ export const useTaskSave = (vid: string) => useSpecMutation((v: { id?: string; t
   : unwrap<T.SpecView>(api.POST('/api/specs/{vid}/tasks', { params: { path: { vid } }, body: { text: v.text, done: false } })));
 export const useTaskDelete = (vid: string) => useSpecMutation((tid: string) =>
   unwrap<T.SpecView>(api.DELETE('/api/specs/{vid}/tasks/{tid}', { params: { path: { vid, tid } } })));
-export const useSubmitSpec = (vid: string) => useSpecMutation((confirmWarnings: boolean) =>
-  unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } }, body: { confirmWarnings } })));
+export const useSubmitSpec = (vid: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (confirmWarnings: boolean) =>
+      unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } }, body: { confirmWarnings } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['spec'] });
+      qc.invalidateQueries({ queryKey: ['spec-version'] });
+      qc.invalidateQueries({ queryKey: ['quality'] });
+      qc.invalidateQueries({ queryKey: ['spec-files'] });
+      qc.invalidateQueries({ queryKey: ['work-item'] });
+      qc.invalidateQueries({ queryKey: ['board'] });
+      qc.invalidateQueries({ queryKey: ['workflows'] });
+      qc.invalidateQueries({ queryKey: ['workflow'] });
+    },
+  });
+};
 
 // ---- Freigabe ----
 export const useReview = (vid: string | undefined) =>
@@ -118,8 +134,6 @@ export const useComment = (vid: string) => useReviewMutation((v: { anchorType: s
   unwrap<T.ReviewView>(api.POST('/api/specs/{vid}/comments', { params: { path: { vid } }, body: v })));
 export const useResolveComment = () => useReviewMutation((id: string) =>
   unwrap<T.ReviewView>(api.PATCH('/api/comments/{id}/resolve', { params: { path: { id } } })));
-export const useDecide = (vid: string) => useReviewMutation((v: { verdict: 'APPROVED' | 'CHANGES_REQUESTED'; comment?: string }) =>
-  unwrap<T.ReviewView>(api.POST('/api/specs/{vid}/approvals', { params: { path: { vid } }, body: v })));
 
 // ---- Demo ----
 export const useDemoStatus = () => useQuery({ queryKey: ['demo-status'], queryFn: () => unwrap<T.DemoStatus>(api.GET('/api/demo/status')) });

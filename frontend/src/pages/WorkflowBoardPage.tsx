@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { RefreshCw, ShieldAlert, CheckCircle2, ListFilter } from 'lucide-react';
+import { RefreshCw, ShieldAlert, CheckCircle2, ListFilter, Layers } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkflowBoard, workflowKeys } from '@/api/workflowHooks';
 import type { BoardCardView } from '@/api/workflowTypes';
 import { WorkflowBoardCard } from '@/features/workflow/WorkflowBoardCard';
 import { ApprovalModal } from '@/features/workflow/ApprovalModal';
+import { TemplateSelector } from '@/features/workflow/TemplateSelector';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function WorkflowBoardPage() {
   const [filter, setFilter] = useState<'ALL' | 'AWAITING_ME' | 'BLOCKED'>('ALL');
+  const [showTemplates, setShowTemplates] = useState(false);
   const [selectedCardForApproval, setSelectedCardForApproval] = useState<BoardCardView | null>(null);
 
   const qc = useQueryClient();
@@ -73,44 +75,88 @@ export default function WorkflowBoardPage() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Board-Filter">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
-            variant={filter === 'ALL' ? 'default' : 'outline'}
-            aria-pressed={filter === 'ALL'}
-            onClick={() => setFilter('ALL')}
+            variant={showTemplates ? 'secondary' : 'outline'}
+            onClick={() => setShowTemplates((prev) => !prev)}
             className="gap-1.5"
+            aria-expanded={showTemplates}
           >
-            <ListFilter className="size-3.5" aria-hidden />
-            Alle ({counts.total})
+            <Layers className="size-3.5" aria-hidden />
+            {showTemplates ? 'Vorlagen schließen' : 'Vorlagen verwalten'}
           </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            variant={filter === 'AWAITING_ME' ? 'default' : 'outline'}
-            aria-pressed={filter === 'AWAITING_ME'}
-            onClick={() => setFilter('AWAITING_ME')}
-            className="gap-1.5"
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden />
-            Meine Freigaben ({counts.awaitingMe})
-          </Button>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Board-Filter">
+            <Button
+              type="button"
+              size="sm"
+              variant={filter === 'ALL' ? 'default' : 'outline'}
+              aria-pressed={filter === 'ALL'}
+              onClick={() => setFilter('ALL')}
+              className="gap-1.5"
+            >
+              <ListFilter className="size-3.5" aria-hidden />
+              Alle ({counts.total})
+            </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            variant={filter === 'BLOCKED' ? 'default' : 'outline'}
-            aria-pressed={filter === 'BLOCKED'}
-            onClick={() => setFilter('BLOCKED')}
-            className="gap-1.5"
-          >
-            <ShieldAlert className="size-3.5" aria-hidden />
-            Blockiert ({counts.blocked})
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={filter === 'AWAITING_ME' ? 'default' : 'outline'}
+              aria-pressed={filter === 'AWAITING_ME'}
+              onClick={() => setFilter('AWAITING_ME')}
+              className="gap-1.5"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden />
+              Meine Freigaben ({counts.awaitingMe})
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={filter === 'BLOCKED' ? 'default' : 'outline'}
+              aria-pressed={filter === 'BLOCKED'}
+              onClick={() => setFilter('BLOCKED')}
+              className="gap-1.5"
+            >
+              <ShieldAlert className="size-3.5" aria-hidden />
+              Blockiert ({counts.blocked})
+            </Button>
+          </div>
         </div>
       </div>
+
+      {/* Collapsible Workflow Templates Management Section */}
+      {showTemplates && (
+        <section
+          aria-label="Workflow-Vorlagen verwalten"
+          data-testid="manage-templates-section"
+          className="rounded-xl border border-border bg-card p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div>
+              <h2 className="text-base font-semibold">Workflow-Vorlagen</h2>
+              <p className="text-xs text-muted-foreground">
+                Verfügbare Phasen- und Freigabevorlagen einsehen oder neue benutzerdefinierte Vorlagen duplizieren.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowTemplates(false)}
+            >
+              Schließen
+            </Button>
+          </div>
+          <TemplateSelector
+            onSelectTemplate={(_key) => {}}
+            allowClone={true}
+          />
+        </section>
+      )}
 
       {/* Kanban Board Columns */}
       <div

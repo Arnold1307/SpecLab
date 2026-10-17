@@ -57,16 +57,18 @@ export function WorkflowStatus({
     return null;
   }
 
-  const currentStageInfo = status.stages.find((s) => s.id === status.currentStage);
-  const currentStageIndex = status.stages.findIndex((s) => s.id === status.currentStage);
-  const nextStageInfo = currentStageIndex >= 0 && currentStageIndex < status.stages.length - 1
-    ? status.stages[currentStageIndex + 1]
+  const stages = status.stages ?? [];
+  const currentStageInfo = stages.find((s) => s.id === status.currentStage);
+  const currentStageIndex = stages.findIndex((s) => s.id === status.currentStage);
+  const nextStageInfo = currentStageIndex >= 0 && currentStageIndex < stages.length - 1
+    ? stages[currentStageIndex + 1]
     : null;
 
-  const isPaused = status.paused;
-  const isGateMet = Boolean(status.gateStatus?.gateMet);
-  const requiredCount = status.gateStatus?.requiredApprovals ?? currentStageInfo?.requiredApprovals ?? 0;
-  const currentCount = status.gateStatus?.approvalCount ?? 0;
+  const isPaused = Boolean(status.paused || status.currentGate?.paused || status.gateStatus?.paused);
+  const isGateMet = Boolean(status.currentGate?.met ?? status.gateStatus?.gateMet);
+  const requiredCount = status.currentGate?.requiredApprovals ?? status.gateStatus?.requiredApprovals ?? currentStageInfo?.requiredApprovals ?? 0;
+  const currentCount = status.currentGate?.approvedCount ?? status.gateStatus?.approvalCount ?? 0;
+  const decisions = status.decisions ?? status.latestDecisions ?? [];
 
   const handleResubmit = () => {
     if (resolvedId) {
@@ -152,10 +154,10 @@ export function WorkflowStatus({
 
       {/* Embedded Timeline */}
       <WorkflowTimeline
-        stages={status.stages}
+        stages={stages}
         currentStageId={status.currentStage}
-        gateStatus={status.gateStatus}
-        decisions={status.latestDecisions}
+        gateStatus={status.currentGate ?? status.gateStatus}
+        decisions={decisions}
       />
 
       {/* Current Gate / Approvals summary if applicable */}
@@ -179,11 +181,11 @@ export function WorkflowStatus({
             />
           </div>
 
-          {status.latestDecisions.length > 0 && (
+          {decisions.length > 0 && (
             <div className="space-y-1.5 pt-1">
               <span className="text-xs font-medium text-muted-foreground">Letzte Entscheidungen:</span>
               <ul className="space-y-1">
-                {status.latestDecisions.map((d) => (
+                {decisions.map((d) => (
                   <li
                     key={d.id}
                     className="flex flex-wrap items-center justify-between rounded bg-card/60 px-2 py-1 text-xs border border-border/50"
@@ -218,7 +220,7 @@ export function WorkflowStatus({
       {/* Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border">
         <div className="flex flex-wrap gap-2">
-          {onOpenApprovalModal && currentStageInfo?.approvers && currentStageInfo.approvers.length > 0 && (
+          {onOpenApprovalModal && (requiredCount > 0 || (currentStageInfo?.approvers && currentStageInfo.approvers.length > 0)) && (
             <Button
               type="button"
               variant="default"
