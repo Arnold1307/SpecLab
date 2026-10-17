@@ -1,5 +1,6 @@
 package de.acme.speclab.review;
 
+import org.springframework.test.annotation.DirtiesContext;
 import de.acme.speclab.identity.AsPersona;
 import com.jayway.jsonpath.JsonPath;
 import de.acme.speclab.TestcontainersConfig;
@@ -16,6 +17,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+// Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class ReviewFlowTest {
