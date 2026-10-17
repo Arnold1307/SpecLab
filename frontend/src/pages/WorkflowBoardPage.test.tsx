@@ -60,9 +60,21 @@ const mockBoardData: WorkflowBoardView = {
   },
 };
 
+const mockTemplates = [
+  {
+    id: 't-1',
+    templateKey: 'standard-approval',
+    name: 'Standard Approval',
+    version: '1.0',
+    definition: JSON.stringify({ stages: [{ id: 's1' }] }),
+    createdAt: '2026-10-16T10:00:00Z',
+  },
+];
+
 vi.mock('@/api/workflowApi', () => ({
   workflowApi: {
     getWorkflowBoard: vi.fn(),
+    getTemplates: vi.fn(),
     recordApproval: vi.fn(),
   },
 }));
@@ -83,6 +95,7 @@ function renderPage() {
 describe('WorkflowBoardPage', () => {
   beforeEach(() => {
     (workflowApi.getWorkflowBoard as any).mockResolvedValue(mockBoardData);
+    (workflowApi.getTemplates as any).mockResolvedValue(mockTemplates);
   });
 
   it('renders page header, counts and dynamic columns', async () => {
@@ -130,5 +143,22 @@ describe('WorkflowBoardPage', () => {
 
     expect(screen.getByTestId('approval-modal')).toBeInTheDocument();
     expect(screen.getByText(/freigabe entscheiden: User Auth V2/i)).toBeInTheDocument();
+  });
+
+  it('toggles Vorlagen verwalten section with TemplateSelector', async () => {
+    renderPage();
+
+    await screen.findByText('Workflow Board');
+    const manageTemplatesBtn = screen.getByRole('button', { name: /vorlagen verwalten/i });
+    fireEvent.click(manageTemplatesBtn);
+
+    expect(screen.getByTestId('manage-templates-section')).toBeInTheDocument();
+    expect(await screen.findByTestId('template-selector')).toBeInTheDocument();
+    expect(screen.getByText('Standard Approval')).toBeInTheDocument();
+
+    const closeBtn = screen.getByRole('button', { name: /^schließen$/i });
+    fireEvent.click(closeBtn);
+
+    expect(screen.queryByTestId('manage-templates-section')).not.toBeInTheDocument();
   });
 });

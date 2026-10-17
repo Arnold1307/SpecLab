@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import WorkItemLayout from './WorkItemLayout';
 import OverviewTab from './OverviewTab';
 
@@ -21,15 +22,50 @@ vi.mock('@/api/hooks', () => ({
   }),
 }));
 
+vi.mock(import('@/api/workflowHooks'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useWorkflowStatus: () => ({
+      data: null,
+      isLoading: false,
+      error: null,
+    }),
+    useStartWorkflow: () => ({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    }),
+    useWorkflowTemplates: () => ({
+      data: [],
+      isLoading: false,
+      error: null,
+    }),
+    useCloneWorkflowTemplate: () => ({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    }),
+    useRecordApproval: () => ({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    }),
+  };
+});
+
 test('rendert WorkItemLayout mit Status-Pfad und Tabs und OverviewTab mit Verlauf', () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+
   render(
-    <MemoryRouter initialEntries={['/items/PROJ-347']}>
-      <Routes>
-        <Route path="/items/:key" element={<WorkItemLayout />}>
-          <Route index element={<OverviewTab />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/items/PROJ-347']}>
+        <Routes>
+          <Route path="/items/:key" element={<WorkItemLayout />}>
+            <Route index element={<OverviewTab />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
   expect(screen.getByText('PROJ-347 · JIRA: To Do')).toBeInTheDocument();
