@@ -81,10 +81,7 @@ public class WorkflowController {
     @PostMapping({"/api/features/{featureId}/workflow/approve", "/api/work-items/{featureId}/workflow/approve"})
     public WorkflowStatusView approve(@PathVariable String featureId, @Valid @RequestBody ApproveRequest req) {
         WorkflowInstance instance = queryService.resolveInstance(featureId);
-        String personaId = req.personaId() != null && !req.personaId().isBlank()
-                ? req.personaId()
-                : (currentPersona != null && currentPersona.get() != null ? currentPersona.get().id() : null);
-        approvalService.recordApproval(instance.getId(), personaId, req.decision(), req.comment());
+        approvalService.recordApproval(instance.getId(), currentPersona.get().id(), req.decision(), req.comment());
         return queryService.getWorkflowStatus(instance);
     }
 
@@ -113,21 +110,14 @@ public class WorkflowController {
 
     // Approvals awaiting user
     @GetMapping("/api/workflows/approvals/pending")
-    public List<PendingApprovalView> pendingApprovals(@RequestParam(required = false) String personaId) {
-        String effectivePersonaId = personaId != null && !personaId.isBlank()
-                ? personaId
-                : (currentPersona != null && currentPersona.get() != null ? currentPersona.get().id() : null);
-        return queryService.getPendingApprovals(effectivePersonaId);
+    public List<PendingApprovalView> pendingApprovals() {
+        return queryService.getPendingApprovals(currentPersona.get().id());
     }
 
     // Workflow board
     @GetMapping("/api/workflows/board")
-    public WorkflowBoardView board(@RequestParam(defaultValue = "ALL") String filter,
-                                   @RequestParam(required = false) String personaId) {
-        String effectivePersonaId = personaId != null && !personaId.isBlank()
-                ? personaId
-                : (currentPersona != null && currentPersona.get() != null ? currentPersona.get().id() : null);
-        return queryService.getBoard(filter, effectivePersonaId);
+    public WorkflowBoardView board(@RequestParam(defaultValue = "ALL") String filter) {
+        return queryService.getBoard(filter, currentPersona.get().id());
     }
 
     // JIRA incoming status sync

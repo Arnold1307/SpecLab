@@ -102,6 +102,7 @@ public class WorkflowQueryService {
         }
     }
 
+    @Transactional
     public WorkflowStatusView getWorkflowStatus(WorkflowInstance instance) {
         WorkflowTemplate template = templates.findById(instance.getTemplateId())
                 .orElseThrow(() -> new NotFoundException("Template nicht gefunden: " + instance.getTemplateId()));
@@ -242,6 +243,7 @@ public class WorkflowQueryService {
                 .toList();
     }
 
+    @Transactional
     public List<PendingApprovalView> getPendingApprovals(String personaId) {
         Persona persona = personaId != null && !personaId.isBlank()
                 ? personas.findById(personaId).orElse(null)
@@ -311,6 +313,7 @@ public class WorkflowQueryService {
         return pending;
     }
 
+    @Transactional
     public WorkflowBoardView getBoard(String filter, String personaId) {
         Persona persona = personaId != null && !personaId.isBlank()
                 ? personas.findById(personaId).orElse(null)

@@ -20,8 +20,7 @@ public final class WorkflowDtos {
 
     public record ApproveRequest(
             @NotNull(message = "decision must not be null") Decision decision,
-            String comment,
-            String personaId) {}
+            String comment) {}
 
     public record TransitionRequest(
             @NotBlank(message = "targetStage must not be blank") String targetStage,
