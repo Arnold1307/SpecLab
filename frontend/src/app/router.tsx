@@ -24,6 +24,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <MyDayPage /> },
       { path: '/neu/feature', element: <NewFeaturePage /> },
+      { path: '/items/new', element: <NewFeaturePage /> },
       { path: '/neu/incident', element: <ComingSoonPage title="Neues Incident" stage={3} /> },
       { path: '/board', element: <BoardPage /> },
       { path: '/workflows/board', element: <WorkflowBoardPage /> },
@@ -42,7 +43,9 @@ export const router = createBrowserRouter([
       { path: '/freigaben', element: <WorkflowBoardPage /> },
       { path: '/abnahmen', element: <AcceptancesPage /> },
       { path: '/code', element: <AskCodePage /> },
+      { path: '/ask-code', element: <AskCodePage /> },
       { path: '/versionen', element: <VersionsPage /> },
+      { path: '/versions', element: <VersionsPage /> },
       { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
       { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
       { path: '/demo', element: <DemoPage /> },
