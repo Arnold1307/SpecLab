@@ -63,13 +63,14 @@
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
       <plugin>
-        <!-- Tests default to the demo profile (demo seeds, scripted AI without API key). Tests that check
-             production behaviour select their own profile with @ActiveProfiles("prod"). -->
+        <!-- Tests run in the production profile (no demo accounts) with a placeholder key, so AiConfig's
+             fail-fast check passes; TestcontainersConfig replaces the gateway with a scripted one. Demo-only
+             tests activate the demo profile themselves. Flyway's demo seeds are on the test classpath. -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
-            <spring.profiles.active>demo</spring.profiles.active>
+            <speclab.ai.api-key-present>test-key</speclab.ai.api-key-present>
             <spring.flyway.locations>classpath:db/migration,classpath:db/demo</spring.flyway.locations>
           </systemPropertyVariables>
         </configuration>
