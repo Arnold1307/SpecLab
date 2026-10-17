@@ -4,18 +4,21 @@ Start (Docker Desktop muss laufen):
 
 ```bash
 docker compose up -d db
-cd backend && ./mvnw spring-boot:run      # http://localhost:8080
-cd frontend && npm install && npm run dev # http://localhost:5173
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # http://localhost:8080
+cd frontend && npm install && npm run dev                               # http://localhost:5173
 ```
 
-Ohne `ANTHROPIC_API_KEY` läuft SpecLab im Skript-Modus (vorbereitete KI-Antworten).
+Ohne Profil `demo` verlangt das Backend einen gültigen `ANTHROPIC_API_KEY` und startet sonst nicht. Der Skript-Modus
+(vorbereitete KI-Antworten) gibt es nur im Profil `demo`.
 
 ## Alles in Containern
 
 ```bash
-docker compose up --build        # http://localhost:8081
-ANTHROPIC_API_KEY=sk-... docker compose up --build   # mit echter KI (Claude)
+ANTHROPIC_API_KEY=sk-... docker compose up -d --build   # http://localhost:8081, Produktion mit Claude
+SPRING_PROFILES_ACTIVE=demo docker compose up -d --build # http://localhost:8081, Demo-Daten und Skript-KI
 ```
+
+Die Betriebsarten, Umgebungsvariablen, Backups und Health-Probes stehen in [`docs/08-operations.md`](docs/08-operations.md).
 
 ## Demo-Modus (Profil `demo`)
 
@@ -37,7 +40,5 @@ SpecLab verlangt eine Anmeldung (Sitzung per Cookie); ohne Sitzung antwortet jed
 - **Alle anderen Installationen** legen beim Start ein erstes Admin-Konto über Umgebungsvariablen an:
   - `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` – Benutzername (ohne diese Variable wird kein Konto angelegt)
   - `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` – Passwort, mindestens 10 Zeichen
-  - `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` – ID einer vorhandenen Persona
+  - `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` – Persona-ID; fehlt die Persona, wird sie mit Rolle `RE` angelegt
 - Weitere Konten legt ein Admin über `/api/admin/users` an (siehe `docs/06-api-reference.md`).
-- Hinweis: `docker compose` aktiviert das Profil `demo` bis Phase C noch nicht. Für den Container-Betrieb müssen daher
-  die Bootstrap-Variablen gesetzt werden.
