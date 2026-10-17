@@ -4,7 +4,7 @@ import type { RenderOptions } from '@testing-library/react';
 import React from 'react';
 
 // Mock fetch globally with type safety
-global.fetch = vi.fn();
+(globalThis as any).fetch = vi.fn();
 
 // Test render with providers (if you add providers later)
 export function render(component: React.ReactElement, options?: RenderOptions) {
@@ -28,7 +28,7 @@ export function mockSseStream(events: Array<{ event: string; data: unknown }>) {
 
   let chunkIndex = 0;
   const readable = new ReadableStream({
-    start(controller) {
+    start() {
       // Empty - pull will handle it
     },
     async pull(controller) {

@@ -28,52 +28,65 @@ export type WorkflowTemplate = {
   version: string;
   definition: string;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type ApprovalDecision = {
-  id: string;
-  workflowInstanceId: string;
-  personaId: string;
-  decision: 'APPROVED' | 'REJECTED' | 'ABSTAIN';
+  id?: string;
+  workflowInstanceId?: string;
+  personaId?: string;
+  decision?: 'APPROVED' | 'REJECTED' | 'ABSTAIN';
   comment?: string | null;
-  decidedAt: string;
+  decidedAt?: string;
 };
+
+export type ApprovalDecisionView = ApprovalDecision;
 
 export type ApprovalGateStatus = {
-  stageId: string;
-  requiredApprovals: number;
-  approvalCount: number;
-  rejectionCount: number;
-  gateMet: boolean;
-  paused: boolean;
-  decisions: ApprovalDecision[];
+  stage?: string;
+  stageId?: string;
+  requiredApprovals?: number;
+  approvalCount?: number;
+  approvedCount?: number;
+  rejectionCount?: number;
+  gateMet?: boolean;
+  met?: boolean;
+  paused?: boolean;
+  decisions?: ApprovalDecision[];
 };
 
+export type ApprovalGateStatusView = ApprovalGateStatus;
+
 export type StageInfoView = {
-  id: string;
-  name: string;
+  id?: string;
+  name?: string;
   description?: string | null;
-  approvers: string[];
-  requiredApprovals: number;
+  approvers?: string[];
+  requiredApprovals?: number;
   timeout?: number | null;
   timeoutUnit?: string | null;
   syncJiraStatus?: string | null;
+  status?: string;
 };
 
 export type WorkflowStatusView = {
-  instanceId: string;
-  workItemId: string;
-  ticketKey: string;
-  title: string;
-  templateKey: string;
-  currentStage: string;
-  stageEnteredAt: string;
-  stages: StageInfoView[];
+  instanceId?: string;
+  workItemId?: string;
+  ticketKey?: string;
+  title?: string;
+  templateId?: string;
+  templateKey?: string;
+  templateName?: string;
+  currentStage?: string;
+  stageEnteredAt?: string;
+  stages?: StageInfoView[];
+  currentGate?: ApprovalGateStatusView | null;
   gateStatus?: ApprovalGateStatus | null;
-  latestDecisions: ApprovalDecision[];
-  paused: boolean;
-  blocked: boolean;
-  createdAt: string;
+  decisions?: ApprovalDecision[];
+  latestDecisions?: ApprovalDecision[];
+  paused?: boolean;
+  blocked?: boolean;
+  createdAt?: string;
 };
 
 export type WorkflowEventView = {
@@ -138,11 +151,13 @@ export type CreateTemplatePayload = {
   name: string;
   version: string;
   definition: string;
+  stages?: unknown;
 };
 
 export type CloneTemplatePayload = {
-  newKey: string;
-  newName: string;
+  newTemplateKey?: string;
+  newKey?: string;
+  newName?: string;
   newVersion?: string;
 };
 

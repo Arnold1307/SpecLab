@@ -3,14 +3,14 @@ import { workflowApi } from './workflowApi';
 import { ApiError } from './problem';
 
 describe('workflowApi', () => {
-  const originalFetch = global.fetch;
+  const originalFetch = (globalThis as any).fetch;
 
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn());
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    (globalThis as any).fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
@@ -26,7 +26,7 @@ describe('workflowApi', () => {
       },
     ];
 
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify(mockTemplates), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -35,7 +35,7 @@ describe('workflowApi', () => {
 
     const result = await workflowApi.getTemplates();
     expect(result).toEqual(mockTemplates);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect((globalThis as any).fetch).toHaveBeenCalledWith(
       '/api/workflows/templates',
       expect.objectContaining({
         headers: expect.any(Headers),
@@ -61,7 +61,7 @@ describe('workflowApi', () => {
       createdAt: '2026-10-16T10:00:00Z',
     };
 
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify(mockStatus), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -70,7 +70,7 @@ describe('workflowApi', () => {
 
     const result = await workflowApi.getWorkflowStatus('PROJ-123');
     expect(result).toEqual(mockStatus);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect((globalThis as any).fetch).toHaveBeenCalledWith(
       '/api/features/PROJ-123/workflow',
       expect.any(Object)
     );
@@ -92,7 +92,7 @@ describe('workflowApi', () => {
       createdAt: '2026-10-16T10:00:00Z',
     };
 
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify(mockStatus), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -105,7 +105,7 @@ describe('workflowApi', () => {
     });
 
     expect(result).toEqual(mockStatus);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect((globalThis as any).fetch).toHaveBeenCalledWith(
       '/api/features/PROJ-123/workflow/approve',
       expect.objectContaining({
         method: 'POST',
@@ -130,7 +130,7 @@ describe('workflowApi', () => {
       createdAt: '2026-10-16T10:00:00Z',
     };
 
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify(mockStatus), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -144,7 +144,7 @@ describe('workflowApi', () => {
     });
 
     expect(result).toEqual(mockStatus);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect((globalThis as any).fetch).toHaveBeenCalledWith(
       '/api/features/PROJ-123/workflow/transition',
       expect.objectContaining({
         method: 'POST',
@@ -159,7 +159,7 @@ describe('workflowApi', () => {
       counts: { total: 0, awaitingMe: 0, blocked: 0 },
     };
 
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify(mockBoard), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -168,14 +168,14 @@ describe('workflowApi', () => {
 
     const result = await workflowApi.getWorkflowBoard('AWAITING_ME');
     expect(result).toEqual(mockBoard);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect((globalThis as any).fetch).toHaveBeenCalledWith(
       '/api/workflows/board?filter=AWAITING_ME',
       expect.any(Object)
     );
   });
 
   it('throws ApiError on HTTP 404', async () => {
-    (global.fetch as any).mockResolvedValueOnce(
+    ((globalThis as any).fetch as any).mockResolvedValueOnce(
       new Response(JSON.stringify({ detail: 'Workflow instance not found' }), {
         status: 404,
         headers: { 'Content-Type': 'application/json' },

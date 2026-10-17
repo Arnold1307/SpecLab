@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useEventStream, parseSse } from "./useEventStream";
 import { mockSseStream, mockErrorResponse, resetMocks } from "@/__tests__/setup";
@@ -16,7 +16,7 @@ describe("parseSse", () => {
   it("parses multiple SSE events", () => {
     const input =
       "event: status\ndata: {\"text\":\"loading\"}\n\nevent: message\ndata: {\"result\":\"done\"}\n\n";
-    const { events, rest } = parseSse(input);
+    const { events } = parseSse(input);
 
     expect(events).toHaveLength(2);
     expect(events[0].event).toBe("status");
@@ -76,7 +76,7 @@ describe("useEventStream", () => {
 
   it("successfully runs SSE stream and returns data", async () => {
     const mockData = { spec: "test spec content" };
-    global.fetch = vi.fn().mockResolvedValueOnce(
+    (globalThis as any).fetch = vi.fn().mockResolvedValueOnce(
       mockSseStream([
         { event: "status", data: { text: "Processing" } },
         { event: "message", data: mockData },
@@ -96,7 +96,7 @@ describe("useEventStream", () => {
   });
 
   it("clears error on next successful run", async () => {
-    global.fetch = vi.fn().mockResolvedValueOnce(
+    (globalThis as any).fetch = vi.fn().mockResolvedValueOnce(
       mockErrorResponse(500, "Error", "Server error"),
     );
 
@@ -112,7 +112,7 @@ describe("useEventStream", () => {
 
     expect(result.current.error).toBeDefined();
 
-    global.fetch = vi
+    (globalThis as any).fetch = vi
       .fn()
       .mockResolvedValueOnce(mockSseStream([{ event: "message", data: { ok: true } }]));
 
