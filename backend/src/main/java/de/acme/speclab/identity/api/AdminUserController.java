@@ -4,8 +4,10 @@ import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.InvalidAccountInput;
 import de.acme.speclab.identity.application.SessionRevocation;
 import de.acme.speclab.identity.domain.AppUser;
+import de.acme.speclab.shared.DomainRuleViolation;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
@@ -41,10 +43,17 @@ public class AdminUserController {
         return AccountView.of(accounts.create(body.username(), body.password(), body.personaId(), body.admin()));
     }
 
-    /** Disabling an account also ends all of its sessions. */
+    /**
+     * Disabling an account also ends all of its sessions. An admin cannot disable their own account,
+     * and the last enabled admin cannot be disabled (AccountService); both are 409.
+     */
     @PatchMapping("/{id}")
-    public AccountView update(@PathVariable UUID id, @RequestBody UpdateAccountRequest body) {
+    public AccountView update(@AuthenticationPrincipal SpeclabPrincipal caller, @PathVariable UUID id,
+                              @RequestBody UpdateAccountRequest body) {
         if (body.enabled() == null) throw new InvalidAccountInput("Feld 'enabled' fehlt");
+        if (!body.enabled() && id.equals(caller.accountId())) {
+            throw new DomainRuleViolation("Das eigene Konto kann nicht deaktiviert werden");
+        }
         AppUser user = accounts.setEnabled(id, body.enabled());
         if (!user.isEnabled()) revocation.revokeFor(id);
         return AccountView.of(user);

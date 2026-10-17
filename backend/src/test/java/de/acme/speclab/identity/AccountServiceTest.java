@@ -81,6 +81,26 @@ class AccountServiceTest {
         assertThat(accounts.authenticate("lena", "pw-12345678")).isEmpty();
     }
 
+    @Test void lastEnabledAdminCannotBeDisabled() {
+        users.deleteAllInBatch();
+        var admin = accounts.create("paul", "pw-12345678", "paul", true);
+        var other = accounts.create("tom", "pw-12345678", "tom", false);
+        assertThatThrownBy(() -> accounts.setEnabled(admin.getId(), false))
+            .isInstanceOf(DomainRuleViolation.class)
+            .isNotInstanceOf(InvalidAccountInput.class);
+        assertThat(users.findById(admin.getId()).orElseThrow().isEnabled()).isTrue();
+        // Non-admins and re-enabling are unaffected.
+        assertThat(accounts.setEnabled(other.getId(), false).isEnabled()).isFalse();
+        assertThat(accounts.setEnabled(admin.getId(), true).isEnabled()).isTrue();
+    }
+
+    @Test void adminCanBeDisabledWhileAnotherEnabledAdminExists() {
+        users.deleteAllInBatch();
+        var paul = accounts.create("paul", "pw-12345678", "paul", true);
+        accounts.create("sara", "pw-12345678", "sara", true);
+        assertThat(accounts.setEnabled(paul.getId(), false).isEnabled()).isFalse();
+    }
+
     @Test void countReflectsAccounts() {
         long before = accounts.count();
         accounts.create("paul", "pw-12345678", "paul", true);

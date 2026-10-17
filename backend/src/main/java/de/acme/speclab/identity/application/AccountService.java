@@ -36,8 +36,8 @@ public class AccountService {
     @Transactional
     public AppUser create(String username, String rawPassword, String personaId, boolean admin) {
         String name = normalize(username);
-        if (name.isEmpty()) throw new DomainRuleViolation("Benutzername darf nicht leer sein");
-        if (rawPassword == null || rawPassword.isEmpty()) throw new DomainRuleViolation("Passwort darf nicht leer sein");
+        if (name.isEmpty()) throw new InvalidAccountInput("Benutzername darf nicht leer sein");
+        if (rawPassword == null || rawPassword.isBlank()) throw new InvalidAccountInput("Passwort darf nicht leer sein");
         if (personaId == null || personas.find(personaId).isEmpty()) throw new InvalidAccountInput("Unbekannte Persona: " + personaId);
         if (users.existsByUsername(name)) throw new DomainRuleViolation("Benutzername bereits vergeben");
         if (users.existsByPersonaId(personaId)) throw new DomainRuleViolation("Persona ist bereits mit einem Konto verknüpft");
@@ -54,9 +54,13 @@ public class AccountService {
         return users.findAll(Sort.by("username"));
     }
 
+    /** Refuses to disable the last enabled admin, which would lock everyone out of administration. */
     @Transactional
     public AppUser setEnabled(UUID accountId, boolean enabled) {
         AppUser user = find(accountId);
+        if (!enabled && user.isAdmin() && user.isEnabled() && users.countByAdminTrueAndEnabledTrue() <= 1) {
+            throw new DomainRuleViolation("Der letzte aktive Admin kann nicht deaktiviert werden");
+        }
         user.setEnabled(enabled);
         return user;
     }
