@@ -8,7 +8,6 @@ import de.acme.speclab.persona.domain.Persona;
 import de.acme.speclab.workshop.domain.AskCodeLog;
 import de.acme.speclab.workshop.infrastructure.AskCodeLogRepository;
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,19 +24,16 @@ public class AskTheCodeService {
     private final LlmGateway llm;
     private final AskCodeLogRepository logs;
     private final EntityManager em;
-    private final String aiProvider;
 
     public AskTheCodeService(
             CodeRepository codeRepo,
             LlmGateway llm,
             AskCodeLogRepository logs,
-            EntityManager em,
-            @Value("${speclab.ai.provider:scripted}") String aiProvider) {
+            EntityManager em) {
         this.codeRepo = codeRepo;
         this.llm = llm;
         this.logs = logs;
         this.em = em;
-        this.aiProvider = aiProvider;
     }
 
     public AskCodeResponse ask(UUID specVersionId, String personaId, String question) {
@@ -91,7 +87,7 @@ public class AskTheCodeService {
     }
 
     private boolean scriptedMode() {
-        return "scripted".equals(aiProvider);
+        return llm.status().scripted();
     }
 
     private String scriptedAnswer(String question, Map<String, String> snippets) {

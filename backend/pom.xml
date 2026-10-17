@@ -63,11 +63,13 @@
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
       <plugin>
-        <!-- Tests run against the demo seeds by default; ProductionFlywayMigrationTest overrides this with @TestPropertySource. -->
+        <!-- Tests default to the demo profile (demo seeds, scripted AI without API key). Tests that check
+             production behaviour select their own profile with @ActiveProfiles("prod"). -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
+            <spring.profiles.active>demo</spring.profiles.active>
             <spring.flyway.locations>classpath:db/migration,classpath:db/demo</spring.flyway.locations>
           </systemPropertyVariables>
         </configuration>

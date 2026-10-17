@@ -22,7 +22,7 @@ class QuestionEngineTest {
         public String complete(LlmRequest r) { throw new UnsupportedOperationException(); }
         @SuppressWarnings("unchecked")
         public <T> T structured(LlmRequest r, Class<T> type) { requests.add(r); return (T) answers.pop(); }
-        public AiStatus status() { return new AiStatus("fake", "fake", false); }
+        public AiStatus status() { return new AiStatus("fake", "fake", false, "fake"); }
     }
 
     static class FakeWiki implements CodeWiki {

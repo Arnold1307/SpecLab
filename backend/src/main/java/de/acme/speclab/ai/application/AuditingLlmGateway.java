@@ -32,7 +32,11 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
 
     @Override
     public AiStatus status() {
-        return new AiStatus(backend.provider(), backend.model(), "scripted".equals(backend.provider()));
+        boolean scripted = "scripted".equals(backend.provider());
+        String description = scripted
+            ? "Skript-Modus: vorgefertigte Antworten, keine KI-Aufrufe"
+            : "Anthropic " + backend.model();
+        return new AiStatus(backend.provider(), backend.model(), scripted, description);
     }
 
     @Override
