@@ -14,7 +14,6 @@ import de.acme.speclab.release.infrastructure.WorkItemLookupRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.shared.Stage;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -34,10 +33,8 @@ import java.util.UUID;
 //   ist complete(LlmRequest): String mit dem 7-Parameter-LlmRequest-Record aus Stufe 1
 //   (purpose, system, user, workItemId, personaId, timeout, hints). Neuer LlmPurpose.DEMO_SIMULATE
 //   ergänzt (nicht-brechende Erweiterung, siehe LlmPurpose.java).
-// - "scripted"-Modus wird über den injizierten @Value("${speclab.ai.provider}") gelesen statt über
-//   System.getenv(...) direkt: speclab.ai.provider ist im echten application.yml bereits
-//   ${SPECLAB_AI_PROVIDER:anthropic} (siehe AiConfig), System.getenv(...) läuft daran vorbei und
-//   ist in Tests über @TestPropertySource nicht kontrollierbar/nicht deterministisch.
+// - "scripted"-Modus kommt aus llm.status().scripted() (dieselbe Quelle wie AskTheCodeService), nicht
+//   aus einem eigenen Provider-Property: so entscheidet nur AiConfig, welches Gateway aktiv ist.
 // - Idempotenz (Brief-Vorgabe: "idempotent if called twice"): startDemoSimulation(WorkItem) prüft
 //   zuerst, ob für dieses WorkItem schon ein Release existiert (release.work_item_id ist in V3
 //   UNIQUE) und kehrt in dem Fall no-op zurück, statt eine DataIntegrityViolationException zu
@@ -52,7 +49,6 @@ public class DemoSimulationService {
     private final SpecVersionLookupRepository specVersions;
     private final StageService stages;
     private final LlmGateway llm;
-    private final String aiProvider;
     private final DemoSimulationService self;
     private final Random random = new Random();
 
@@ -63,7 +59,6 @@ public class DemoSimulationService {
             SpecVersionLookupRepository specVersions,
             StageService stages,
             LlmGateway llm,
-            @Value("${speclab.ai.provider}") String aiProvider,
             @Lazy DemoSimulationService self) {
         this.releases = releases;
         this.phases = phases;
@@ -71,7 +66,6 @@ public class DemoSimulationService {
         this.specVersions = specVersions;
         this.stages = stages;
         this.llm = llm;
-        this.aiProvider = aiProvider;
         this.self = self;
     }
 
@@ -151,7 +145,7 @@ public class DemoSimulationService {
     }
 
     private boolean scriptedMode() {
-        return "scripted".equals(aiProvider);
+        return llm.status().scripted();
     }
 
     private String phaseMessage(DemoPhase.Phase phase) {
