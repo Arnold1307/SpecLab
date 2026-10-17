@@ -1,0 +1,82 @@
+package de.acme.speclab.identity.api;
+
+import de.acme.speclab.identity.application.AccountService;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.DelegatingSecurityContextRepository;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import java.io.IOException;
+
+/**
+ * Session-based security: the session (Spring Session JDBC, cookie {@code SESSION}) carries a
+ * {@link SpeclabPrincipal}. Unauthenticated {@code /api/**} calls get a 401 ProblemDetail, never a
+ * redirect. CSRF uses the SPA pattern: readable {@code XSRF-TOKEN} cookie, echoed as {@code X-XSRF-TOKEN}.
+ */
+@Configuration(proxyBeanMethods = false)
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository) throws Exception {
+        http.authorizeHttpRequests(a -> a
+                .requestMatchers("/api/auth/status", "/api/auth/login", "/api/auth/me").permitAll()
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/api/**").authenticated()
+                .anyRequest().permitAll())
+            // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
+            // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie.
+            .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).spa())
+            .securityContext(c -> c.securityContextRepository(contextRepository))
+            .requestCache(c -> c.disable())
+            .httpBasic(b -> b.disable())
+            .formLogin(f -> f.disable())
+            .logout(l -> l.logoutUrl("/api/auth/logout")
+                .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) ->
+                    writeProblem(res, HttpStatus.UNAUTHORIZED, "Nicht angemeldet", "Bitte melde dich an."))
+                .accessDeniedHandler((req, res, ex) ->
+                    writeProblem(res, HttpStatus.FORBIDDEN, "Zugriff verweigert",
+                        "Die Anfrage wurde abgelehnt. Bitte Seite neu laden.")));
+        return http.build();
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new DelegatingSecurityContextRepository(
+            new RequestAttributeSecurityContextRepository(), new HttpSessionSecurityContextRepository());
+    }
+
+    /** Delegates to {@link AccountService#authenticate}; unknown user, wrong password and disabled account fail identically. */
+    @Bean
+    AuthenticationManager authenticationManager(AccountService accounts) {
+        return auth -> accounts.authenticate(auth.getName(), String.valueOf(auth.getCredentials()))
+            .map(u -> UsernamePasswordAuthenticationToken.authenticated(
+                new SpeclabPrincipal(u.getId(), u.getUsername(), u.getPersonaId(), u.isAdmin()),
+                null,
+                u.isAdmin() ? AuthorityUtils.createAuthorityList("ROLE_USER", "ROLE_ADMIN")
+                            : AuthorityUtils.createAuthorityList("ROLE_USER")))
+            .orElseThrow(() -> new BadCredentialsException("Anmeldung fehlgeschlagen"));
+    }
+
+    private static void writeProblem(HttpServletResponse res, HttpStatus status, String title, String detail)
+            throws IOException {
+        res.setStatus(status.value());
+        res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        res.setCharacterEncoding("UTF-8");
+        res.getWriter().write("{\"status\":" + status.value() + ",\"title\":\"" + title
+            + "\",\"detail\":\"" + detail + "\"}");
+    }
+}

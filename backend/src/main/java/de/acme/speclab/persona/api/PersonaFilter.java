@@ -23,7 +23,7 @@ public class PersonaFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest req) {
         String p = req.getRequestURI();
-        return !p.startsWith("/api/") || p.equals("/api/personas");
+        return !p.startsWith("/api/") || p.equals("/api/personas") || p.startsWith("/api/auth/");
     }
 
     @Override
