@@ -10,8 +10,19 @@ export const STAGES: { stage: Stage; label: string }[] = [
   { stage: 'PRODUCTION', label: 'Production' },
 ];
 
-export function StagePath({ stage }: { stage: Stage }) {
-  const idx = STAGES.findIndex((s) => s.stage === stage);
+const CANONICAL_STAGE_MAP: Partial<Record<Stage, Stage>> = {
+  APPROVED: 'APPROVAL',
+  IN_DEMO: 'DEV_TEST',
+  DEMO_DONE: 'DEV_TEST',
+  IN_ACCEPTANCE: 'STAGING',
+  ACCEPTED: 'STAGING',
+  RELEASED: 'PRODUCTION',
+  ARCHIVED: 'PRODUCTION',
+};
+
+export function StagePath({ stage }: { stage?: Stage }) {
+  const canonicalStage = stage ? (CANONICAL_STAGE_MAP[stage] ?? stage) : undefined;
+  const idx = canonicalStage ? STAGES.findIndex((s) => s.stage === canonicalStage) : -1;
   return (
     <ol aria-label="Status" className="flex flex-wrap items-center gap-1 text-sm">
       {STAGES.map((s, i) => (

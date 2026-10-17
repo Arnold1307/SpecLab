@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { toApiError, ApiError } from './problem';
 
 describe('toApiError', () => {
@@ -21,7 +21,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: { key: 'PROJ-123', title: 'Test', stage: 'DRAFT' },
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     const result = await unwrap(Promise.resolve(mockResponse));
@@ -33,7 +33,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: null,
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     try {
@@ -50,7 +50,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: undefined,
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     try {
@@ -67,7 +67,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: 'not an object',
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     try {
@@ -84,7 +84,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: 42,
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     try {
@@ -100,7 +100,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: [{ name: 'Col1', cards: [] }],
       error: undefined,
-      response: new Response(null, { status: 200, ok: true }),
+      response: new Response(null, { status: 200 }),
     };
 
     const result = await unwrap(Promise.resolve(mockResponse));
@@ -112,7 +112,7 @@ describe('API Response Validation', () => {
     const mockResponse = {
       data: undefined,
       error: { detail: 'Not found' },
-      response: new Response(null, { status: 404, ok: false }),
+      response: new Response(null, { status: 404 }),
     };
 
     try {

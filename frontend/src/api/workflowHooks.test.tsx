@@ -141,7 +141,7 @@ describe('workflowHooks', () => {
       templateKey: 'custom-1',
       name: 'Custom 1',
       version: '1.0',
-      stages: [],
+      definition: JSON.stringify({ stages: [] }),
     });
     expect(workflowApi.createTemplate).toHaveBeenCalledTimes(1);
 

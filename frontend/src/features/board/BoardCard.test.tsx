@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { BrowserRouter } from "react-router";
 import { BoardCard } from "./BoardCard";
@@ -14,7 +14,6 @@ const mockCard: CardView = {
   key: "PROJ-123",
   title: "Implement payment retry logic",
   category: "FEATURE",
-  stage: "REVIEW",
   stageHint: "Waiting for approval",
   responsible: [
     { id: "p1", name: "Alice" },
