@@ -14,6 +14,7 @@ class ReviewOutcomeListener {
 
     @EventListener
     void on(SpecApproved e) {
+        if (e.specVersionId() == null) return;
         specs.markApproved(e.specVersionId());
         String mr = specs.mergeRequestOf(e.specVersionId());
         if (mr != null && mr.startsWith("!")) repository.merge(Integer.parseInt(mr.substring(1)));
@@ -21,6 +22,7 @@ class ReviewOutcomeListener {
 
     @EventListener
     void on(ChangesRequested e) {
+        if (e.specVersionId() == null) return;
         try {
             specs.reviseAfterChanges(e.specVersionId());
         } catch (de.acme.speclab.shared.NotFoundException ignored) {

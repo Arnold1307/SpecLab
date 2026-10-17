@@ -4,6 +4,9 @@ import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.review.application.ReviewService;
 import de.acme.speclab.review.application.ReviewView;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
@@ -33,7 +36,12 @@ class ReviewController {
     }
 
     @PostMapping("/api/specs/{vid}/approvals")
-    ReviewView decide(@PathVariable UUID vid, @Valid @RequestBody Dtos.ApprovalRequest r) {
-        return reviews.decide(vid, r.verdict(), r.comment(), persona.get());
+    ResponseEntity<ProblemDetail> decide(@PathVariable UUID vid,
+                                         @RequestBody(required = false) Dtos.ApprovalRequest r) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+                HttpStatus.GONE,
+                "Dieser Freigabe-Endpunkt wurde abgelöst. Bitte /api/features/{featureId}/workflow/approve verwenden.");
+        pd.setTitle("Endpoint abgelöst");
+        return ResponseEntity.status(HttpStatus.GONE).body(pd);
     }
 }

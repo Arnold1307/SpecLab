@@ -21,8 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Flag OFF: workflow.auto-approve is not set, so the default (false) applies.
-@SpringBootTest
+// Flag OFF: workflow.auto-approve=false is explicitly set here.
+@SpringBootTest(properties = "workflow.auto-approve=false")
 @Import(TestcontainersConfig.class)
 class WorkflowEventListenerFlagOffTest {
 

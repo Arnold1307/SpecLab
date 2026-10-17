@@ -1,6 +1,8 @@
 package de.acme.speclab.workflow.application;
 
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.events.ChangesRequested;
+import de.acme.speclab.shared.events.SpecApproved;
 import de.acme.speclab.shared.events.SpecSubmitted;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
@@ -67,6 +69,22 @@ public class WorkflowEventListener {
         autoTransition(event.workItemId(), SpecSubmitted.class.getSimpleName());
     }
 
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onSpecApproved(SpecApproved event) {
+        if (!autoApprove) {
+            return;
+        }
+        autoTransition(event.workItemId(), "ApprovedByAll");
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onChangesRequested(ChangesRequested event) {
+        if (!autoApprove) {
+            return;
+        }
+        autoTransition(event.workItemId(), ChangesRequested.class.getSimpleName());
+    }
+
     private void autoTransition(UUID workItemId, String eventType) {
         UUID instanceId = null;
         try {
@@ -76,6 +94,10 @@ public class WorkflowEventListener {
             }
             UUID id = instanceId;
             newTransaction.executeWithoutResult(status -> {
+                if (SpecSubmitted.class.getSimpleName().equals(eventType) && workflow.isPausedForRejection(id)) {
+                    workflow.resubmit(id);
+                    return;
+                }
                 var instance = instances.findByIdForUpdate(id)
                         .orElseThrow(() -> new IllegalStateException("Workflow instance " + id + " vanished"));
                 var stages = stagesOf(instance);

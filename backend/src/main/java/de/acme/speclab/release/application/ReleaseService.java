@@ -65,7 +65,6 @@ public class ReleaseService {
         release.setStatus(Release.Status.RELEASED);
         release.setReleasedAt(LocalDateTime.now());
         release.setDeployedToProdAt(LocalDateTime.now());
-        release.setMergeCommitSha("abcd1234"); // Mock
         releases.save(release);
 
         stages.systemMove(item.getId(), Stage.RELEASED, null, "Released to production");
