@@ -16,8 +16,9 @@ export const useOpenTickets = (f: TicketFilter) =>
 export const useTicket = (key: string | undefined) =>
   useQuery({ queryKey: ['ticket', key], enabled: !!key,
     queryFn: () => unwrap<T.TicketDetail>(api.GET('/api/tickets/{key}', { params: { path: { key: key! } } })) });
-export const useWorkItem = (key: string) =>
-  useQuery({ queryKey: ['work-item', key], queryFn: () => unwrap<T.WorkItemView>(api.GET('/api/work-items/{key}', { params: { path: { key } } })) });
+export const useWorkItem = (key: string | undefined) =>
+  useQuery({ queryKey: ['work-item', key], enabled: !!key,
+    queryFn: () => unwrap<T.WorkItemView>(api.GET('/api/work-items/{key}', { params: { path: { key: key! } } })) });
 
 export function useCreateFromTicket() {
   const qc = useQueryClient();
@@ -71,9 +72,9 @@ export function useEditDecision(id: string) {
 }
 
 // ---- Spec ----
-export const useSpec = (key: string) =>
-  useQuery({ queryKey: ['spec', key], retry: false,
-    queryFn: () => unwrap<T.SpecView>(api.GET('/api/work-items/{key}/spec', { params: { path: { key } } })) });
+export const useSpec = (key: string | undefined) =>
+  useQuery({ queryKey: ['spec', key], retry: false, enabled: !!key,
+    queryFn: () => unwrap<T.SpecView>(api.GET('/api/work-items/{key}/spec', { params: { path: { key: key! } } })) });
 export const useSpecVersion = (vid: string | undefined) =>
   useQuery({ queryKey: ['spec-version', vid], enabled: !!vid,
     queryFn: () => unwrap<T.SpecView>(api.GET('/api/specs/{vid}', { params: { path: { vid: vid! } } })) });

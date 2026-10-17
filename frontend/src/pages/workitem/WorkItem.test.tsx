@@ -22,8 +22,8 @@ vi.mock('@/api/hooks', () => ({
   }),
 }));
 
-vi.mock(import('@/api/workflowHooks'), async (importOriginal) => {
-  const actual = await importOriginal();
+vi.mock('@/api/workflowHooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/workflowHooks')>();
   return {
     ...actual,
     useWorkflowStatus: () => ({
