@@ -1,0 +1,83 @@
+package de.acme.speclab.identity.api;
+
+import de.acme.speclab.identity.application.AccountService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Login, current user and setup status. Logout is handled by Spring Security's LogoutFilter (see SecurityConfig). */
+@RestController
+public class AuthController {
+    private final AccountService accounts;
+    private final AuthenticationManager authenticationManager;
+    private final SecurityContextRepository contextRepository;
+    private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
+
+    public AuthController(AccountService accounts, AuthenticationManager authenticationManager,
+                          SecurityContextRepository contextRepository) {
+        this.accounts = accounts;
+        this.authenticationManager = authenticationManager;
+        this.contextRepository = contextRepository;
+    }
+
+    public record StatusResponse(boolean accountsExist) {}
+    public record LoginRequest(String username, String password) {}
+    public record MeResponse(String personaId, String username, boolean admin) {
+        static MeResponse of(SpeclabPrincipal p) { return new MeResponse(p.personaId(), p.username(), p.admin()); }
+    }
+
+    /** Public. Also materializes the XSRF-TOKEN cookie for the SPA. */
+    @GetMapping("/api/auth/status")
+    public StatusResponse status(CsrfToken csrf) {
+        csrf.getToken();
+        return new StatusResponse(accounts.count() > 0);
+    }
+
+    @PostMapping("/api/auth/login")
+    public MeResponse login(@RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
+        Authentication auth;
+        try {
+            auth = authenticationManager.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
+        } catch (AuthenticationException e) {
+            // Same body for unknown user, wrong password and disabled account: no account enumeration.
+            throw problem(HttpStatus.UNAUTHORIZED, "Anmeldung fehlgeschlagen", "Benutzername oder Passwort ist falsch.");
+        }
+        if (req.getSession(false) != null) req.changeSessionId(); // session fixation protection
+        SecurityContext context = contextHolder.createEmptyContext();
+        context.setAuthentication(auth);
+        contextHolder.setContext(context);
+        contextRepository.saveContext(context, req, res);
+        return MeResponse.of((SpeclabPrincipal) auth.getPrincipal());
+    }
+
+    /** Public route that answers 401 itself; also materializes the XSRF-TOKEN cookie. */
+    @GetMapping("/api/auth/me")
+    public MeResponse me(@AuthenticationPrincipal SpeclabPrincipal principal, CsrfToken csrf) {
+        csrf.getToken();
+        if (principal == null) throw problem(HttpStatus.UNAUTHORIZED, "Nicht angemeldet", "Bitte melde dich an.");
+        return MeResponse.of(principal);
+    }
+
+    private static ErrorResponseException problem(HttpStatus status, String title, String detail) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
+        pd.setTitle(title);
+        return new ErrorResponseException(status, pd, null);
+    }
+}
