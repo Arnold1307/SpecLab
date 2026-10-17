@@ -9,17 +9,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class AccountService {
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final Personas personas;
+    /** Hash of a random secret, computed once with the same encoder (and cost) as real accounts. */
+    private final String dummyHash;
 
     public AccountService(AppUserRepository users, PasswordEncoder encoder, Personas personas) {
         this.users = users;
         this.encoder = encoder;
         this.personas = personas;
+        this.dummyHash = encoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -33,12 +37,19 @@ public class AccountService {
         return users.saveAndFlush(new AppUser(name, encoder.encode(rawPassword), personaId, admin));
     }
 
+    /**
+     * Unknown and disabled users still pay one full hash check against {@link #dummyHash}, so the
+     * response time does not reveal whether an account exists.
+     */
     @Transactional(readOnly = true)
     public Optional<AppUser> authenticate(String username, String rawPassword) {
         if (username == null || rawPassword == null) return Optional.empty();
-        return users.findByUsername(normalize(username))
-                .filter(AppUser::isEnabled)
-                .filter(u -> encoder.matches(rawPassword, u.getPasswordHash()));
+        Optional<AppUser> user = users.findByUsername(normalize(username)).filter(AppUser::isEnabled);
+        if (user.isEmpty()) {
+            encoder.matches(rawPassword, dummyHash);
+            return Optional.empty();
+        }
+        return user.filter(u -> encoder.matches(rawPassword, u.getPasswordHash()));
     }
 
     @Transactional(readOnly = true)

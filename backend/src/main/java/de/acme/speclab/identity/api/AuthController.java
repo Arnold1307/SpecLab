@@ -14,7 +14,9 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,13 +29,15 @@ public class AuthController {
     private final AccountService accounts;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contextRepository;
+    private final CsrfAuthenticationStrategy csrfRotation;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AccountService accounts, AuthenticationManager authenticationManager,
-                          SecurityContextRepository contextRepository) {
+                          SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository) {
         this.accounts = accounts;
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
+        this.csrfRotation = new CsrfAuthenticationStrategy(csrfTokenRepository);
     }
 
     public record StatusResponse(boolean accountsExist) {}
@@ -64,6 +68,10 @@ public class AuthController {
         context.setAuthentication(auth);
         contextHolder.setContext(context);
         contextRepository.saveContext(context, req, res);
+        // Invalidate the pre-login CSRF token and issue a fresh XSRF-TOKEN cookie in this response,
+        // so the SPA can send its next unsafe request without another round trip.
+        csrfRotation.onAuthentication(auth, req, res);
+        if (req.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken fresh) fresh.getToken();
         return MeResponse.of((SpeclabPrincipal) auth.getPrincipal());
     }
 
