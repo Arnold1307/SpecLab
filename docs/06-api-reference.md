@@ -13,10 +13,27 @@ SpecLab provides a RESTful API documented via OpenAPI 3.0. The API is auto-docum
 
 ## Authentication
 
-Currently, SpecLab uses the `X-Persona` HTTP header (e.g., `X-Persona: lena`) to select the active persona in development/demo mode. In production, add:
-- OAuth2 / JWT tokens
-- API key headers
-- Spring Security configuration
+SpecLab uses cookie-based sessions (Spring Security). Every `/api/**` route except the auth endpoints below
+answers `401` without a session. The active persona is derived from the logged-in account; clients cannot select it.
+
+**Flow**
+1. `GET /api/auth/status` (public) — returns `{ "accountsExist": boolean }` and sets the `XSRF-TOKEN` cookie.
+2. `POST /api/auth/login` (public) — body `{ "username", "password" }`. Returns `{ "personaId", "username", "admin" }`
+   and a session cookie; a fresh `XSRF-TOKEN` cookie is issued. Failure is always `401` (no account enumeration).
+3. `GET /api/auth/me` — current session as `{ "personaId", "username", "admin" }`, or `401` when not signed in.
+4. `POST /api/auth/logout` — ends the session, `204`.
+5. `POST /api/auth/password` — body `{ "currentPassword", "newPassword" }`, `204`; ends the account's other sessions.
+
+**CSRF**: for unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) send the value of the `XSRF-TOKEN` cookie in the
+`X-XSRF-TOKEN` header. Without it the request is rejected with `403`.
+
+**Admin endpoints** (admin accounts only, otherwise `403`):
+- `GET /api/admin/users` — list accounts
+- `POST /api/admin/users` — create an account `{ "username", "password", "personaId", "admin" }`
+- `PATCH /api/admin/users/{id}` — enable or disable an account `{ "enabled": boolean }`
+  (disabling ends its sessions; you cannot disable yourself or the last enabled admin, `409`)
+
+`POST /api/demo/reset` exists only in the `demo` profile (`404` elsewhere) and requires an admin.
 
 ## Core Endpoints
 
@@ -67,7 +84,7 @@ GET /api/personas/{id}
 GET /api/personas/current
 ```
 
-Returns the current logged-in persona (implementation-dependent).
+Returns the persona of the logged-in account (taken from the session).
 
 ---
 
@@ -421,7 +438,7 @@ GET /api/features/{featureId}/workflow/history
 GET /api/workflows/approvals/pending?personaId=paul
 ```
 
-Returns all active workflow instances currently waiting on a stage gate where the given persona (or `X-Persona` header) is an eligible approver and has not yet approved.
+Returns all active workflow instances currently waiting on a stage gate where the given persona (or the persona of the session) is an eligible approver and has not yet approved.
 
 #### Get Workflow Board
 ```http
