@@ -1,3 +1,4 @@
 spring:
   flyway:
+    locations: classpath:db/migration,classpath:db/demo
     clean-disabled: false        # nur hier: "Demo zurücksetzen" (DemoResetController) braucht flyway.clean()

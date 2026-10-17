@@ -9,6 +9,7 @@ spring:
     open-in-view: false
     hibernate.ddl-auto: validate
   flyway:
+    locations: classpath:db/migration   # nur Schema-DDL; Demo-Seeds liegen in db/demo und laufen nur im Profil demo
     clean-disabled: true         # global gesperrt; nur application-demo.yml erlaubt clean() für "Demo zurücksetzen"
   ai:
     anthropic:

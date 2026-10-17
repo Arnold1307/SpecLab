@@ -6,6 +6,7 @@ import de.acme.speclab.identity.application.BootstrapAdminRunner;
 import de.acme.speclab.identity.domain.AppUser;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.identity.infrastructure.PasswordConfig;
+import de.acme.speclab.persona.Personas;
 import de.acme.speclab.persona.application.PersonaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class BootstrapAdminRunnerTest {
 
     @Autowired AccountService accounts;
     @Autowired AppUserRepository users;
+    @Autowired Personas personas;
 
     @BeforeEach
     void noAccounts() {
@@ -47,7 +49,7 @@ class BootstrapAdminRunnerTest {
     }
 
     private void run(MockEnvironment env) throws Exception {
-        new BootstrapAdminRunner(accounts, env).run(new DefaultApplicationArguments());
+        new BootstrapAdminRunner(accounts, personas, env).run(new DefaultApplicationArguments());
     }
 
     @Test void bootstrapCreatesAdminWhenNoAccountsExist() throws Exception {
@@ -142,6 +144,10 @@ class BootstrapAdminRunnerTest {
     // context configuration. A lite configuration class still processes @Import and @Bean.
     @Import(BootstrapAdminRunner.class)
     static class MinimalBootstrapConfig {
+        @Bean Personas personas() {
+            return Mockito.mock(Personas.class);
+        }
+
         @Bean AccountService accountService() {
             AccountService stub = Mockito.mock(AccountService.class);
             Mockito.when(stub.count()).thenReturn(0L);

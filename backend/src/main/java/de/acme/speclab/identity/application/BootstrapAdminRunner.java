@@ -6,6 +6,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
+import de.acme.speclab.persona.Personas;
+import de.acme.speclab.shared.Role;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,10 +25,12 @@ public class BootstrapAdminRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(BootstrapAdminRunner.class);
 
     private final AccountService accounts;
+    private final Personas personas;
     private final Environment env;
 
-    public BootstrapAdminRunner(AccountService accounts, Environment env) {
+    public BootstrapAdminRunner(AccountService accounts, Personas personas, Environment env) {
         this.accounts = accounts;
+        this.personas = personas;
         this.env = env;
     }
 
@@ -43,6 +47,8 @@ public class BootstrapAdminRunner implements ApplicationRunner {
             throw new IllegalStateException(PASSWORD + " muss mindestens "
                 + AccountService.MIN_PASSWORD_LENGTH + " Zeichen haben");
         }
+        // A fresh non-demo database has no personas: provision the admin's persona so bootstrap works without manual seeding.
+        personas.provisionIfAbsent(persona, username, Role.RE, "#4f46e5");
         try {
             accounts.create(username, password, persona, true);
         } catch (InvalidAccountInput e) {
