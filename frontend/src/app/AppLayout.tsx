@@ -2,6 +2,17 @@ import { Outlet } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { usePersona } from './PersonaProvider';
+import LoginPage from '@/pages/LoginPage';
+
+/** Neutral placeholder while /api/auth/me is pending; nothing protected renders before it. */
+export function SessionCheck() {
+  return (
+    <p role="status" className="flex h-screen items-center justify-center text-sm text-muted-foreground">
+      Anmeldung wird geprüft …
+    </p>
+  );
+}
 
 export function AppLayout({
   approvals = 0,
@@ -10,6 +21,10 @@ export function AppLayout({
   approvals?: number;
   scripted?: boolean;
 }) {
+  const { status } = usePersona();
+  if (status === 'loading') return <SessionCheck />;
+  if (status === 'anonymous') return <LoginPage />;
+
   return (
     <div className="flex h-screen">
       <a

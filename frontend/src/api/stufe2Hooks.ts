@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getPersonaId } from '@/app/PersonaProvider';
+import { apiFetch } from './client';
 import { ApiError, toApiError } from './problem';
 
 export type PersonaSummary = {
@@ -60,12 +60,11 @@ export type InboxItem = {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
-  headers.set('X-Persona', getPersonaId());
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(path, { ...options, headers });
+  const response = await apiFetch(path, { ...options, headers });
   if (!response.ok) {
     let errorBody: unknown;
     try {

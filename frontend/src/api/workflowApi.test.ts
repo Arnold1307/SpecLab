@@ -14,7 +14,7 @@ describe('workflowApi', () => {
     vi.restoreAllMocks();
   });
 
-  it('fetches templates with X-Persona header', async () => {
+  it('fetches templates without X-Persona header', async () => {
     const mockTemplates = [
       {
         id: 't-1',
@@ -41,6 +41,8 @@ describe('workflowApi', () => {
         headers: expect.any(Headers),
       })
     );
+    const headers = vi.mocked(fetch).mock.calls[0][1]?.headers as Headers;
+    expect(headers.has('X-Persona')).toBe(false);
   });
 
   it('fetches workflow status for a feature', async () => {

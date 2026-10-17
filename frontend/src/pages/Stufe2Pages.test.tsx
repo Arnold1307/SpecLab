@@ -9,7 +9,6 @@ vi.mock('@/app/PersonaProvider', () => ({
   usePersona: () => ({
     persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
   }),
-  getPersonaId: () => 'sarah',
 }));
 
 const mutateAccept = vi.fn().mockResolvedValue([]);

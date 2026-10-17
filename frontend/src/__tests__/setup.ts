@@ -3,11 +3,6 @@ import { render as rtlRender } from '@testing-library/react';
 import type { RenderOptions } from '@testing-library/react';
 import React from 'react';
 
-// Mock PersonaProvider for tests
-vi.mock('@/app/PersonaProvider', () => ({
-  getPersonaId: vi.fn(() => 'test-persona'),
-}));
-
 // Mock fetch globally with type safety
 global.fetch = vi.fn();
 

@@ -11,7 +11,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5_
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <PersonaProvider onChange={() => queryClient.invalidateQueries()}>
+      <PersonaProvider>
         <RouterProvider router={router} />
       </PersonaProvider>
     </QueryClientProvider>
