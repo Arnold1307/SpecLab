@@ -101,7 +101,7 @@ export function TemplateSelector({
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label="Workflow-Vorlagen" className="grid gap-3 sm:grid-cols-2">
         {templates.map((tpl) => {
           const isSelected = selectedTemplateKey === tpl.templateKey;
           const stageCount = parseStageCount(tpl.definition);
@@ -109,23 +109,25 @@ export function TemplateSelector({
           return (
             <div
               key={tpl.id}
-              role="radio"
-              aria-checked={isSelected}
-              tabIndex={0}
-              onClick={() => onSelectTemplate(tpl.templateKey)}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
-                  e.preventDefault();
-                  onSelectTemplate(tpl.templateKey);
-                }
-              }}
-              className={`relative flex flex-col justify-between rounded-lg border p-4 text-left cursor-pointer transition-all ${
+              className={`relative flex flex-col justify-between rounded-lg border p-4 text-left transition-all ${
                 isSelected
                   ? 'border-primary bg-primary/5 ring-2 ring-primary/40 shadow-sm'
                   : 'border-border bg-card hover:bg-muted/40'
               }`}
             >
-              <div>
+              <div
+                role="radio"
+                aria-checked={isSelected}
+                tabIndex={0}
+                onClick={() => onSelectTemplate(tpl.templateKey)}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    onSelectTemplate(tpl.templateKey);
+                  }
+                }}
+                className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-semibold text-sm flex items-center gap-1.5">
                     <FileCode className="size-4 text-primary shrink-0" aria-hidden />
