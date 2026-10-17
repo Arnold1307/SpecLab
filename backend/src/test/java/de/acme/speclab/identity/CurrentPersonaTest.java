@@ -24,8 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfig.class)
 class CurrentPersonaTest {
     static final String PASSWORD = "tom-demo-pw-1";
-    // Assembled so the NoXPersonaHeaderLeftTest guard does not trip on this regression test.
-    static final String LEGACY_HEADER = "X-" + "Persona";
+    // Allowlisted in NoXPersonaHeaderLeftTest: this regression test must send the legacy header.
+    static final String LEGACY_HEADER = "X-Persona";
 
     @Autowired MockMvc mvc;
     @Autowired AccountService accounts;

@@ -28,9 +28,9 @@ function csrfToken() {
 }
 
 function login() {
-  http.get(${'$'}{BASE_URL}/api/auth/status, { tags: { name: 'auth_status' } });
+  http.get(`${BASE_URL}/api/auth/status`, { tags: { name: 'auth_status' } });
   const res = http.post(
-    ${'$'}{BASE_URL}/api/auth/login,
+    `${BASE_URL}/api/auth/login`,
     JSON.stringify({ username: USERNAME, password: PASSWORD }),
     {
       headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
@@ -42,7 +42,7 @@ function login() {
 }
 
 function resetDemo() {
-  http.post(${'$'}{BASE_URL}/api/demo/reset, null, {
+  http.post(`${BASE_URL}/api/demo/reset`, null, {
     headers: { 'X-XSRF-TOKEN': csrfToken() },
     tags: { name: 'demo_reset' },
   });
