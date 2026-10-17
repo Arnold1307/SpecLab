@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WorkflowStatus } from './WorkflowStatus';
 import type { WorkflowStatusView } from '@/api/workflowTypes';
+import { expectNoA11yViolations } from '@/__tests__/a11y';
 
 const mockStatus: WorkflowStatusView = {
   instanceId: 'inst-123',
@@ -131,5 +132,10 @@ describe('WorkflowStatus', () => {
 
     expect(screen.getByTestId('workflow-history-section')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /verlauf ausblenden/i })).toBeInTheDocument();
+  });
+
+  it('passes accessibility assertions', async () => {
+    const { container } = renderWithQuery(<WorkflowStatus initialStatus={mockStatus} />);
+    await expectNoA11yViolations(container, 'WorkflowStatus');
   });
 });
