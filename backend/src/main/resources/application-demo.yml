@@ -1,0 +1,3 @@
+spring:
+  flyway:
+    clean-disabled: false        # nur hier: "Demo zurücksetzen" (DemoResetController) braucht flyway.clean()
