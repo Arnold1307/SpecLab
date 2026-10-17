@@ -2,6 +2,7 @@ package de.acme.speclab.identity;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.application.AccountService;
+import de.acme.speclab.identity.application.InvalidAccountInput;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.identity.infrastructure.PasswordConfig;
 import de.acme.speclab.persona.application.PersonaService;
@@ -47,7 +48,7 @@ class AccountServiceTest {
 
     @Test void unknownPersonaIsRejected() {
         assertThatThrownBy(() -> accounts.create("ghost", "pw-12345678", "nobody", false))
-            .isInstanceOf(DomainRuleViolation.class);
+            .isInstanceOf(InvalidAccountInput.class);
     }
 
     @Test void authenticateFailsIdenticallyForUnknownAndWrongPassword() {

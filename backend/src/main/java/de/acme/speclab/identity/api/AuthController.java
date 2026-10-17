@@ -1,6 +1,7 @@
 package de.acme.speclab.identity.api;
 
 import de.acme.speclab.identity.application.AccountService;
+import de.acme.speclab.identity.application.InvalidAccountInput;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -18,9 +19,11 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.ErrorResponseException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Login, current user and setup status. Logout is handled by Spring Security's LogoutFilter (see SecurityConfig). */
@@ -81,6 +84,21 @@ public class AuthController {
         csrf.getToken();
         if (principal == null) throw problem(HttpStatus.UNAUTHORIZED, "Nicht angemeldet", "Bitte melde dich an.");
         return MeResponse.of(principal);
+    }
+
+    public record PasswordChangeRequest(String currentPassword, String newPassword) {}
+
+    /** Authenticated (covered by {@code /api/**}). Wrong current password or a too-short new one: 400. */
+    @PostMapping("/api/auth/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal SpeclabPrincipal principal,
+                               @RequestBody PasswordChangeRequest body) {
+        accounts.changePassword(principal.accountId(), body.currentPassword(), body.newPassword());
+    }
+
+    @ExceptionHandler(InvalidAccountInput.class)
+    ProblemDetail invalid(InvalidAccountInput e) {
+        return IdentityProblems.invalidInput(e);
     }
 
     private static ErrorResponseException problem(HttpStatus status, String title, String detail) {
