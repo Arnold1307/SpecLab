@@ -14,7 +14,7 @@ export const workflowKeys = {
   template: (id: string) => [...workflowKeys.templates(), id] as const,
   status: (featureId: string) => [...workflowKeys.all, 'status', featureId] as const,
   history: (featureId: string) => [...workflowKeys.all, 'history', featureId] as const,
-  pendingApprovals: (personaId?: string) => [...workflowKeys.all, 'pending', personaId ?? 'me'] as const,
+  pendingApprovals: () => [...workflowKeys.all, 'pending'] as const,
   board: (filter: string) => [...workflowKeys.all, 'board', filter] as const,
 };
 
@@ -45,10 +45,10 @@ export const useWorkflowHistory = (featureId: string | undefined) =>
     queryFn: () => workflowApi.getWorkflowHistory(featureId!),
   });
 
-export const usePendingApprovals = (personaId?: string) =>
+export const usePendingApprovals = () =>
   useQuery({
-    queryKey: workflowKeys.pendingApprovals(personaId),
-    queryFn: () => workflowApi.getPendingApprovals(personaId),
+    queryKey: workflowKeys.pendingApprovals(),
+    queryFn: () => workflowApi.getPendingApprovals(),
   });
 
 export const useWorkflowBoard = (filter: 'ALL' | 'AWAITING_ME' | 'BLOCKED' = 'ALL') =>

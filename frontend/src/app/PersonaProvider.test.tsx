@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { PersonaProvider, usePersona, getPersonaId } from './PersonaProvider';
+import { PersonaProvider, usePersona } from './PersonaProvider';
 
 const personas = [
   { id: 'lena', name: 'Lena', role: 'RE', avatarColor: '#4f46e5' },
@@ -7,30 +7,40 @@ const personas = [
 ];
 
 function Show() {
-  const { persona } = usePersona();
-  return <p>aktiv: {persona?.name ?? '-'}</p>;
+  const { status, personaId, username, admin, persona } = usePersona();
+  return <p>{status}: {personaId || '-'} / {username || '-'} / {admin ? 'admin' : 'user'} / {persona?.name ?? '-'}</p>;
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(personas), { status: 200 })));
-});
+function stub(me: Response) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === '/api/auth/me') return me;
+    if (url === '/api/personas') return new Response(JSON.stringify(personas), { status: 200 });
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
 
-test('fällt ohne gespeicherte Person auf Lena zurück', async () => {
+afterEach(() => vi.unstubAllGlobals());
+
+test('übernimmt die Person aus der Sitzung (/api/auth/me)', async () => {
+  stub(new Response(JSON.stringify({ personaId: 'tom', username: 'tom', admin: true }), { status: 200 }));
   render(<PersonaProvider><Show /></PersonaProvider>);
-  await waitFor(() => expect(screen.getByText('aktiv: Lena')).toBeInTheDocument());
-  expect(getPersonaId()).toBe('lena');
+  await waitFor(() => expect(screen.getByText('authenticated: tom / tom / admin / Tom')).toBeInTheDocument());
 });
 
-test('ersetzt eine veraltete Person aus dem localStorage durch Lena', async () => {
-  localStorage.setItem('speclab.persona', 'gibtsnicht');
+test('ist ohne Sitzung abgemeldet und fällt nicht auf Lena zurück', async () => {
+  const fetchMock = stub(new Response(JSON.stringify({ title: 'Nicht angemeldet' }), { status: 401 }));
   render(<PersonaProvider><Show /></PersonaProvider>);
-  await waitFor(() => expect(screen.getByText('aktiv: Lena')).toBeInTheDocument());
-  expect(localStorage.getItem('speclab.persona')).toBe('lena');
+  await waitFor(() => expect(screen.getByText('anonymous: - / - / user / -')).toBeInTheDocument());
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/personas', expect.anything());
 });
 
-test('übernimmt eine gültige gespeicherte Person', async () => {
+test('ignoriert eine im localStorage gespeicherte Person', async () => {
   localStorage.setItem('speclab.persona', 'tom');
+  stub(new Response(JSON.stringify({ personaId: 'lena', username: 'lena', admin: false }), { status: 200 }));
   render(<PersonaProvider><Show /></PersonaProvider>);
-  await waitFor(() => expect(screen.getByText('aktiv: Tom')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('authenticated: lena / lena / user / Lena')).toBeInTheDocument());
+  localStorage.clear();
 });

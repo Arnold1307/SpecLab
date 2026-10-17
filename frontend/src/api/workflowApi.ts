@@ -1,4 +1,4 @@
-import { getPersonaId } from '@/app/PersonaProvider';
+import { apiFetch } from './client';
 import { ApiError, toApiError } from './problem';
 import type {
   WorkflowTemplate,
@@ -15,12 +15,11 @@ import type {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
-  headers.set('X-Persona', getPersonaId());
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(path, { ...options, headers });
+  const response = await apiFetch(path, { ...options, headers });
   if (!response.ok) {
     let errorBody: unknown;
     try {
@@ -93,10 +92,9 @@ export const workflowApi = {
     request<WorkflowEventView[]>(`/api/features/${encodeURIComponent(featureId)}/workflow/history`),
 
   // Pending Approvals & Board
-  getPendingApprovals: (personaId?: string): Promise<PendingApprovalView[]> => {
-    const query = personaId ? `?personaId=${encodeURIComponent(personaId)}` : '';
-    return request<PendingApprovalView[]>(`/api/workflows/approvals/pending${query}`);
-  },
+  // The server resolves "my" approvals from the session.
+  getPendingApprovals: (): Promise<PendingApprovalView[]> =>
+    request<PendingApprovalView[]>('/api/workflows/approvals/pending'),
 
   getWorkflowBoard: (filter: 'ALL' | 'AWAITING_ME' | 'BLOCKED' = 'ALL'): Promise<WorkflowBoardView> =>
     request<WorkflowBoardView>(`/api/workflows/board?filter=${encodeURIComponent(filter)}`),

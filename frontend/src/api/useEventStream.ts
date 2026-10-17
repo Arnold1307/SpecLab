@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { getPersonaId } from '@/app/PersonaProvider';
+import { apiFetch } from './client';
 import { ApiError, toApiError } from './problem';
 
 export type SseEvent = { event: string; data: unknown };
@@ -30,9 +30,9 @@ export function useEventStream<T>() {
   const run = useCallback(async (url: string, body?: unknown): Promise<T> => {
     setRunning(true); setError(null); setStatus('Verbinde …');
     try {
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method: 'POST',
-        headers: { 'X-Persona': getPersonaId(), 'Content-Type': 'application/json', Accept: 'text/event-stream, application/problem+json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/problem+json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (!res.ok || !res.body) {

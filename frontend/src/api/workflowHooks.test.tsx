@@ -58,8 +58,7 @@ describe('workflowHooks', () => {
     expect(workflowKeys.template('standard-approval')).toEqual(['workflows', 'templates', 'standard-approval']);
     expect(workflowKeys.status('PROJ-1')).toEqual(['workflows', 'status', 'PROJ-1']);
     expect(workflowKeys.history('PROJ-1')).toEqual(['workflows', 'history', 'PROJ-1']);
-    expect(workflowKeys.pendingApprovals('lena')).toEqual(['workflows', 'pending', 'lena']);
-    expect(workflowKeys.pendingApprovals()).toEqual(['workflows', 'pending', 'me']);
+    expect(workflowKeys.pendingApprovals()).toEqual(['workflows', 'pending']);
     expect(workflowKeys.board('ALL')).toEqual(['workflows', 'board', 'ALL']);
   });
 
@@ -89,9 +88,9 @@ describe('workflowHooks', () => {
     await waitFor(() => expect(historyRes.current.isSuccess).toBe(true));
     expect(workflowApi.getWorkflowHistory).toHaveBeenCalledWith('PROJ-1');
 
-    const { result: pendingRes } = renderHook(() => usePendingApprovals('lena'), { wrapper });
+    const { result: pendingRes } = renderHook(() => usePendingApprovals(), { wrapper });
     await waitFor(() => expect(pendingRes.current.isSuccess).toBe(true));
-    expect(workflowApi.getPendingApprovals).toHaveBeenCalledWith('lena');
+    expect(workflowApi.getPendingApprovals).toHaveBeenCalledWith();
 
     const { result: boardRes } = renderHook(() => useWorkflowBoard('BLOCKED'), { wrapper });
     await waitFor(() => expect(boardRes.current.isSuccess).toBe(true));
