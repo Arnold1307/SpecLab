@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,9 +15,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Production layout: only db/migration (schema DDL, no demo seeds). Bootstrap admin is supplied via env-style properties.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
+@ActiveProfiles("prod")
 @TestPropertySource(properties = {
     "spring.flyway.locations=classpath:db/migration",
-    "spring.ai.anthropic.api-key=test-key",
+    "speclab.ai.api-key-present=test-key",
     "SPECLAB_BOOTSTRAP_ADMIN_USERNAME=ops-admin",
     "SPECLAB_BOOTSTRAP_ADMIN_PASSWORD=bootstrap-pw-1",
     "SPECLAB_BOOTSTRAP_ADMIN_PERSONA=ops-admin-persona"
