@@ -27,9 +27,14 @@ cd backend
 # Run tests
 ./mvnw test
 
-# Run the application
-./mvnw spring-boot:run
+# Run the application in demo mode (demo data + demo accounts, scripted AI, no API key needed)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+
+# ...or in production mode (requires a valid key, otherwise startup aborts)
+ANTHROPIC_API_KEY=sk-ant-... ./mvnw spring-boot:run
 ```
+
+The database must be running first (`docker compose up -d db`, see step 4).
 
 **Expected Output**:
 ```
@@ -58,35 +63,45 @@ npm run dev
 Local: http://localhost:5173
 ```
 
-**Verify**: Open `http://localhost:5173` in browser
+**Verify**: Open `http://localhost:5173` in browser. The Vite dev server proxies `/api` to `http://localhost:8080`.
+
+**Log in**:
+- Demo profile: `lena`, `tom`, `sara` or `paul` with password `speclab-demo` (`lena` is admin)
+- Without demo profile: start the backend once with `SPECLAB_BOOTSTRAP_ADMIN_USERNAME`, `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` (min. 10 characters) and `SPECLAB_BOOTSTRAP_ADMIN_PERSONA`; further accounts via the admin page
 
 ### 4. Database Setup
 
-#### Option A: Docker Compose (Recommended for Development)
+#### Option A: Docker Compose (Recommended)
 ```bash
-cd ../..  # Root directory
-docker-compose up -d
+# Root directory — database only (for local backend/frontend development)
+docker compose up -d db
+
+# Or the full stack in containers (http://localhost:8081)
+SPRING_PROFILES_ACTIVE=demo docker compose up -d --build      # demo mode
+ANTHROPIC_API_KEY=sk-ant-... docker compose up -d --build     # production mode
 ```
 
-This starts:
-- PostgreSQL on `localhost:5432`
-- Backend on `localhost:8080`
-- Frontend on `localhost:8081`
+The full stack starts:
+- PostgreSQL on `127.0.0.1:5432` (named volume `postgres_data`, survives `down`)
+- Backend inside the compose network only (port 8080 is not published)
+- Frontend (Nginx) on `localhost:8081`, proxying `/api/` to the backend
 
 **Access**:
 ```bash
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Connect to database
 psql -h localhost -U speclab -d speclab -W
 
-# Stop services
-docker-compose down
+# Stop services (data is kept)
+docker compose down
 
-# Reset database (delete all data)
-docker-compose down -v
+# Reset database (delete all data) — also required when switching between demo and production profile
+docker compose down -v
 ```
+
+See [Operations](./08-operations.md) for environment variables, backups and health probes.
 
 #### Option B: Local PostgreSQL
 ```bash
@@ -182,7 +197,7 @@ npm run api:gen
 # Validate schema against migrations
 ./backend/mvnw flyway:validate
 
-# Clean database (destructive!)
+# Clean database (destructive! only possible in profile demo, clean is disabled otherwise)
 ./backend/mvnw flyway:clean
 
 # Info about applied migrations
@@ -343,7 +358,7 @@ export function YourEntitiesPage() {
 ./backend/mvnw spring-boot:run -Dspring-boot.run.arguments="--logging.level.de.acme.speclab=DEBUG"
 
 # View logs in Docker
-docker-compose logs -f backend
+docker compose logs -f backend
 ```
 
 #### Frontend Console
@@ -423,7 +438,10 @@ cd frontend
 npm run e2e
 
 # Run specific test file
-npm run e2e -- login.spec.ts
+npm run e2e -- stufe1.spec.ts
+
+# Against another URL (default http://localhost:8081, stack in demo mode)
+SPECLAB_URL=http://localhost:5173 npm run e2e
 
 # Run in UI mode
 npx playwright test --ui
@@ -434,12 +452,13 @@ npx playwright test --debug
 
 ### Test Fixtures
 
-Create test data for development:
+Demo data comes from the `db/demo` migrations and is only available in profile `demo`.
 
-```bash
-# Reset database with demo data
-curl -X POST http://localhost:8080/api/demo/reset
-```
+To reset it, log in as an admin (`lena`) and use "Demo zurücksetzen" on the demo page. Via API this is
+`POST /api/demo/reset` with an admin session and CSRF header (see [API Reference](./06-api-reference.md#authentication));
+outside the demo profile the route returns `404`. The reset ends all sessions.
+
+Backend tests log in via the helpers `DemoLogin` / `AsPersona` instead of sending headers.
 
 ## Code Quality
 
@@ -480,32 +499,24 @@ npx tsc --noEmit  # TypeScript type checking
 
 ### Backend
 
-```bash
-# .env or environment
-DB_HOST=localhost
-ANTHROPIC_API_KEY=sk-ant-v4-...        # Pflicht im Produktionsprofil
-SPECLAB_AI_PROVIDER=anthropic          # "scripted" nur zusammen mit SPRING_PROFILES_ACTIVE=demo
-SPRING_PROFILES_ACTIVE=demo            # optional: Demo-Daten und Demo-Konten ohne API-Key
-SPRING_JPA_SHOW_SQL=false
-```
-
-Ohne `demo` startet das Backend nur mit einem gültigen `ANTHROPIC_API_KEY`. Betriebsarten und Fehlermeldungen stehen in [08-operations.md](08-operations.md).
+| Variable | Purpose |
+|----------|---------|
+| `DB_HOST` | Database host (default `localhost`, `db` in Compose) |
+| `SPRING_PROFILES_ACTIVE` | `demo` for demo data/accounts and scripted AI; empty = production |
+| `ANTHROPIC_API_KEY` | Required outside `demo` — startup aborts if missing |
+| `SPECLAB_AI_PROVIDER` | `anthropic` (default) or `scripted` (only allowed in `demo`) |
+| `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` / `_PERSONA` | First admin account in non-demo installations |
+| `SPRING_JPA_SHOW_SQL` | `true` to log SQL |
 
 ### Frontend
 
-```bash
-# .env.local
-VITE_API_BASE_URL=http://localhost:8080
-```
+No environment variables are needed: in development the Vite dev server proxies `/api` to `http://localhost:8080`
+(`vite.config.ts`), in Compose Nginx proxies `/api/` to the backend (`nginx.conf`). The API client uses relative URLs.
 
 ### Docker Compose
 
-```yaml
-environment:
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  SPECLAB_AI_PROVIDER: anthropic
-  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}   # "demo" für Demo-Daten ohne API-Key
-```
+`docker-compose.yml` passes `ANTHROPIC_API_KEY`, `SPECLAB_AI_PROVIDER` and `SPRING_PROFILES_ACTIVE` through from the
+shell. Full list and examples: [Operations](./08-operations.md).
 
 ## Common Issues & Solutions
 
@@ -514,9 +525,20 @@ environment:
 
 ### Issue: Frontend can't connect to backend
 **Solution**: 
-- Ensure backend is running on `http://localhost:8080`
-- Check CORS settings in `application.yml`
-- Verify `VITE_API_BASE_URL` is correct
+- Ensure backend is running on `http://localhost:8080` (dev) or the backend container is `healthy` (`docker compose ps`)
+- Check the proxy in `frontend/vite.config.ts` (dev) or `frontend/nginx.conf` (Compose)
+
+### Issue: Every API call returns 401 / 403
+**Solution**:
+- `401`: not logged in or session expired (30 min) — log in again
+- `403` on POST/PUT/PATCH/DELETE: missing CSRF header `X-XSRF-TOKEN`; use the `apiFetch` client, which sends it automatically
+- `403` on `/api/admin/**`: account is not an admin
+
+### Issue: Backend does not start — "Produktionsbetrieb erfordert einen gültigen ANTHROPIC_API_KEY"
+**Solution**: Set `ANTHROPIC_API_KEY` or start with profile `demo`.
+
+### Issue: "Detected resolved migration not applied to database"
+**Solution**: The database was created with the other profile (demo vs. production). Recreate it: `docker compose down -v`.
 
 ### Issue: Testcontainers fails to start PostgreSQL
 **Solution**:
@@ -572,7 +594,7 @@ git add src/api/schema.d.ts
 **Configuration**:
 - Mark `backend/src/main/java` as Sources Root
 - Mark `frontend/src` as Sources Root
-- Configure Spring Profiles for different environments
+- Create a run configuration with active profile `demo` for local development
 
 ### VSCode
 
@@ -602,11 +624,12 @@ git add src/api/schema.d.ts
 
 ## Continuous Integration
 
-The project uses GitHub Actions (or similar) for:
-- Running tests on every commit
-- Linting and code quality checks
-- Building Docker images
-- Deploying to staging
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main`/`stufe-3` and on every pull request:
+- **backend** — `./backend/mvnw -B verify` (all tests with Testcontainers), only when `backend/` changed
+- **frontend** — `npm ci`, `npm run lint`, `npm run build`, `npm run test`, only when `frontend/` changed
+- **docker** — `docker compose config -q` and building both images
+
+There is no deployment step. The Playwright E2E suite needs a running stack and is not part of CI yet.
 
 **To run locally**:
 ```bash

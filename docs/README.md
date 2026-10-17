@@ -11,6 +11,10 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 - **[Code Quality & Standards](./05-code-quality.md)** — Clean code principles, coding standards, and best practices
 - **[API Reference](./06-api-reference.md)** — REST API endpoints and integration points
 - **[Next Steps & Roadmap](./07-roadmap.md)** — Planned features, improvements, and architectural enhancements
+- **[Operations](./08-operations.md)** — Betriebsarten, Umgebungsvariablen, Backups, Health-Probes (German)
+- **[Load Test](./LOAD_TEST.md)** — k6 load test
+- **[SDD Concept](./01.1_SDD_Spec_Driven_v10.md)** — Spec-driven development concept behind SpecLab
+- **Plans & Designs** — `superpowers/plans/` and `superpowers/specs/` (implementation plans and design specs per stage)
 
 ## Quick Start
 
@@ -19,6 +23,7 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 3. **For coding guidelines**: See [Code Quality & Standards](./05-code-quality.md)
 4. **For data structure**: See [Database Schema](./03-database-schema.md)
 5. **For API details**: See [API Reference](./06-api-reference.md)
+6. **For running it**: See [Operations](./08-operations.md)
 
 ## Tech Stack Summary
 
@@ -28,8 +33,10 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 | **Backend** | Spring Boot 4.1.1 + Java 21 + Spring Modulith |
 | **Database** | PostgreSQL 17 + Flyway migrations |
 | **AI** | Anthropic Claude API via Spring AI |
+| **Security** | Spring Security + Spring Session JDBC |
 | **Testing** | JUnit 5, Testcontainers, Playwright, Vitest |
-| **Container** | Docker & Docker Compose |
+| **Container** | Docker & Docker Compose, Nginx |
+| **CI** | GitHub Actions |
 
 ## Key Concepts
 

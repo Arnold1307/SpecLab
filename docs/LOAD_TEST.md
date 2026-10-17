@@ -8,13 +8,15 @@ This directory contains a K6 load test script for performance and scalability te
 
 1. **K6 installed** — Download from https://k6.io/docs/getting-started/installation/
 
-2. **Backend running** — Start the full stack:
+2. **Backend running in demo mode on port 8080** — the script logs in with a demo account and calls the backend directly
+   (in the Docker Compose stack the backend port is not published, so run the backend locally):
    ```bash
-   docker-compose up -d
+   docker compose up -d db
+   cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
    ```
    Verify backend is available at `http://localhost:8080`
 
-3. **Demo data** — Backend should seed demo data on startup
+3. **Demo data & accounts** — come from the `demo` profile; the script logs in via `/api/auth/login` (cookie session + CSRF header)
 
 ## Running the Load Test
 

@@ -469,7 +469,34 @@ CREATE TABLE llm_call (
 ---
 
 ### demo_jira_ticket, demo_wiki_page, demo_merge_request
-Simulated external system records for Jira tickets, documentation wiki pages (with German full-text search index), and merge requests.
+Simulated external system records for Jira tickets, documentation wiki pages (with German full-text search index), and merge requests. The tables exist in every environment (schema in `V1`/`V3`); their content comes only from the demo seeds.
+
+---
+
+## Identity Entities (`V6__identity.sql`)
+
+### app_users
+Login accounts. Each account is linked to exactly one persona.
+
+```sql
+CREATE TABLE app_users (
+  id            uuid PRIMARY KEY,
+  username      varchar(64)  NOT NULL UNIQUE,
+  password_hash varchar(100) NOT NULL,
+  persona_id    varchar(32)  NOT NULL UNIQUE REFERENCES persona(id),
+  admin         boolean      NOT NULL DEFAULT false,
+  enabled       boolean      NOT NULL DEFAULT true,
+  created_at    timestamptz  NOT NULL DEFAULT now()
+);
+```
+
+- `password_hash` — BCrypt hash, never the plain password
+- `persona_id` — the persona this account acts as (unique: one account per persona)
+- `admin` — may manage accounts, use the demo reset (profile `demo`) and read admin-only actuator endpoints
+- `enabled` — disabled accounts cannot log in; disabling ends their sessions
+
+### SPRING_SESSION, SPRING_SESSION_ATTRIBUTES
+Spring Session JDBC tables (verbatim schema from `spring-session-jdbc`). Flyway owns them (`spring.session.jdbc.initialize-schema: never`). A demo reset drops them, which ends all sessions.
 
 ---
 
@@ -482,18 +509,26 @@ Spring Modulith event publication registry ensuring reliable delivery of domain 
 
 ## Migrations
 
-Database schema changes are version-controlled in `backend/src/main/resources/db/migration/`:
+Migrations live in two Flyway locations under `backend/src/main/resources/`:
 
+**`db/migration/` — schema only, runs in every environment**
 - `V1__schema.sql` — Initial schema with core Stufe 1 entities (`persona`, `work_item`, `spec_version`, `workshop_session`, `review_comment`, `approval`, etc.)
-- `V2__demo_seed.sql` — Initial demo seed data
 - `V3__stufe2.sql` — Stufe 2 entities (`gate1_approval`, `acceptance`, `release`, `demo_phase`, `changelog`, `ask_code_log`)
 - `V4__create_workflow_tables.sql` — Workflow engine tables (`workflow_templates`, `workflow_instances`, `workflow_approvals`, `workflow_events`) and performance indexes
-- `V5__demo_workflow_seed.sql` — Default workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) and demo workflow instances/approvals/events
+- `V6__identity.sql` — Accounts (`app_users`) and Spring Session JDBC tables
+
+**`db/demo/` — demo seeds, only in profile `demo`** (`application-demo.yml` adds the location)
+- `V2__demo_seed.sql` — Demo personas, work items, tickets, wiki pages, merge requests
+- `V5__demo_workflow_seed.sql` — Demo workflow template rows and workflow instances/approvals/events
+
+The built-in workflow templates themselves (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) are loaded at runtime from `classpath:workflows/*.json` by `TemplateService`, so they are available in production too.
+
+A production database therefore has the full schema but no personas or work items; the first persona is provisioned for the bootstrap admin. **Switching a database between profiles is not supported** — Flyway rejects the missing/extra demo versions; recreate the database instead (see [Operations](./08-operations.md)).
 
 **To add a new migration**:
-1. Create `V<N>__description.sql`
-2. Add SQL statements
-3. Run `./backend/mvnw flyway:migrate` (or automatic on startup)
+1. Pick the next free version across **both** locations (currently `V7`)
+2. Schema → `db/migration/V7__description.sql`; demo-only data → `db/demo/V7__description.sql`
+3. Migrations run automatically on startup (and in tests via Testcontainers)
 
 ---
 
