@@ -483,10 +483,13 @@ npx tsc --noEmit  # TypeScript type checking
 ```bash
 # .env or environment
 DB_HOST=localhost
-ANTHROPIC_API_KEY=sk-ant-v4-...
-SPECLAB_AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-v4-...        # Pflicht im Produktionsprofil
+SPECLAB_AI_PROVIDER=anthropic          # "scripted" nur zusammen mit SPRING_PROFILES_ACTIVE=demo
+SPRING_PROFILES_ACTIVE=demo            # optional: Demo-Daten und Demo-Konten ohne API-Key
 SPRING_JPA_SHOW_SQL=false
 ```
+
+Ohne `demo` startet das Backend nur mit einem gültigen `ANTHROPIC_API_KEY`. Betriebsarten und Fehlermeldungen stehen in [08-operations.md](08-operations.md).
 
 ### Frontend
 
@@ -501,6 +504,7 @@ VITE_API_BASE_URL=http://localhost:8080
 environment:
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   SPECLAB_AI_PROVIDER: anthropic
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}   # "demo" für Demo-Daten ohne API-Key
 ```
 
 ## Common Issues & Solutions

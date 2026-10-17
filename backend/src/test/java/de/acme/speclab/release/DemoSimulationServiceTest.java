@@ -1,6 +1,7 @@
 package de.acme.speclab.release;
 
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.ai.AiStatus;
 import de.acme.speclab.ai.LlmGateway;
 import de.acme.speclab.feature.application.StageRules;
 import de.acme.speclab.feature.application.StageService;
@@ -14,12 +15,12 @@ import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.Stage;
 import de.acme.speclab.spec.domain.SpecVersion;
 import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableAsync;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 import static org.awaitility.Awaitility.await;
 
 // Hinweise zu Abweichungen vom task-4-brief.md-Codebeispiel (siehe task-4-report.md für Details):
@@ -36,10 +38,8 @@ import static org.awaitility.Awaitility.await;
 //   Paket-Split, siehe Task 1/2/3-Reports) statt org.springframework.boot.test.autoconfigure.orm.jpa.
 // - @MockBean gibt es in Spring Boot 4.1.1/Spring Framework 7 nicht mehr - ersetzt durch
 //   org.springframework.test.context.bean.override.mockito.MockitoBean.
-// - @TestPropertySource setzt direkt speclab.ai.provider=scripted statt SPECLAB_AI_PROVIDER=scripted:
-//   DemoSimulationService liest den Provider über den echten, bereits injizierten
-//   @Value("${speclab.ai.provider}") (siehe AiConfig - das ist im echten application.yml
-//   ${SPECLAB_AI_PROVIDER:anthropic}), nicht über System.getenv(...) direkt.
+// - Der Skript-Modus kommt nicht mehr aus einem Provider-Property, sondern aus llm.status(): der
+//   gemockte LlmGateway liefert in @BeforeEach einen scripted-Status.
 // - @Transactional(propagation = Propagation.NOT_SUPPORTED): @DataJpaTest wickelt jede Testmethode
 //   sonst in EINE Transaktion, die erst am Testende zurückgerollt wird. runPhases(...) läuft aber
 //   @Async auf einem ANDEREN Thread und schreibt dort (Release/DemoPhase-Inserts mit FK auf
@@ -57,7 +57,6 @@ import static org.awaitility.Awaitility.await;
 @DataJpaTest
 @EnableAsync
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@TestPropertySource(properties = {"speclab.ai.provider=scripted"})
 @Import({TestcontainersConfig.class, DemoSimulationService.class, StageService.class, StageRules.class})
 class DemoSimulationServiceTest {
     @Autowired DemoSimulationService demo;
@@ -67,6 +66,11 @@ class DemoSimulationServiceTest {
     @Autowired SpecVersionRepository specs;
     @Autowired StageService stages;
     @MockitoBean LlmGateway llm;
+
+    @BeforeEach
+    void scriptedGateway() {
+        when(llm.status()).thenReturn(new AiStatus("scripted", "skript", true, "Skript-Modus"));
+    }
 
     @Test
     void startsAndCompletesAllPhases() {
