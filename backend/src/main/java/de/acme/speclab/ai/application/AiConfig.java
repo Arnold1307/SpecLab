@@ -12,13 +12,12 @@ import org.springframework.context.annotation.Configuration;
 class AiConfig {
     private static final String MISSING_KEY = "missing";
 
+    // No scripted answers and no silent fallback. Misconfiguration stops startup.
     @Bean
-    LlmGateway llmGateway(@Value("${speclab.ai.provider}") String provider,
+    SwitchableLlmBackend switchableLlmBackend(@Value("${speclab.ai.provider}") String provider,
                           @Value("${speclab.ai.api-key-present:}") String apiKey,
                           @Value("${spring.ai.anthropic.chat.options.model}") String model,
-                          ObjectProvider<ChatClient.Builder> chatClient,
-                          LlmCallRepository calls) {
-        // No scripted answers and no silent fallback. Misconfiguration stops startup.
+                          ObjectProvider<ChatClient.Builder> chatClient) {
         if (!"anthropic".equalsIgnoreCase(provider)) {
             throw new IllegalStateException("Unbekannter AI-Provider '" + provider + "'. Erlaubt: 'anthropic'.");
         }
@@ -30,6 +29,11 @@ class AiConfig {
         if (builder == null) {
             throw new IllegalStateException("Anthropic-ChatClient ist nicht verfügbar, obwohl ein ANTHROPIC_API_KEY gesetzt ist.");
         }
-        return new AuditingLlmGateway(new AnthropicLlmGateway(builder, model), calls);
+        return new SwitchableLlmBackend(new AnthropicLlmGateway(builder, model));
+    }
+
+    @Bean
+    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls) {
+        return new AuditingLlmGateway(backend, calls);
     }
 }

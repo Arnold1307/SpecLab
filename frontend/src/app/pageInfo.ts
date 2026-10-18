@@ -156,19 +156,6 @@ const ENTRIES: Entry[] = [
     info: { ...COMING_SOON, title: 'Trends' },
   },
   {
-    pattern: /^\/demo$/,
-    info: {
-      title: 'Demo & Einstellungen',
-      purpose: 'Zeigt den Status der KI (echte KI oder vorbereitete Antworten) und die letzten KI-Aufrufe. Hier lässt sich die Demo zurücksetzen.',
-      steps: [
-        'Unter „KI-Partner“ sehen, welche KI-Betriebsart aktiv ist.',
-        'Unter „Letzte KI-Aufrufe“ nachvollziehen, was die KI zuletzt beantwortet hat.',
-        'Unter „Demo zurücksetzen“ die Demodaten auf den Ausgangszustand bringen.',
-      ],
-      notes: ['Das Zurücksetzen gibt es nur im Demo-Profil und nur für Admins. Es löscht alle Änderungen.'],
-    },
-  },
-  {
     pattern: /^\/admin\/users$/,
     info: {
       title: 'Konten',
