@@ -1,10 +1,18 @@
 package de.acme.speclab.identity.api;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.application.AccountService;
+import de.acme.speclab.identity.application.AuthProperties;
 import de.acme.speclab.identity.application.InvalidAccountInput;
 import de.acme.speclab.identity.application.SessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -15,6 +23,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -35,29 +45,59 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contextRepository;
     private final CsrfAuthenticationStrategy csrfRotation;
+    private final AuthProperties authProperties;
+    private final Optional<ClientRegistrationRepository> clientRegistrations;
+    private final ApplicationEventPublisher events;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AccountService accounts, SessionRevocation revocation,
                           AuthenticationManager authenticationManager,
-                          SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository) {
+                          SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository,
+                          AuthProperties authProperties,
+                          Optional<ClientRegistrationRepository> clientRegistrations,
+                          ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.revocation = revocation;
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
         this.csrfRotation = new CsrfAuthenticationStrategy(csrfTokenRepository);
+        this.authProperties = authProperties;
+        this.clientRegistrations = clientRegistrations;
+        this.events = events;
     }
 
     public record StatusResponse(boolean accountsExist) {}
     public record LoginRequest(String username, String password) {}
-    public record MeResponse(String personaId, String username, boolean admin) {
-        static MeResponse of(SpeclabPrincipal p) { return new MeResponse(p.personaId(), p.username(), p.admin()); }
+    public record MeResponse(String personaId, String username, boolean admin, boolean auditor) {
+        static MeResponse of(SpeclabPrincipal p) { return new MeResponse(p.personaId(), p.username(), p.admin(), p.auditor()); }
     }
+    public record SsoProviderView(String id, String name, String loginUrl) {}
+    public record SsoStatusResponse(boolean localLoginEnabled, List<SsoProviderView> providers) {}
 
     /** Public. Also materializes the XSRF-TOKEN cookie for the SPA. */
     @GetMapping("/api/auth/status")
     public StatusResponse status(CsrfToken csrf) {
         csrf.getToken();
         return new StatusResponse(accounts.count() > 0);
+    }
+
+    @GetMapping("/api/auth/sso/providers")
+    public SsoStatusResponse getSsoProviders() {
+        List<SsoProviderView> providers = new ArrayList<>();
+        clientRegistrations.ifPresent(repo -> {
+            if (repo instanceof Iterable<?> iterable) {
+                for (Object item : iterable) {
+                    if (item instanceof ClientRegistration cr) {
+                        providers.add(new SsoProviderView(
+                                cr.getRegistrationId(),
+                                cr.getClientName() != null ? cr.getClientName() : cr.getRegistrationId(),
+                                "/oauth2/authorization/" + cr.getRegistrationId()
+                        ));
+                    }
+                }
+            }
+        });
+        return new SsoStatusResponse(authProperties.isLocalLoginEnabled(), providers);
     }
 
     @PostMapping("/api/auth/login")
@@ -67,8 +107,35 @@ public class AuthController {
             auth = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
         } catch (AuthenticationException e) {
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        "anonymous",
+                        ActorKind.USER,
+                        null,
+                        "AUTH_LOGIN_FAILURE",
+                        "USER",
+                        "anonymous",
+                        Map.of("reason", "BAD_CREDENTIALS")
+                ));
+            }
             // Same body for unknown user, wrong password and disabled account: no account enumeration.
             throw problem(HttpStatus.UNAUTHORIZED, "Anmeldung fehlgeschlagen", "Benutzername oder Passwort ist falsch.");
+        }
+        SpeclabPrincipal principal = (SpeclabPrincipal) auth.getPrincipal();
+        if (!authProperties.isLocalLoginEnabled() && !principal.admin()) {
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        principal.accountId().toString(),
+                        ActorKind.USER,
+                        null,
+                        "AUTH_LOGIN_FAILURE",
+                        "USER",
+                        principal.accountId().toString(),
+                        Map.of("reason", "LOCAL_LOGIN_DISABLED")
+                ));
+            }
+            throw problem(HttpStatus.FORBIDDEN, "Lokale Anmeldung deaktiviert",
+                    "Die lokale Anmeldung ist für reguläre Benutzer deaktiviert. Bitte verwende Single Sign-On.");
         }
         if (req.getSession(false) != null) req.changeSessionId(); // session fixation protection
         SecurityContext context = contextHolder.createEmptyContext();
@@ -79,7 +146,19 @@ public class AuthController {
         // so the SPA can send its next unsafe request without another round trip.
         csrfRotation.onAuthentication(auth, req, res);
         if (req.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken fresh) fresh.getToken();
-        return MeResponse.of((SpeclabPrincipal) auth.getPrincipal());
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    principal.accountId().toString(),
+                    ActorKind.USER,
+                    null,
+                    "AUTH_LOGIN_SUCCESS",
+                    "SESSION",
+                    principal.accountId().toString(),
+                    Map.of("authSource", "LOCAL")
+            ));
+        }
+        return MeResponse.of(principal);
     }
 
     /** Public route that answers 401 itself; also materializes the XSRF-TOKEN cookie. */
@@ -101,6 +180,7 @@ public class AuthController {
     public void changePassword(@AuthenticationPrincipal SpeclabPrincipal principal,
                                @RequestBody PasswordChangeRequest body, HttpServletRequest req) {
         accounts.changePassword(principal.accountId(), body.currentPassword(), body.newPassword());
+        // Revoke every other session so a stolen cookie stops working.
         revocation.revokeOthersFor(principal.accountId(), req.getSession(false).getId());
     }
 

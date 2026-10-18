@@ -1,6 +1,7 @@
 package de.acme.speclab.integration.infrastructure;
 
 import de.acme.speclab.integration.*;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
+@ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "false", matchIfMissing = true)
 class DemoTicketAdapter implements TicketSystem {
     private static final String COLS = "key, title, type, priority, status, description, linked, module_hint";
     private final JdbcClient jdbc;

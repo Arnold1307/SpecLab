@@ -38,4 +38,20 @@ public class PersonaService implements Personas {
     static PersonaView view(Persona p) {
         return new PersonaView(p.getId(), p.getName(), p.getRole(), p.getAvatarColor());
     }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public boolean pseudonymize(String id) {
+        Persona persona = repo.findById(id).orElseThrow();
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String name = "Ehemalige Person #" + java.util.HexFormat.of().formatHex(hash).substring(0, 12);
+            if (name.equals(persona.getName())) return false;
+            persona.setName(name);
+            return true;
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

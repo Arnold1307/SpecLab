@@ -34,11 +34,15 @@ public class WorkItemService implements WorkItems {
     }
 
     public WorkItemView createFromTicket(String ticketKey, PersonaView who) {
+        return createFromTicket(ticketKey, who, WorkItemView.DEFAULT_PROJECT_ID);
+    }
+
+    public WorkItemView createFromTicket(String ticketKey, PersonaView who, UUID projectId) {
         if (repo.existsByKey(ticketKey)) throw new DomainRuleViolation("Zu " + ticketKey + " gibt es schon ein Feature.");
         TicketView t = tickets.get(ticketKey).orElseThrow(() -> new NotFoundException(ticketKey + " gibt es nicht."));
         String category = "Bug".equals(t.type()) ? "BUGFIX" : "FEATURE";
         WorkItem w = repo.save(WorkItem.fromTicket(t.key(), t.title(), t.description(), category,
-                t.priority(), changeName(t.title()), who.id()));
+                t.priority(), changeName(t.title()), who.id(), projectId != null ? projectId : WorkItemView.DEFAULT_PROJECT_ID));
         transitions.save(new StageTransition(w.getId(), who.id(), null, w.getStage(), "Aus " + t.key() + " angelegt"));
         tickets.link(t.key());
         if (events != null) {
@@ -60,6 +64,9 @@ public class WorkItemService implements WorkItems {
     public WorkItemView get(String key) { return entity(key).view(); }
 
     @Override @Transactional(readOnly = true)
+    public boolean exists(String key) { return repo.existsByKey(key); }
+
+    @Override @Transactional(readOnly = true)
     public WorkItemView getById(UUID id) {
         return repo.findById(id).orElseThrow(() -> new NotFoundException("Unbekanntes Feature.")).view();
     }
@@ -67,6 +74,15 @@ public class WorkItemService implements WorkItems {
     @Override @Transactional(readOnly = true)
     public List<WorkItemView> all() {
         return repo.findAll().stream().map(WorkItem::view)
+                .sorted(Comparator.comparing(WorkItemView::updatedAt).reversed()).toList();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public List<WorkItemView> findByProjectId(UUID projectId) {
+        if (projectId == null) {
+            return List.of();
+        }
+        return repo.findByProjectId(projectId).stream().map(WorkItem::view)
                 .sorted(Comparator.comparing(WorkItemView::updatedAt).reversed()).toList();
     }
 

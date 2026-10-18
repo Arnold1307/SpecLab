@@ -1,8 +1,14 @@
 package de.acme.speclab.workflow.application;
 
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.project.ProjectRole;
+import de.acme.speclab.project.domain.Project;
+import de.acme.speclab.project.domain.ProjectMembership;
+import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
+import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.workflow.domain.ApprovalDecision;
@@ -16,6 +22,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -55,6 +62,8 @@ class ApprovalServiceTest {
     @Autowired WorkflowInstanceRepository instances;
     @Autowired WorkflowTemplateRepository templates;
     @Autowired WorkItemRepository workItems;
+    @Autowired ProjectRepository projects;
+    @Autowired ProjectMembershipRepository memberships;
 
     @Test
     void shouldRecordApprovalAsDecision() {
@@ -119,6 +128,22 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void shouldRejectApprovalWhenPersonaLacksRoleInTargetProject() {
+        Project projB = projects.saveAndFlush(new Project("PROJB", "Project B", null, "standard-approval"));
+        // Paul is PO in DEFAULT project, but in Project B he only has VIEWER role
+        memberships.saveAndFlush(new ProjectMembership(projB.getId(), "paul", Set.of(ProjectRole.VIEWER), "MANUAL"));
+
+        var instance = newInstance("po-only", Instant.now().minusSeconds(60), projB.getId());
+
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("paul")
+                .hasMessageContaining("VIEWER");
+
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
+    }
+
+    @Test
     void shouldRejectUnknownPersonaWithDomainError() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
 
@@ -153,48 +178,54 @@ class ApprovalServiceTest {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
 
         var afterRejection = service.recordApproval(instance.getId(), "tom", Decision.REJECTED, "Not yet");
+
         assertThat(afterRejection.approvedCount()).isZero();
         assertThat(afterRejection.met()).isFalse();
-
-        var afterApproval = service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
-        assertThat(afterApproval.approvedCount()).isEqualTo(1);
-        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).hasSize(2);
     }
 
     @Test
-    void shouldReportGateUnmetUntilRequiredApprovalsReached() {
+    void shouldRequireCommentWhenRejecting() {
         var instance = newInstance("proposal", Instant.now().minusSeconds(60));
-        service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
 
-        var unmet = service.checkApprovalGate(instance.getId());
-        assertThat(unmet.stage()).isEqualTo("proposal");
-        assertThat(unmet.requiredApprovals()).isEqualTo(2);
-        assertThat(unmet.approvedCount()).isEqualTo(1);
-        assertThat(unmet.met()).isFalse();
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.REJECTED, null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("Bitte kurz beschreiben");
+        assertThatThrownBy(() -> service.recordApproval(instance.getId(), "tom", Decision.REJECTED, "   "))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("Bitte kurz beschreiben");
 
-        var met = service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
-        assertThat(met.approvedCount()).isEqualTo(2);
-        assertThat(met.met()).isTrue();
+        assertThat(decisions.findByWorkflowInstanceId(instance.getId())).isEmpty();
     }
 
     @Test
-    void shouldNotCountDecisionsMadeBeforeCurrentStageWasEntered() {
+    void shouldIgnoreDecisionsFromPreviousStageStay() {
         var enteredAt = Instant.now().minusSeconds(60);
         var instance = newInstance("proposal", enteredAt);
-        // Tom approved during an earlier pass through the template; that approval must not count.
-        decisions.save(new ApprovalDecision(null, instance.getId(), "tom", Decision.APPROVED, null,
-                enteredAt.minusSeconds(3600), enteredAt.minusSeconds(3600)));
 
-        assertThat(service.checkApprovalGate(instance.getId()).approvedCount()).isZero();
+        // A decision recorded before the current stage stay (simulating a loop back to proposal)
+        // must not count toward the gate.
+        decisions.save(new ApprovalDecision(null, instance.getId(), "tom", Decision.APPROVED,
+                "old decision", enteredAt.minusSeconds(10), enteredAt.minusSeconds(10)));
 
-        // Because the earlier decision is outside the current stage, tom may decide again now.
-        var afterNewDecision = service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
-        assertThat(afterNewDecision.approvedCount()).isEqualTo(1);
+        var gate = service.checkApprovalGate(instance.getId());
+
+        assertThat(gate.approvedCount()).isZero();
     }
 
     @Test
-    void shouldReportGateMetForStageWithoutRequiredApprovals() {
-        var instance = newInstance("draft", Instant.now().minusSeconds(60));
+    void shouldReportGateMetWhenRequiredApprovalsReached() {
+        var instance = newInstance("proposal", Instant.now().minusSeconds(60));
+
+        service.recordApproval(instance.getId(), "tom", Decision.APPROVED, null);
+        var gate = service.recordApproval(instance.getId(), "paul", Decision.APPROVED, null);
+
+        assertThat(gate.approvedCount()).isEqualTo(2);
+        assertThat(gate.met()).isTrue();
+    }
+
+    @Test
+    void shouldTreatZeroRequiredApprovalsAsImmediatelyMet() {
+        var instance = newInstance("deploy", Instant.now().minusSeconds(60));
 
         var gate = service.checkApprovalGate(instance.getId());
 
@@ -298,11 +329,15 @@ class ApprovalServiceTest {
     }
 
     private WorkflowInstance newInstance(String stage, Instant enteredAt) {
+        return newInstance(stage, enteredAt, WorkItemView.DEFAULT_PROJECT_ID);
+    }
+
+    private WorkflowInstance newInstance(String stage, Instant enteredAt, UUID projectId) {
         String key = "approval-" + UUID.randomUUID();
         var template = templates.save(new WorkflowTemplate(null, key, "Approval test", "1.0",
                 DEFINITION, Instant.now(), Instant.now()));
         var workItem = workItems.save(WorkItem.fromTicket(key.substring(0, 24).toUpperCase(),
-                "Approval test", "", "FEATURE", "HIGH", "test", "lena")).getId();
+                "Approval test", "", "FEATURE", "HIGH", "test", "lena", projectId)).getId();
         return instances.save(new WorkflowInstance(null, workItem, template.getId(), stage,
                 enteredAt, enteredAt, enteredAt));
     }

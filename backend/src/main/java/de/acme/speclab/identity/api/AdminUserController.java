@@ -24,13 +24,21 @@ public class AdminUserController {
         this.revocation = revocation;
     }
 
-    public record AccountView(UUID id, String username, String personaId, boolean admin, boolean enabled) {
+    public record AccountView(UUID id, String username, String personaId, boolean admin, boolean enabled, boolean auditor) {
         static AccountView of(AppUser u) {
-            return new AccountView(u.getId(), u.getUsername(), u.getPersonaId(), u.isAdmin(), u.isEnabled());
+            return new AccountView(u.getId(), u.getUsername(), u.getPersonaId(), u.isAdmin(), u.isEnabled(), u.isAuditor());
         }
     }
     public record CreateAccountRequest(String username, String password, String personaId, boolean admin) {}
     public record UpdateAccountRequest(Boolean enabled) {}
+    public record AuditorRequest(boolean auditor) {}
+
+    @PatchMapping("/{id}/auditor")
+    public AccountView setAuditor(@PathVariable UUID id, @RequestBody AuditorRequest body) {
+        var user = accounts.setAuditor(id, body.auditor());
+        revocation.revokeFor(id);
+        return AccountView.of(user);
+    }
 
     @GetMapping
     public List<AccountView> list() {
