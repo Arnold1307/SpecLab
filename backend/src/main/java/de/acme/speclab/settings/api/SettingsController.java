@@ -1,6 +1,7 @@
 package de.acme.speclab.settings.api;
 
 import de.acme.speclab.settings.application.AiConnectionSettings;
+import de.acme.speclab.settings.application.JiraConnectionSettings;
 import de.acme.speclab.settings.application.SettingsService;
 import de.acme.speclab.settings.application.SettingsService.SettingView;
 import org.springframework.http.HttpStatus;
@@ -35,10 +36,12 @@ public class SettingsController {
 
     private final SettingsService settings;
     private final AiConnectionSettings ai;
+    private final JiraConnectionSettings jira;
 
-    public SettingsController(SettingsService settings, AiConnectionSettings ai) {
+    public SettingsController(SettingsService settings, AiConnectionSettings ai, JiraConnectionSettings jira) {
         this.settings = settings;
         this.ai = ai;
+        this.jira = jira;
     }
 
     @GetMapping
@@ -56,6 +59,13 @@ public class SettingsController {
         if (key.startsWith("ai.")) {
             try {
                 ai.applyWith(key, body.value());
+            } catch (IllegalStateException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+            }
+        }
+        if (key.startsWith("jira.")) {
+            try {
+                jira.applyWith(key, body.value());
             } catch (IllegalStateException e) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
             }

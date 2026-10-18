@@ -86,6 +86,6 @@ class JiraPoller {
     private String jql(List<String> keys, Instant cursor) {
         String keyList = keys.stream().map(k -> "\"" + k + "\"").collect(Collectors.joining(","));
         String since = cursor == null ? "" : " AND updated >= \"" + JQL_TIME.format(cursor.minus(OVERLAP)) + "\"";
-        return "project = " + props.projectKey() + " AND key in (" + keyList + ")" + since + " ORDER BY updated ASC";
+        return "project = " + jira.projectKey() + " AND key in (" + keyList + ")" + since + " ORDER BY updated ASC";
     }
 }
