@@ -1,6 +1,12 @@
 package de.acme.speclab.settings.api;
 
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.ai.AiConnectionUpdater;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import de.acme.speclab.identity.AsPersona;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +31,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SettingsApiTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean AiConnectionUpdater aiConnection;
+
+    @Test
+    void changingAiModelRebuildsTheConnectionBeforeItIsSaved() throws Exception {
+        mvc.perform(put("/api/admin/settings/ai.model").with(AsPersona.as("lena"))
+                .contentType("application/json").content("{\"value\":\"qwen3.8-max\"}"))
+            .andExpect(status().isNoContent());
+
+        verify(aiConnection).apply(anyString(), anyString(), org.mockito.ArgumentMatchers.eq("qwen3.8-max"));
+    }
+
+    @Test
+    void aRejectedAiConnectionIsNotSaved() throws Exception {
+        doThrow(new IllegalStateException("KI-Verbindung konnte nicht aufgebaut werden: ungültig"))
+            .when(aiConnection).apply(anyString(), anyString(), anyString());
+
+        mvc.perform(put("/api/admin/settings/ai.base-url").with(AsPersona.as("lena"))
+                .contentType("application/json").content("{\"value\":\"not a url\"}"))
+            .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/admin/settings").with(AsPersona.as("lena")))
+            .andExpect(jsonPath("$[?(@.key=='ai.base-url')].present").value(false));
+    }
 
     @Test
     void nonAdminCannotReadSettings() throws Exception {

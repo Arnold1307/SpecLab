@@ -19,12 +19,11 @@ class AiConfig {
     private static final String MISSING_KEY = "missing";
 
     @Bean
-    LlmGateway llmGateway(@Value("${speclab.ai.provider}") String provider,
+    SwitchableLlmBackend switchableLlmBackend(@Value("${speclab.ai.provider}") String provider,
                           @Value("${speclab.ai.api-key-present:}") String apiKey,
                           @Value("${spring.ai.anthropic.chat.options.model}") String model,
                           Environment env,
-                          ObjectProvider<ChatClient.Builder> chatClient,
-                          LlmCallRepository calls) {
+                          ObjectProvider<ChatClient.Builder> chatClient) {
         boolean demo = Arrays.asList(env.getActiveProfiles()).contains(DEMO);
         boolean keyPresent = !apiKey.isBlank() && !MISSING_KEY.equalsIgnoreCase(apiKey);
         LlmBackend backend;
@@ -53,6 +52,11 @@ class AiConfig {
             }
             backend = new ScriptedLlmGateway();
         }
+        return new SwitchableLlmBackend(backend);
+    }
+
+    @Bean
+    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls) {
         return new AuditingLlmGateway(backend, calls);
     }
 }
