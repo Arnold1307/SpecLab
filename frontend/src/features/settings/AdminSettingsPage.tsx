@@ -22,7 +22,7 @@ const LABELS: Record<string, string> = {
   'jira.project-key': 'Jira: Projektschlüssel',
 };
 
-const JIRA_NOTE = 'Jira-Werte werden nach dem nächsten Neustart übernommen.';
+const JIRA_NOTE = 'Änderungen wirken sofort. Aktiviert wird Jira nur über SPECLAB_JIRA_ENABLED beim Start.';
 
 export default function AdminSettingsPage() {
   const [items, setItems] = useState<SettingView[] | null>(null);
