@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -74,6 +75,17 @@ class JiraTicketSystemTest {
         tickets.updateStatus("PROJ-301", "Done");
 
         verify(jira).transition("PROJ-301", "31");
+    }
+
+    @Test
+    void repeatedStatusWriteIsSkippedWhenTheTicketAlreadyHasThatStatus() {
+        // Feature and workflow paths may both send the same status; the second write must not fail.
+        when(jira.getIssue("PROJ-304")).thenReturn(Optional.of(
+            new JiraIssue("PROJ-304", "Done already", null, "Story", "High", "Done", Instant.now())));
+
+        tickets.updateStatus("PROJ-304", "Done");
+
+        verify(jira, never()).transition(anyString(), anyString());
     }
 
     @Test
