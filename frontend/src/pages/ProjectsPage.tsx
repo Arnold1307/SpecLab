@@ -9,7 +9,7 @@ import {
   listProjects,
   createProject,
   getProjectMembers,
-  addOrUpdateProjectMember,
+  addProjectMemberByContact,
   removeProjectMember,
   getProjectMappings,
   addOrUpdateProjectMapping,
@@ -42,7 +42,8 @@ export default function ProjectsPage() {
   const [loadingDetails, setLoadingDetails] = useState(false);
 
   // Add member modal/state
-  const [newMemberPersonaId, setNewMemberPersonaId] = useState('');
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRoles, setNewMemberRoles] = useState<ProjectRole[]>(['DEV']);
 
   // Add mapping state
@@ -105,14 +106,15 @@ export default function ProjectsPage() {
 
   async function handleAddMember(e: FormEvent) {
     e.preventDefault();
-    if (!selectedProject || !newMemberPersonaId.trim()) return;
+    if (!selectedProject || !newMemberName.trim() || !newMemberEmail.trim()) return;
     try {
-      await addOrUpdateProjectMember(
-        selectedProject.id,
-        newMemberPersonaId.trim(),
-        newMemberRoles,
-      );
-      setNewMemberPersonaId('');
+      await addProjectMemberByContact(selectedProject.id, {
+        name: newMemberName.trim(),
+        email: newMemberEmail.trim(),
+        roles: newMemberRoles,
+      });
+      setNewMemberName('');
+      setNewMemberEmail('');
       const updated = await getProjectMembers(selectedProject.id);
       setMembers(updated);
     } catch (err: any) {
@@ -217,15 +219,41 @@ export default function ProjectsPage() {
                   <div className="text-xs font-semibold uppercase text-muted-foreground">
                     Mitglied hinzufügen
                   </div>
-                  <div className="flex gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <Input
-                      placeholder="Persona-ID (z. B. tom, lena)"
-                      value={newMemberPersonaId}
-                      onChange={(e) => setNewMemberPersonaId(e.target.value)}
+                      placeholder="Name (z. B. Max Mustermann)"
+                      value={newMemberName}
+                      onChange={(e) => setNewMemberName(e.target.value)}
                       required
                       className="text-sm"
                     />
-                    <Button type="submit" size="sm" disabled={!newMemberPersonaId.trim() || newMemberRoles.length === 0}>
+                    <Input
+                      type="email"
+                      placeholder="E-Mail"
+                      value={newMemberEmail}
+                      onChange={(e) => setNewMemberEmail(e.target.value)}
+                      required
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 text-xs">
+                      {(['DEV', 'PO', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
+                        <label key={r} className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={newMemberRoles.includes(r)}
+                            onChange={() => toggleRole(r, newMemberRoles, setNewMemberRoles)}
+                          />
+                          <span>{r}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!newMemberName.trim() || !newMemberEmail.trim() || newMemberRoles.length === 0}
+                    >
                       Hinzufügen
                     </Button>
                   </div>
@@ -255,7 +283,8 @@ export default function ProjectsPage() {
                         className="flex items-center justify-between p-3 text-sm hover:bg-muted/30"
                       >
                         <div>
-                          <div className="font-medium">{m.personaId}</div>
+                          <div className="font-medium">{m.personaName ?? m.personaId}</div>
+                          {m.email && <div className="text-xs text-muted-foreground">{m.email}</div>}
                           <div className="flex gap-1 mt-1">
                             {m.roles.map((r) => (
                               <span
