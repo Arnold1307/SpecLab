@@ -86,7 +86,7 @@ public class WorkshopService implements WorkshopDecisions {
             TurnContext ctx = new TurnContext(item.id(), item.key(), item.title(), item.description(), session.getStep(),
                     decisionViews(sessionId), session.getChallengeAreasDone(), turnIndex,
                     lastAi == null ? null : lastAi.getContent(),
-                    answeredInThisStep ? last.getContent() : null, who.id());
+                    answeredInThisStep ? last.getContent() : null, who.id(), item.projectId());
             return new Prep(null, ctx, answeredInThisStep ? last.getId() : null);
         });
         if (prep.existing() != null) return prep.existing();

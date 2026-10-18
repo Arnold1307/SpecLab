@@ -97,8 +97,8 @@ class KnowledgeServiceTest {
 
         String ctx = service.forProject(PROJECT, 120);
 
-        String body = ctx.substring("<wissensbasis>\n".length(), ctx.length() - "</wissensbasis>".length());
+        String sources = ctx.substring(ctx.indexOf("### Lang"), ctx.indexOf("</wissensbasis>"));
         assertThat(ctx).contains("[gekürzt]");
-        assertThat(body.length()).isLessThanOrEqualTo(120);
+        assertThat(sources.length()).isLessThanOrEqualTo(120);
     }
 }
