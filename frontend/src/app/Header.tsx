@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePersona, ROLE_LABEL } from './PersonaProvider';
 import { ThemeToggle } from './ThemeToggle';
+import { JiraStatusBadge } from '@/features/integrations/JiraStatusBadge';
 
 export function Header() {
   const { persona, username, logout } = usePersona();
@@ -41,6 +42,7 @@ export function Header() {
             Abmelden fehlgeschlagen. Bitte erneut versuchen.
           </p>
         )}
+        <JiraStatusBadge />
         <ThemeToggle />
         <span className="text-sm text-muted-foreground">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}
