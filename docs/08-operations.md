@@ -102,3 +102,37 @@ docker compose config -q
 docker build -t speclab-backend:ci backend
 docker build -t speclab-frontend:ci frontend
 ```
+
+## Jira-Anbindung
+
+Standard ist die Demo-Anbindung (Demo-Tickets aus `demo_jira_ticket`). Mit `SPECLAB_JIRA_ENABLED=true` schaltet SpecLab auf
+Jira Cloud um. Die Demo-Tickets sind dann nicht mehr sichtbar.
+
+| Variable | Pflicht bei Jira | Wirkung |
+|---|---|---|
+| `SPECLAB_JIRA_ENABLED` | ja | `true` aktiviert die Jira-Anbindung |
+| `SPECLAB_JIRA_BASE_URL` | ja | z. B. `https://<site>.atlassian.net` |
+| `SPECLAB_JIRA_EMAIL` | ja | Konto, unter dem der Token läuft |
+| `SPECLAB_JIRA_API_TOKEN` | ja | API-Token; nur über die Umgebung, nie im Repository |
+| `SPECLAB_JIRA_PROJECT_KEY` | ja | Projektschlüssel, z. B. `PROJ` |
+| `SPECLAB_JIRA_POLL_INTERVAL` | nein (Standard `60s`) | Abstand zwischen zwei Abfragen |
+
+Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die den Namen der Variable nennt.
+
+**Verhalten:**
+- SpecLab legt keine Tickets in Jira an. Es verknüpft nur bestehende Tickets mit einem Feature.
+- Statuswechsel im Workflow werden als Jira-Übergang gesendet. Ist der Übergang nicht erlaubt oder fehlt er, bleibt der
+  Wechsel aus und das Ticket wird im Audit-Trail als `JIRA_SYNC_FAILED` vermerkt.
+- Abfrage: Jira wird im eingestellten Intervall nach Änderungen an verknüpften Tickets gefragt. Ein Status, der keiner
+  Stufe eindeutig zugeordnet ist, wird als `JIRA_DIVERGENCE` festgehalten. Der Workflow springt dabei nicht.
+
+**Bekannte Lücken:**
+- Ist Jira nicht erreichbar, schreibt SpecLab nur ein Log. Eine Anzeige im Frontend gibt es noch nicht. Die Abfrage wird
+  nicht gebremst.
+- Der eingehende Webhook (`/api/workflows/jira/sync`) ist nur mit Session erreichbar. Eine HMAC-Signatur fehlt noch.
+
+**Prüfung im Sandbox-Projekt (mit frischem Token):**
+1. Mit `SPECLAB_JIRA_ENABLED=true` starten, ein Sandbox-Ticket verknüpfen.
+2. Den Stufenwechsel in SpecLab auslösen und im Sandbox-Ticket den neuen Status prüfen (innerhalb des Abfrageintervalls).
+3. Den Status direkt in Jira ändern und in SpecLab prüfen (Stufe oder `JIRA_DIVERGENCE`).
+4. Den Token ungültig machen und prüfen, dass ein Fehlerlog erscheint und der Cursor nicht weiterläuft.
