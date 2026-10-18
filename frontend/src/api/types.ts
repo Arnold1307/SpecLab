@@ -78,6 +78,8 @@ export type ProjectDetailView = ProjectView & {
 export type ProjectMembershipView = {
   projectId: string;
   personaId: string;
+  personaName: string | null;
+  email: string | null;
   roles: ProjectRole[];
   source: 'MANUAL' | 'GROUP';
 };

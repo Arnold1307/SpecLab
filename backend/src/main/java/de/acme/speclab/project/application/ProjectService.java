@@ -2,6 +2,8 @@ package de.acme.speclab.project.application;
 
 import de.acme.speclab.audit.ActorKind;
 import de.acme.speclab.audit.AuditEvent;
+import de.acme.speclab.persona.PersonaView;
+import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.Projects;
 import de.acme.speclab.project.domain.Project;
@@ -11,7 +13,9 @@ import de.acme.speclab.project.infrastructure.ProjectGroupMappingRepository;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.Role;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -22,25 +26,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ProjectService implements Projects {
 
+    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
     private final ProjectRepository projects;
     private final ProjectMembershipRepository memberships;
     private final ProjectGroupMappingRepository groupMappings;
+    private final Personas personas;
     private final ApplicationEventPublisher events;
 
     public ProjectService(ProjectRepository projects,
                           ProjectMembershipRepository memberships,
-                          ProjectGroupMappingRepository groupMappings) {
-        this(projects, memberships, groupMappings, null);
+                          ProjectGroupMappingRepository groupMappings,
+                          Personas personas) {
+        this(projects, memberships, groupMappings, personas, null);
     }
 
     @Autowired
     public ProjectService(ProjectRepository projects,
                           ProjectMembershipRepository memberships,
                           ProjectGroupMappingRepository groupMappings,
+                          Personas personas,
                           ApplicationEventPublisher events) {
         this.projects = projects;
         this.memberships = memberships;
         this.groupMappings = groupMappings;
+        this.personas = personas;
         this.events = events;
     }
 
@@ -110,6 +120,10 @@ public class ProjectService implements Projects {
         if (projectId == null || personaId == null || personaId.isBlank()) {
             throw new DomainRuleViolation("Project and persona must be specified");
         }
+        // persona_id is a foreign key; reject unknown ids here instead of failing the insert with a 500
+        if (personas.find(personaId).isEmpty()) {
+            throw new DomainRuleViolation("Unbekannte Persona: " + personaId);
+        }
         Optional<ProjectMembership> existing = memberships.findByProjectIdAndPersonaId(projectId, personaId);
         if (existing.isPresent()) {
             ProjectMembership m = existing.get();
@@ -134,6 +148,22 @@ public class ProjectService implements Projects {
                     Map.of("roles", roles.toString(), "source", source != null ? source : "MANUAL")
             ));
         }
+    }
+
+    /**
+     * Adds a member by name and e-mail. A persona with the same e-mail is reused; otherwise a new persona
+     * is created (role DEV, the functional role can be changed later). Returns the persona id.
+     */
+    public String addMemberByContact(UUID projectId, String name, String email, Set<ProjectRole> roles) {
+        if (name == null || name.isBlank()) {
+            throw new DomainRuleViolation("Name ist erforderlich");
+        }
+        if (email == null || !EMAIL.matcher(email.trim()).matches()) {
+            throw new DomainRuleViolation("Gültige E-Mail-Adresse erforderlich");
+        }
+        PersonaView persona = personas.registerMember(name, email, Role.DEV);
+        addOrUpdateMembership(projectId, persona.id(), roles, "MANUAL");
+        return persona.id();
     }
 
     public void removeMembership(UUID projectId, String personaId) {

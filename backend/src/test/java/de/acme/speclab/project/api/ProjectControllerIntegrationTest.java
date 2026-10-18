@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,84 @@ class ProjectControllerIntegrationTest {
         if (userRepo.findByUsername("pc-tom").isEmpty()) {
             accountService.create("pc-tom", PASSWORD, "pc-tom", false);
         }
+    }
+
+    @Test
+    void addingMemberWithUnknownPersonaIdIsRejectedNotServerError() throws Exception {
+        Cookie lenaSession = login("pc-lena");
+        Cookie lenaXsrf = xsrf();
+        createProject(lenaSession, lenaXsrf, "UNKNOWNP");
+        Project project = projectService.findByKey("UNKNOWNP").orElseThrow();
+
+        mvc.perform(post("/api/projects/" + project.getId() + "/members")
+                .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "personaId": "does-not-exist",
+                          "roles": ["DEV"]
+                        }
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Unbekannte Persona: does-not-exist"));
+    }
+
+    @Test
+    void addMemberByNameAndEmailReusesPersonaForSameEmail() throws Exception {
+        Cookie lenaSession = login("pc-lena");
+        Cookie lenaXsrf = xsrf();
+        createProject(lenaSession, lenaXsrf, "MAILMEM");
+        Project project = projectService.findByKey("MAILMEM").orElseThrow();
+        String url = "/api/projects/" + project.getId() + "/members";
+
+        mvc.perform(post(url)
+                .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "name": "Mara Muster",
+                          "email": "Mara.Muster@Example.org",
+                          "roles": ["DEV"]
+                        }
+                        """))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(url).cookie(lenaSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.email == 'mara.muster@example.org')].personaName").value(hasItem("Mara Muster")))
+                .andExpect(jsonPath("$[?(@.email == 'mara.muster@example.org')].roles[0]").value(hasItem("DEV")));
+
+        // Same e-mail again (different case) -> same persona, roles are updated, no second membership
+        mvc.perform(post(url)
+                .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "name": "Mara Muster",
+                          "email": "mara.muster@EXAMPLE.org",
+                          "roles": ["PO"]
+                        }
+                        """))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(url).cookie(lenaSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)) // Lena (creator) + Mara
+                .andExpect(jsonPath("$[?(@.email == 'mara.muster@example.org')].roles[0]").value(hasItem("PO")));
+    }
+
+    private void createProject(Cookie session, Cookie xsrf, String key) throws Exception {
+        mvc.perform(post("/api/projects")
+                .cookie(session, xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "key": "%s",
+                          "name": "Project %s",
+                          "defaultWorkflowTemplate": "standard-approval"
+                        }
+                        """.formatted(key, key)))
+                .andExpect(status().isCreated());
     }
 
     @Test
