@@ -60,6 +60,9 @@ public class WorkItemService implements WorkItems {
     public WorkItemView get(String key) { return entity(key).view(); }
 
     @Override @Transactional(readOnly = true)
+    public boolean exists(String key) { return repo.existsByKey(key); }
+
+    @Override @Transactional(readOnly = true)
     public WorkItemView getById(UUID id) {
         return repo.findById(id).orElseThrow(() -> new NotFoundException("Unbekanntes Feature.")).view();
     }
