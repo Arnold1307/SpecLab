@@ -3,6 +3,8 @@ package de.acme.speclab.identity.api;
 import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.ApiTokenService;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Optional;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -13,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
@@ -22,7 +25,6 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
-import java.io.IOException;
 
 /**
  * Session-based security: the session (Spring Session JDBC, cookie {@code SESSION}) carries a
@@ -30,6 +32,7 @@ import java.io.IOException;
  * redirect. CSRF uses the SPA pattern: readable {@code XSRF-TOKEN} cookie, echoed as {@code X-XSRF-TOKEN}.
  * Method security is on for {@code @PreAuthorize} on routes outside {@code /api/admin/**} (demo reset).
  * API token authentication via {@link ApiTokenAuthenticationFilter} supports Bearer slk_ tokens.
+ * Optional OIDC/OAuth2 authentication via {@link OAuth2AuthenticationSuccessHandler}.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
@@ -38,9 +41,12 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
                                             CsrfTokenRepository csrfTokenRepository,
-                                            ApiTokenService apiTokenService) throws Exception {
+                                            ApiTokenService apiTokenService,
+                                            OAuth2AuthenticationSuccessHandler oauth2SuccessHandler,
+                                            Optional<ClientRegistrationRepository> clientRegistrations) throws Exception {
         http.authorizeHttpRequests(a -> a
-                .requestMatchers("/api/auth/status", "/api/auth/login", "/api/auth/me").permitAll()
+                .requestMatchers("/api/auth/status", "/api/auth/login", "/api/auth/me", "/api/auth/sso/providers").permitAll()
+                .requestMatchers("/login/oauth2/**", "/oauth2/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // Probes are public for the container healthchecks; every other actuator endpoint needs an admin.
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
@@ -71,6 +77,17 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) ->
                     writeProblem(res, HttpStatus.FORBIDDEN, "Zugriff verweigert",
                         "Die Anfrage wurde abgelehnt. Bitte Seite neu laden.")));
+
+        clientRegistrations.ifPresent(repo -> {
+            try {
+                http.oauth2Login(oauth2 -> oauth2
+                        .clientRegistrationRepository(repo)
+                        .successHandler(oauth2SuccessHandler));
+            } catch (Exception e) {
+                throw new IllegalStateException("Failed to configure oauth2Login", e);
+            }
+        });
+
         return http.build();
     }
 
