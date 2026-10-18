@@ -91,6 +91,7 @@ class JiraSyncFailureTest {
 
     private WorkflowJiraSyncService service() {
         return new WorkflowJiraSyncService(ticketSystem, workItems, instances, templates,
-            new TemplateService("classpath:workflows/*.json"), workflowService, events);
+            new TemplateService("classpath:workflows/*.json"), workflowService, events,
+            org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
     }
 }

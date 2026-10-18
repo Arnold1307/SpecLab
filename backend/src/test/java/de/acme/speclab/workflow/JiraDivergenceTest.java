@@ -21,11 +21,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -41,7 +43,7 @@ class JiraDivergenceTest {
     private static final String TEMPLATE_JSON = """
         {"id":"standard","name":"Standard","version":"1","description":"test",
          "stages":[
-           {"id":"draft","name":"Draft"},
+           {"id":"draft","name":"Draft","syncJiraStatus":"Open"},
            {"id":"review","name":"Review","syncJiraStatus":"In Review"},
            {"id":"approval","name":"Approval","syncJiraStatus":"In Review"},
            {"id":"done","name":"Done","syncJiraStatus":"Done"}]}
@@ -97,6 +99,30 @@ class JiraDivergenceTest {
     }
 
     @Test
+    void backwardJiraStatusIsRecordedAndNeverMovesTheWorkflowBack() {
+        givenInstanceInStage("done");
+
+        boolean moved = service().syncFromJira("PROJ-1", "Open");
+
+        assertThat(moved).isFalse();
+        assertThat(onlyEvent().getEventType()).isEqualTo("JIRA_DIVERGENCE");
+        verify(workflowService, never()).transitionStage(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void repeatedDivergenceIsNotRecordedAgainOnTheNextPoll() {
+        givenInstanceInStage("draft");
+        WorkflowEvent existing = new WorkflowEvent(null, instance.getId(), "JIRA_DIVERGENCE", "draft", null,
+            TriggeredBy.EVENT, "{\"ticketKey\":\"PROJ-1\",\"jiraStatus\":\"Blocked\",\"currentStage\":\"draft\",\"candidateStages\":[]}",
+            now);
+        when(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).thenReturn(List.of(existing));
+
+        service().syncFromJira("PROJ-1", "Blocked");
+
+        verify(events, never()).save(any());
+    }
+
+    @Test
     void transitionTheEngineRejectsIsRecordedAsDivergenceInsteadOfFailingThePoll() {
         givenInstanceInStage("draft");
         doThrow(new DomainRuleViolation("Gate nicht erfüllt"))
@@ -126,6 +152,7 @@ class JiraDivergenceTest {
 
     private WorkflowJiraSyncService service() {
         return new WorkflowJiraSyncService(ticketSystem, workItems, instances, templates,
-            new TemplateService("classpath:workflows/*.json"), workflowService, events);
+            new TemplateService("classpath:workflows/*.json"), workflowService, events,
+            org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
     }
 }
