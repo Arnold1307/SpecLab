@@ -16,7 +16,10 @@ import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -36,6 +39,7 @@ public class WorkflowJiraSyncService {
     private final TemplateService templateService;
     private final WorkflowService workflowService;
     private final WorkflowEventRepository events;
+    private final TransactionTemplate ownTransaction;
 
     public static final String EVENT_JIRA_SYNC_FAILED = "JIRA_SYNC_FAILED";
     public static final String EVENT_JIRA_DIVERGENCE = "JIRA_DIVERGENCE";
@@ -48,7 +52,8 @@ public class WorkflowJiraSyncService {
             WorkflowTemplateRepository templateRepository,
             TemplateService templateService,
             WorkflowService workflowService,
-            WorkflowEventRepository events) {
+            WorkflowEventRepository events,
+            PlatformTransactionManager transactionManager) {
         this.ticketSystem = ticketSystem;
         this.workItems = workItems;
         this.instanceRepository = instanceRepository;
@@ -56,6 +61,8 @@ public class WorkflowJiraSyncService {
         this.templateService = templateService;
         this.workflowService = workflowService;
         this.events = events;
+        this.ownTransaction = new TransactionTemplate(transactionManager);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -96,10 +103,35 @@ public class WorkflowJiraSyncService {
     }
 
     private void recordDivergence(WorkflowInstance instance, String ticketKey, String jiraStatus, List<String> candidates) {
+        // Inbound polls re-read recent changes, so the same divergence would repeat every poll. Record it once.
+        if (events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId()).stream()
+                .filter(e -> EVENT_JIRA_DIVERGENCE.equals(e.getEventType()))
+                .findFirst()
+                .map(e -> sameDivergence(e.getDetails(), jiraStatus, instance.getCurrentStage()))
+                .orElse(false)) {
+            return;
+        }
         events.save(new WorkflowEvent(null, instance.getId(), EVENT_JIRA_DIVERGENCE, instance.getCurrentStage(), null,
             TriggeredBy.EVENT, JSON.writeValueAsString(Map.of("ticketKey", ticketKey, "jiraStatus", jiraStatus,
                 "currentStage", String.valueOf(instance.getCurrentStage()), "candidateStages", candidates)),
             Instant.now()));
+    }
+
+    private static boolean sameDivergence(String details, String jiraStatus, String currentStage) {
+        try {
+            var node = JSON.readTree(details);
+            return jiraStatus.equals(node.path("jiraStatus").asString())
+                && String.valueOf(currentStage).equals(node.path("currentStage").asString());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static int stageIndex(List<WorkflowStage> stages, String stageId) {
+        for (int i = 0; i < stages.size(); i++) {
+            if (stages.get(i).getId().equals(stageId)) return i;
+        }
+        return -1;
     }
 
     private static String failureDetails(String ticketKey, String targetStatus, Exception e) {
@@ -154,12 +186,21 @@ public class WorkflowJiraSyncService {
         }
 
         String targetStageId = candidates.get(0);
+        // Forward-only: the engine checks forward jumps, but a backward target would pass it silently.
+        if (stageIndex(stages, targetStageId) < stageIndex(stages, instance.getCurrentStage())) {
+            log.info("Ticket {}: JIRA status '{}' points backward to {}, not applied", ticketKey, newJiraStatus, targetStageId);
+            recordDivergence(instance, ticketKey, newJiraStatus, candidates);
+            return false;
+        }
 
         log.info("Transitioning instance {} for ticket {} from {} to {} due to JIRA status '{}'",
                 instance.getId(), ticketKey, instance.getCurrentStage(), targetStageId, newJiraStatus);
 
         try {
-            workflowService.transitionStage(instance.getId(), targetStageId, TriggeredBy.EVENT, false);
+            // Own transaction: a refused jump marks only this one rollback-only, so the poll keeps going and the
+            // divergence below is committed with the caller.
+            ownTransaction.executeWithoutResult(s ->
+                workflowService.transitionStage(instance.getId(), targetStageId, TriggeredBy.EVENT, false));
         } catch (DomainRuleViolation e) {
             // The engine's gates decide, not the inbound poll: the refusal is recorded so it stays visible.
             log.info("Jira status '{}' for ticket {} rejected by workflow: {}", newJiraStatus, ticketKey, e.getMessage());

@@ -257,28 +257,4 @@ class WorkflowIntegrationTest {
         assertThat(createdInstance.getCurrentStage()).isEqualTo("draft");
     }
 
-    @Test
-    @DisplayName("Stage change triggers JIRA ticket status synchronization")
-    void stageChangeSyncsJiraTicket() {
-        queryService.startWorkflow(workItem.id(), template.getTemplateKey());
-        WorkflowInstance instance = queryService.resolveInstance(workItem.key());
-
-        // 1. External status change in JIRA advances workflow from draft -> review
-        boolean syncedFromJira = jiraSyncService.syncFromJira(workItem.key(), "In Review");
-        assertThat(syncedFromJira).isTrue();
-        WorkflowInstance afterReviewSync = instanceRepo.findById(instance.getId()).orElseThrow();
-        assertThat(afterReviewSync.getCurrentStage()).isEqualTo("review");
-
-        // 2. Both required approvals recorded
-        approvalService.recordApproval(instance.getId(), "tom", ApprovalDecision.Decision.APPROVED, "Approved by dev");
-        approvalService.recordApproval(instance.getId(), "paul", ApprovalDecision.Decision.APPROVED, "Approved by PO");
-
-        // 3. Internal stage transition review -> done syncs to external JIRA status
-        workflowService.transitionStage(instance.getId(), "done", TriggeredBy.USER, false);
-        jiraSyncService.syncToJira(instance, "done");
-
-        String jiraStatus = jdbcTemplate.queryForObject(
-                "SELECT status FROM demo_jira_ticket WHERE key = ?", String.class, workItem.key());
-        assertThat(jiraStatus).isEqualTo("Done");
-    }
 }

@@ -42,6 +42,7 @@ class JiraTicketSystemTest {
 
     @Autowired TicketSystem tickets;
     @MockitoBean JiraClient jira;
+    @Autowired JiraSyncStateRepository syncState;
 
     @Test
     void linkingTheSameTicketTwiceIsRejected() {
@@ -116,6 +117,17 @@ class JiraTicketSystemTest {
 
         assertThatThrownBy(() -> tickets.updateStatus("PROJ-303", "Done"))
             .isInstanceOf(JiraUnavailableException.class);
+    }
+
+    @Test
+    void outboundFailureIsRecordedSoTheStatusEndpointShowsIt() {
+        when(jira.transitions("PROJ-305")).thenThrow(new JiraUnavailableException("Jira antwortet mit HTTP 401", null));
+
+        assertThatThrownBy(() -> tickets.updateStatus("PROJ-305", "Done")).isInstanceOf(JiraUnavailableException.class);
+
+        JiraSyncStateRepository.State state = syncState.read();
+        assertThat(state.lastError()).isEqualTo("Jira antwortet mit HTTP 401");
+        assertThat(state.lastErrorAt()).isNotNull();
     }
 
     private static JiraIssue issue(String key, String summary) {

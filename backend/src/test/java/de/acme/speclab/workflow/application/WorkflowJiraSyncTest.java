@@ -65,7 +65,8 @@ class WorkflowJiraSyncTest {
                 templateRepository,
                 templateService,
                 workflowService,
-                eventRepository
+                eventRepository,
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class)
         );
         syncListener = new WorkflowTicketSyncListener(instanceRepository, jiraSyncService);
     }
