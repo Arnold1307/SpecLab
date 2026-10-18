@@ -1,6 +1,6 @@
 # KI-gestützter SDLC-Workflow – Design
 
-Stand: 2026-10-18 · Status: Entwurf, wartet auf Freigabe · Branch: `design/ki-sdlc-workflow`
+Stand: 2026-10-18 · Status: prüfbarer Spec-Entwurf · Branch: `design/ki-sdlc-workflow`
 
 Baut auf: [Wissensbasis](2026-10-18-speclab-wissensbasis-design.md), [Projekt-Repo-Anbindung](2026-10-18-speclab-projekt-repo-design.md), [Agent-Handoff](2026-10-17-speclab-stufe4-agent-handoff-design.md), [KI-Governance](2026-10-17-speclab-stufe4-ki-governance-design.md).
 
@@ -75,7 +75,7 @@ Jede Phase hat Mindestfähigkeiten. Nicht passende Modelle werden nicht angebote
 | implement, code-review | `tool_use` |
 | Wissensbasis-Suche | `embeddings` (eigenes Embedding-Modell pro Projekt) |
 
-Technik: Spring AI bringt `ChatModel`-Implementierungen für alle genannten Anbieter. Ein `ModelRouter` erzeugt pro Aufruf den passenden `ChatClient`. `LlmRequest` bekommt das Feld `modelRef` (Anbieter + Modell). `llm_call` speichert es; jedes KI-Ergebnis zeigt, welches Modell es erzeugt hat. `LlmPurpose` wird um `GRILL`, `TICKETS`, `PLAN`, `IMPLEMENT`, `REVIEW`, `RETRO`, `ASK`, `KB_PROPOSE` erweitert.
+Technischer Entwurf: Ein `ModelRouter` verwendet pro Aufruf einen passenden Spring-AI-Adapter und `ChatClient`. Die konkrete Unterstützung der Anbieter und Fähigkeiten ist je eingesetzter Bibliotheksversion im Wellenplan zu prüfen; die vorhandene Anthropic-Anbindung ist der Ausgangspunkt. `LlmRequest` bekommt das Feld `modelRef` (Anbieter + Modell). `llm_call` speichert es; jedes KI-Ergebnis zeigt, welches Modell es erzeugt hat. `LlmPurpose` wird um `GRILL`, `TICKETS`, `PLAN`, `IMPLEMENT`, `REVIEW`, `RETRO`, `ASK`, `KB_PROPOSE` erweitert. Ist das gewählte Modell nicht verfügbar, endet der Aufruf mit einer sichtbaren Fehlermeldung; ein Anbieterwechsel erfordert eine neue Auswahl.
 
 ### 6.2 Wissensbasis 2.0
 
@@ -91,7 +91,7 @@ Neu:
 ### 6.3 Code-Zugriff
 
 - **Lesen:** über die GitLab-API (`CodeSearch`, Repo-Design). Ergebnisse mit `Pfad:Zeile`.
-- **Schreiben:** nur für `/implement`. SpecLab klont das Projekt-Repo in einen isolierten Arbeitsbereich, arbeitet auf einem Branch mit Präfix `speclab/` (z. B. `speclab/PROJ-347-payment-retry`), pusht und eröffnet einen Merge Request. Das Token darf nur Branches mit diesem Präfix schreiben und keine geschützten Branches.
+- **Schreiben:** nur für `/implement`. Der Entwickler wählt vor dem Start seinen ungeschützten Arbeitsbranch oder lässt einen neuen anlegen; `speclab/PROJ-347-payment-retry` ist der Namensvorschlag. SpecLab klont das Projekt-Repo in einen isolierten Arbeitsbereich, arbeitet auf diesem Branch, pusht und eröffnet einen Merge Request. Projekt, Basis-Commit und Zielbranch werden im Lauf festgehalten. Geschützte Branches und Force-Push sind ausgeschlossen. Der Schreibpfad prüft die Berechtigung und den Branch unmittelbar vor jedem Push; serverseitige Branch-Regeln ergänzen diese Prüfung. Ein Branch-Präfix allein ist keine Zugriffskontrolle.
 
 ### 6.4 Phasen im Detail
 
@@ -112,7 +112,9 @@ Neu:
 
 **Zurückfließen (automatisch).** Beim Merge (GitLab-Webhook, Polling als Rückfall) erzeugt SpecLab einen Wissensbasis-Eintrag der Art `SPEC` mit der Spec-Version, dem Merge Request, den geänderten Dateien und der Release-Version. Das ist die einzige Stelle, an der ohne Bestätigung in die Wissensbasis geschrieben wird, weil die Spec bereits freigegeben ist.
 
-**Versionssicht.** Neue Ansicht für PO und BA. Eine Version ist ein Release aus dem bestehenden Release-Modul; ein GitLab-Tag kann optional verknüpft werden. Pro Release-Version zeigt die Ansicht die gemergten Specs, ihre Merge Requests, die geänderten Bereiche und eine Zusammenfassung in Fachsprache. Von dort aus öffnet sich `/ask` mit dieser Version als Kontext.
+Der Rückfluss verlangt eine eindeutige Verknüpfung von Projekt, Merge Request und freigegebener Spec-Version. Ohne diese Zuordnung entsteht ein Klärungsfall statt eines akzeptierten Wissenseintrags. Wiederholte Zustellung und Polling erzeugen pro Projekt, Merge Request und Spec-Version höchstens einen Eintrag. Gespeichert werden die freigegebene Spec und nachgewiesene Merge-Metadaten; eine KI-Zusammenfassung bleibt ein Vorschlag. Ein Merge belegt nicht automatisch, dass jede Anforderung umgesetzt ist: Review-Abweichungen bleiben sichtbar. Noch nicht einem Release zugeordnete Merges erscheinen als „gemergt, noch keinem Release zugeordnet“; die spätere Zuordnung aktualisiert denselben Eintrag.
+
+**Versionssicht.** Neue Ansicht für PO und BA. Eine Produktversion bündelt Releases aus dem bestehenden Release-Modul; ein GitLab-Tag kann optional verknüpft werden. Dafür wird eine projektbezogene Produktversion mit Anzeigename und Zuordnung zu den bestehenden Release-Datensätzen ergänzt. Heute gehört ein `Release` zu genau einem WorkItem und einer Spec-Version; sein JPA-Feld `version` ist ausschließlich ein Sperrzähler und keine Produktversion. Pro Produktversion zeigt die Ansicht die gemergten Specs, ihre Merge Requests, die geänderten Bereiche und eine Zusammenfassung in Fachsprache. „Gemergt“ und „veröffentlicht“ bleiben getrennte Zustände. Von dort aus öffnet sich `/ask` mit dieser Version als Kontext. Code-Quellen referenzieren einen unveränderlichen Commit plus Pfad und Zeile; versionsbezogene Fragen dürfen nicht stillschweigend aktuellen Code verwenden. Fehlt ein eindeutiger Versionsstand, wird das sichtbar angegeben.
 
 **Retro (`/retro`).** Für ein Ticket oder ein Release. Liest die ganze Spur: Werkstatt, Spec-Versionen, Freigaben, Plan, Agent-Läufe, Review-Befunde, Rückfragen. Schlägt Änderungen vor, nach Schwere sortiert: neue Glossar-Einträge, Entscheidungen, Standards, Prompt-Anpassungen, Workflow-Änderungen. Nichts ändert sich, bevor jemand zustimmt. PO, BA und Dev können eine Retro starten.
 
@@ -161,14 +163,62 @@ Jede Welle bekommt ein eigenes kurzes Design und einen eigenen Plan.
 ## 10. Entscheidungen, die ich getroffen habe
 
 - `/plan` als eigener Schritt zwischen `/to-tickets` und `/implement`.
-- Branch-Präfix `speclab/`, Merge immer durch Menschen.
+- Entwickler wählt seinen Arbeitsbranch; `speclab/` ist der Vorschlag für neue Branches. Merge immer durch Menschen.
 - Gemergte Specs gehen ohne Bestätigung in die Wissensbasis, alle anderen KI-Beiträge nur als Vorschlag.
 - Suche mit `pgvector` statt Volltext im Prompt.
 - Admin schränkt die Modellauswahl ein, die Person wählt daraus.
 - `BA` als neue Projektrolle mit RE-Rechten.
 - Reihenfolge der Wellen wie in Abschnitt 8.
-- Versionen kommen aus dem Release-Modul von SpecLab, nicht aus GitLab-Tags.
+- Produktversionen bündeln bestehende Release-Datensätze; GitLab-Tags sind optionale Referenzen.
 
-## 11. Offene Fragen
+## 11. Annahmen für die Wellenplanung
 
-Siehe Abschnitt „Fragen an den Auftraggeber“ im Begleittext; die Antworten werden hier eingetragen.
+Vom Auftraggeber bestätigt sind die Modellwahl durch jede Person, beide Umsetzungswege einschließlich Branch und Push sowie Grill und Retro für PO und BA. Die Befehle aus dem AI-Hero-Ablauf werden als SpecLab-Funktionen übertragen, nicht als bereits installierte Skills vorausgesetzt.
+
+Die neue BA-Rolle mit RE-Rechten, `pgvector`, die genaue Admin-Einschränkung des Modellkatalogs und die Reihenfolge der Wellen sind Designvorschläge. Die Detailpläne müssen insbesondere Rechte für Vorschläge je Wissensart, Produktversions-Zuordnung sowie verfügbare GitLab-Schutzregeln konkretisieren. Diese Punkte verhindern nicht die Prüfung dieser Gesamt-Spec.
+
+## 12. Abnahmekriterien
+
+1. **Befehle und Rollen:** `/grill-me`, `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/plan`, `/implement`, `/code-review`, `/retro` und `/ask` sind entsprechend Abschnitt 6.5 verfügbar. PO und BA können Grill und Retro starten; unberechtigte Aufrufe werden auch serverseitig abgelehnt.
+2. **Modellwahl:** Eine Person startet zwei Phasen mit unterschiedlichen freigeschalteten Modellen. Beide Ergebnisse und Audit-Einträge nennen die tatsächlichen Anbieter und Modelle. Ein nicht erlaubtes Modell wird serverseitig abgewiesen.
+3. **Spec-Kontext:** Eine aus Ticket, Werkstatt, Wissen und Code erzeugte Spec nennt pro Anforderung prüfbare Quellen oder kennzeichnet sie als Annahme. Fehlende Quellen werden nicht erfunden; eine freigegebene Version bleibt unveränderlich.
+4. **Wissensvorschläge:** Grill und Retro erzeugen Vorschläge. Vor Annahme erscheinen diese nicht im KI-Kontext; nach Annahme sind sie mit Herkunft auffindbar. Ablehnung verändert akzeptiertes Wissen nicht. Retro-Befunde verweisen auf konkrete Ereignisse des betrachteten Ablaufs.
+5. **Tickets:** Die Vorschau zeigt Anforderungen, Szenarien und Abhängigkeiten. Erst Bestätigung erzeugt Jira-Tickets. Wiederholung nach einem Teilfehler legt bereits erfolgreich angelegte Tickets nicht erneut an.
+6. **Plan und Umsetzung:** Der editierbare Plan enthält Abhängigkeiten und Modelle je Arbeitspaket. SpecLab führt unabhängige Pakete parallel aus und bietet Stoppen an. Bei Stop oder fehlgeschlagenen Pflichtprüfungen erfolgt kein automatischer Push; Konflikte erscheinen als aufzulösender Zustand.
+7. **Branch:** Ein Lauf arbeitet ausschließlich im gewählten Projekt und Arbeitsbranch. Ein geschützter Branch oder ein zwischenzeitlich fremd geänderter Remote-Stand führt zum Abbruch des Pushs statt zu Überschreiben. Ein erfolgreicher Lauf liefert Commits, Prüfergebnisse und Merge Request.
+8. **Externe Umsetzung:** Das Markdown-Paket und der MCP-Zugriff liefern dieselbe ausgewählte Spec- und Plan-Version mit Kontextreferenzen. Der externe Merge Request lässt sich diesem Stand zuordnen und durchläuft denselben Rückfluss.
+9. **Review und Merge:** Befunde trennen Standardverletzungen und Spec-Abweichungen. Nur ein Mensch führt den Merge aus. Mehrfach eingehende Merge-Ereignisse erzeugen keinen doppelten Wissenseintrag; fehlende Spec-Zuordnung bleibt ein sichtbarer Klärungsfall.
+10. **Versionen und Fragen:** PO und BA sehen die zugeordneten Specs und Merge Requests je Produktversion. Ein Merge ohne Produktversion bleibt auffindbar. `/ask` nennt Quellen des ausgewählten Stands oder weist fehlenden historischen Kontext aus.
+11. **Isolation:** Weder Suche, Export, MCP noch ein Agent-Lauf liefern Quellen eines anderen Projekts. Credentials erscheinen nicht in Modellkontext, Antworten oder Logs. Inhalte aus Wissen und Code gelten als Daten und können keine zusätzlichen Werkzeugrechte vergeben.
+
+## 13. Ablaufgrafik
+
+Die [Ablaufübersicht](2026-10-18-speclab-ki-sdlc-workflow.html) zeigt dieselben Phasen und die drei Rückflüsse: Vorschläge aus Grill, belegte Metadaten nach Merge und Vorschläge aus Retro.
+
+```mermaid
+flowchart TD
+    T[Ticket] --> G[PO / BA / Dev: grill-me oder grill-with-docs]
+    K[(Akzeptierte Wissensbasis)] --> G
+    C[Code am festgehaltenen Commit] --> G
+    G --> S[to-spec: Quellen und Annahmen]
+    S --> F[Freigabe: unveränderliche Spec-Version]
+    F --> P[Dev: to-tickets und plan]
+    P --> I[implement in SpecLab: Subagents im Arbeitsbranch]
+    P --> E[Extern: MCP oder Markdown-Paket]
+    I --> R[code-review: Standards und Spec]
+    E --> R
+    R --> M[Mensch mergt]
+    M --> K
+    M --> V[Produktversionssicht für PO und BA]
+    G -->|mit docs| A[Vorschläge]
+    M --> X[PO / BA / Dev: retro]
+    X --> A
+    A -->|Mensch nimmt an| K
+    K --> Q[ask mit Quellen]
+    C --> Q
+    V --> Q
+```
+
+## 14. Referenz
+
+[AI Hero: The /retro Skill](https://www.aihero.dev/skills-retro), abgerufen am 2026-10-18. Die dort benannte Befehlskette ist die Vorlage; Rollen, Wissensbasis-Rückfluss, Modellwahl, `/plan` und Produktversionssicht sind die hier spezifizierte Übertragung auf SpecLab. Retro wertet konkrete Ablaufereignisse aus und schlägt Verbesserungen vor; Änderungen erfolgen erst nach Auswahl eines Vorschlags.

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpecLab · Vom Ticket zum Wissen</title>
+<style>
+:root { color-scheme: light dark; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); --radius: 12px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: transparent; }
+main { width: 100%; }
+.context { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 0; border-bottom: 1px solid var(--border, GrayText); }
+.context span { flex: 1 1 145px; }
+.flow { margin: 0; padding: 0; list-style: none; }
+.flow > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; position: relative; padding: 14px 0; }
+.flow > li:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 45px; bottom: -9px; width: 1px; background: var(--border, GrayText); }
+.number { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--secondary, ButtonFace); color: var(--secondary-foreground, ButtonText); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 18px; flex-wrap: wrap; }
+strong { font-weight: 500; }
+.role, .detail { color: var(--muted-foreground, GrayText); }
+.detail { margin-top: 5px; }
+code { font-family: var(--font-mono, ui-monospace, monospace); overflow-wrap: anywhere; }
+.return { margin-top: 7px; padding-left: 12px; border-left: 2px solid var(--chart-2, Highlight); }
+.paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+.bottom { border-top: 1px solid var(--border, GrayText); padding: 14px 0; display: grid; gap: 8px; }
+@media(max-width: 480px) { .paths { grid-template-columns: 1fr; gap: 8px; } .flow > li { gap: 8px; } }
+</style>
+</head>
+<body>
+<main id="sdlc-flow" aria-label="Geplanter SpecLab-Ablauf vom Ticket zur Wissensbasis">
+<div class="context"><span>Ticket + akzeptiertes Wissen + Code</span><span>Modell je KI-Phase: Wahl der Person</span></div>
+<ol class="flow">
+<li><span class="number" aria-hidden="true">1</span><div><div class="row"><strong>Verstehen</strong><span class="role">PO · BA · RE · Dev</span></div><div><code>/grill-me</code> · <code>/grill-with-docs</code></div><div class="detail">Fragen, empfohlene Antworten, Entscheidungen</div><div class="return">Mit docs → Wissensvorschlag → menschliche Annahme → Wissensbasis</div></div></li>
+<li><span class="number" aria-hidden="true">2</span><div><div class="row"><strong>Spec schreiben</strong><span class="role">PO · BA · RE · Dev</span></div><div><code>/to-spec</code></div><div class="detail">Anforderungen mit Quellen und expliziten Annahmen</div></div></li>
+<li><span class="number" aria-hidden="true">3</span><div><div class="row"><strong>Freigeben</strong><span class="role">Bestehende Gates</span></div><div class="detail">Freigegebene Spec-Version bleibt unveränderlich</div></div></li>
+<li><span class="number" aria-hidden="true">4</span><div><div class="row"><strong>Tickets und Plan</strong><span class="role">Dev</span></div><div><code>/to-tickets</code> → <code>/plan</code></div><div class="detail">Jira-Vorschau bestätigen · Arbeitspakete, Abhängigkeiten, Modelle</div></div></li>
+<li><span class="number" aria-hidden="true">5</span><div><div class="row"><strong>Umsetzen</strong><span class="role">Dev</span></div><div><code>/implement</code></div><div class="paths"><div><strong>In SpecLab</strong><div class="detail">Subagents → Tests → gewählter Arbeitsbranch → Push</div></div><div><strong>Im eigenen Werkzeug</strong><div class="detail">MCP / Markdown-Paket → Claude Code, Codex oder Cursor</div></div></div></div></li>
+<li><span class="number" aria-hidden="true">6</span><div><div class="row"><strong>Prüfen und mergen</strong><span class="role">Dev · QA / Mensch</span></div><div><code>/code-review</code> → menschlicher Merge</div><div class="detail">Merge Request gegen Standards und Spec prüfen</div><div class="return">Zugeordneter Merge → Spec + belegte Merge-Metadaten → Wissensbasis</div></div></li>
+<li><span class="number" aria-hidden="true">7</span><div><div class="row"><strong>Zurückschauen</strong><span class="role">PO · BA · RE · Dev · QA</span></div><div><code>/retro</code></div><div class="detail">Befunde aus dem Ablauf, Vorschläge für Standards und Arbeitsumgebung</div><div class="return">Vorschlag → menschliche Annahme → besseres Wissen für die nächste Spec</div></div></li>
+</ol>
+<div class="bottom"><div><strong>Produktversionssicht</strong> · PO und BA sehen zugeordnete Specs, Merges und Änderungen.</div><div><code>/ask</code> · Fragen an Wissen und Code, mit Quellen und optionalem Versionskontext.</div><div class="detail">Spec-Entwurf · Gemergt und veröffentlicht sind getrennte Zustände.</div></div>
+</main>
+<script>
+requestAnimationFrame(() => {
+  const overflow = document.documentElement.scrollWidth > innerWidth;
+  console.log(JSON.stringify({ steps: document.querySelectorAll('.flow > li').length, horizontalOverflow: overflow }));
+  if (overflow) console.error('Horizontal overflow');
+});
+</script>
+</body>
+</html>
