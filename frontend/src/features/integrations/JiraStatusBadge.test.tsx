@@ -60,6 +60,17 @@ describe('JiraStatusBadge', () => {
     expect(alert).toHaveTextContent('Jira nicht erreichbar: Jira antwortet mit HTTP 401');
   });
 
+  it('reports a failed status write even while the poll succeeds', async () => {
+    renderWithStatus({
+      ...healthy,
+      consecutiveFailures: 0,
+      lastError: 'Jira antwortet mit HTTP 401',
+      lastErrorAt: '2026-10-18T10:00:00Z',
+    });
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Jira antwortet mit HTTP 401');
+  });
+
   it('renders nothing when the status cannot be loaded, for example when signed out', async () => {
     const { container } = renderWithStatus('error');
 
