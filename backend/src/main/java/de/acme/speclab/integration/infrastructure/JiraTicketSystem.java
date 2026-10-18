@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -17,6 +18,8 @@ import java.util.stream.Collectors;
 @Component
 @ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "true")
 class JiraTicketSystem implements TicketSystem {
+
+    private static final Pattern TICKET_KEY = Pattern.compile("^[A-Z][A-Z0-9]+-[0-9]+$");
 
     private final JiraClient jira;
     private final JdbcClient db;
@@ -44,6 +47,8 @@ class JiraTicketSystem implements TicketSystem {
 
     @Override
     public Optional<TicketView> get(String key) {
+        // Malformed keys never reach Jira or the SQL/JQL that is built from them.
+        if (!isTicketKey(key)) return Optional.empty();
         boolean linked = isLinked(key);
         return jira.getIssue(key).map(i -> view(i, linked));
     }
@@ -71,6 +76,9 @@ class JiraTicketSystem implements TicketSystem {
 
     @Override
     public void link(String key) {
+        if (!isTicketKey(key)) {
+            throw new DomainRuleViolation("Ungültiger Ticket-Schlüssel. Erwartet wird etwas wie PROJ-123.");
+        }
         int inserted = db.sql("INSERT INTO jira_link(ticket_key) VALUES (:k) ON CONFLICT DO NOTHING")
             .param("k", key).update();
         if (inserted == 0) {
@@ -86,6 +94,10 @@ class JiraTicketSystem implements TicketSystem {
     private Set<String> linkedKeys() {
         return db.sql("SELECT ticket_key FROM jira_link").query(String.class).list()
             .stream().collect(Collectors.toSet());
+    }
+
+    private static boolean isTicketKey(String key) {
+        return key != null && TICKET_KEY.matcher(key).matches();
     }
 
     private static TicketView view(JiraIssue i, boolean linked) {

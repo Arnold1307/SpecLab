@@ -53,6 +53,19 @@ class JiraTicketSystemTest {
     }
 
     @Test
+    void malformedTicketKeyIsNotLinked() {
+        assertThatThrownBy(() -> tickets.link("PROJ-1\" OR key != \""))
+            .isInstanceOf(DomainRuleViolation.class);
+    }
+
+    @Test
+    void malformedTicketKeyNeverReachesJira() {
+        assertThat(tickets.get("PROJ-1) OR (1=1")).isEmpty();
+
+        verify(jira, never()).getIssue(anyString());
+    }
+
+    @Test
     void openListExcludesTicketsAlreadyLinked() {
         tickets.link("PROJ-201");
         when(jira.searchByJql(anyString(), anyInt())).thenReturn(List.of(
