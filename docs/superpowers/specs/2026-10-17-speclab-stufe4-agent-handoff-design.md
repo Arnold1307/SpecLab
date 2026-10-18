@@ -1,8 +1,10 @@
-# SpecLab Stufe 4 — Agent-Handoff: OpenSpec-Repo & MCP
+# SpecLab Stufe 4 — Spec-Handoff: Export & lesendes MCP
 
-**Datum:** 2026-10-17
+**Datum:** 2026-10-17 · Überarbeitet: 2026-10-18
 **Status:** Entwurf zur Prüfung durch den Owner
-**Übersicht:** [Enterprise-Adoption](./2026-10-17-speclab-stufe4-enterprise-adoption-design.md) · Welle 1 (Merge Request, MCP lesend), Welle 2 (MCP schreibend, Rückmeldung)
+**Übersicht:** [Enterprise-Adoption](./2026-10-17-speclab-stufe4-enterprise-adoption-design.md) · Maßgebliche Abgrenzung: [Spezifikationsarbeit mit lokaler Umsetzung](./2026-10-18-speclab-ki-sdlc-workflow-design.md)
+
+SpecLab liefert ausschließlich Specs und Kontext. Code entsteht lokal beim Entwickler. Die frühere Planung eines automatischen Spec-Merge-Requests wird durch Export und lesendes MCP ersetzt. Rückmeldungen werden in SpecLab von Personen erfasst oder als Repository-Ereignisse lesend übernommen.
 
 ---
 
@@ -18,34 +20,34 @@ Für Entwickler ist das der Unterschied zwischen „noch ein Tool für die Fachs
 
 ## 2. Ziele
 
-1. **Spec als Merge Request:** Nach Freigabe (Gate 1) erzeugt SpecLab einen Branch und einen Merge Request mit den OpenSpec-Dateien im Ziel-Repository des Projekts.
+1. **Spec als Export:** Nach Freigabe (Gate 1) stellt SpecLab ein versioniertes Markdown-Paket mit den OpenSpec-Dateien zum Download bereit. Der Entwickler übernimmt es bei Bedarf selbst in sein Repository.
 2. **MCP-Server:** SpecLab stellt Specs, Szenarien, Tasks, Entscheidungen und das Projekt-Glossar als MCP-Ressourcen und -Tools bereit.
-3. **Rückkanal:** Task-Status, verknüpfte MRs und Rückfragen des Agents kommen in SpecLab an und sind am Work Item sichtbar.
-4. **Spec-Drift erkennen:** Ändert sich die Spec nach dem Handoff, sieht der Entwickler das im MR, und der RE sieht, dass die Umsetzung auf einer alten Version basiert.
+3. **Rückkanal:** Manuelle Rückfragen und lesend erfasste, verknüpfte Merge Requests sind am Work Item sichtbar.
+4. **Spec-Drift erkennen:** Ändert sich die Spec nach dem Handoff, sehen Entwickler und RE in SpecLab, dass die externe Umsetzung einer älteren Version zugeordnet ist.
 
 ## 3. Nicht-Ziele
 
 - SpecLab startet oder steuert keine Coding-Agents.
 - SpecLab merged nichts und ändert keinen Anwendungscode.
+- SpecLab generiert keinen Anwendungscode oder Implementierungs-Patches, führt keine Tests aus und startet auch keine Prozesse auf dem Rechner des Entwicklers.
+- Keine Repository-Schreibzugriffe, auch nicht für Spec-Dateien, Branches, Merge Requests oder Kommentare. Keine schreibenden MCP-Tools.
 - Kein eigenes Git-Hosting.
 
 ## 4. Konzept
 
 ### 4.1 Repo-Anbindung
 
-- Echte Adapter für die bestehende `CodeRepository`-Naht: **GitLab** (REST v4) und **GitHub** (REST/GraphQL). Auswahl pro Projekt (Spec 1), Zugangsdaten über Projekt-Integrationseinstellungen (Token-Verweis, nie im Klartext in der DB).
-- Konfiguration pro Projekt: Repository, Zielbranch (z. B. `develop`), Pfad-Präfix (Standard `openspec/`), Branch-Schema (`spec/{ticket}-{slug}`), Labels.
-- Demo-Profil: `DemoRepoAdapter` bleibt, zeigt den MR aber als lokal erzeugtes Artefakt mit sichtbarem Hinweis „Demo“.
+- Lesende Anbindung für Code-Kontext und externe Merge-Metadaten, zunächst GitLab gemäß Projekt-Repo-Design. Tokens haben ausschließlich Leseberechtigungen.
+- Konfiguration pro Projekt: Repository und Referenz für den Code-Kontext; kein Schreibbranch und kein Branch-Schema für SpecLab.
+- Bestehende `CodeRepository`-Schreibaufrufe werden für den Handoff entfernt. Ein Demo-Profil darf den Download simulieren, aber keine Code-Ausführung oder Repository-Mutation als Produktfunktion anbieten.
 
 ### 4.2 Handoff-Ablauf
 
-1. Gate 1 ist erfüllt (Workflow-Engine). Ein Listener auf das bestehende Ereignis `SpecApproved` startet den Handoff.
-2. SpecLab rendert die Dateien (`OpenSpecRenderer`), ergänzt eine Kopfzeile mit Spec-Version, Freigebenden und Link, und legt Branch + MR an.
-3. Der MR-Text enthält: Zusammenfassung in Klartext, Liste der Szenarien, Tasks als Checkliste, Link zurück zu SpecLab, Hinweis auf KI-Anteile (Spec 2, Herkunft).
-4. Das Work Item zeigt „An Entwicklung übergeben — MR !123“. Der Workflow kann so konfiguriert werden, dass die Stage `IMPLEMENTATION` erst nach erfolgreichem Handoff erreicht wird.
-5. **Erneute Freigabe einer neuen Spec-Version** aktualisiert den bestehenden MR (neuer Commit) statt einen zweiten zu öffnen; der MR bekommt einen Kommentar mit dem Diff der Spec in Klartext.
-
-Optional pro Projekt: Handoff schon bei Status „Entwurf freigegeben zur Durchsicht“ als Draft-MR, damit Entwickler früh mitlesen.
+1. Gate 1 ist erfüllt. Die freigegebene Spec-Version wird für Download und lesendes MCP bereitgestellt.
+2. SpecLab rendert die Spec-Dateien (`OpenSpecRenderer`) mit Spec-Version, Freigebenden und Rückverweis. Dateien enthalten Anforderungen und Szenarien, keinen Implementierungscode.
+3. Der Entwickler lädt das Paket herunter oder liest es mit seinem lokalen Werkzeug über MCP. Er entscheidet selbst, ob und wo er die Spec-Dateien lokal ablegt und committet.
+4. Der Entwickler plant und implementiert lokal und verknüpft seinen extern erstellten Merge Request mit der verwendeten Spec-Version. SpecLab zeigt die Zuordnung an.
+5. Eine neu freigegebene Spec-Version erzeugt ein neues abrufbares Paket und einen sichtbaren Änderungshinweis in SpecLab. Frühere Pakete bleiben unverändert; ein Repository-Commit oder MR-Kommentar wird nicht ausgelöst.
 
 ### 4.3 MCP-Server
 
@@ -56,30 +58,29 @@ Optional pro Projekt: Handoff schon bei Status „Entwurf freigegeben zur Durchs
   - `speclab://projects/{key}/glossary` — Projekt-Glossar
   - `speclab://projects/{key}/decisions/{ticket}` — Entscheidungen aus dem Workshop mit Begründung
 - **Tools** (lesend, Welle 1): `search_specs(query)`, `get_spec(ticket, version?)`, `list_open_tasks(ticket)`.
-- **Tools** (schreibend, Welle 2): `update_task_status(ticket, task, status, evidence?)`, `ask_requirements_engineer(ticket, question)`. Schreibende Tools ändern nie den Inhalt einer freigegebenen Spec.
-- **Prompt** (Welle 2): `implement_spec(ticket)` — ein vorbereiteter Einstieg für Agents, der Spec, Szenarien, Glossar und Konventionen des Repos (`AGENTS.md`) zusammenführt.
+- Keine schreibenden Tools und kein `implement_spec`-Ausführungswerkzeug. MCP liefert nur vorhandene Spec-Artefakte und Kontext; der lokale Client wird ausschließlich vom Entwickler gesteuert.
 - Jeder MCP-Zugriff wird im Audit protokolliert (wer, welches Token, welche Ressource).
 
-### 4.4 Rückfragen vom Agent an den RE
+### 4.4 Rückfragen des Entwicklers an den RE
 
-- `ask_requirements_engineer` legt eine Frage am Work Item an (gleiche Struktur wie Workshop-Fragen) und benachrichtigt die RE-Rolle des Projekts (Spec 4/5).
+- Der Entwickler erfasst eine Rückfrage am Work Item (gleiche Struktur wie Workshop-Fragen). Eine automatische Übertragung lokaler Agent-Sitzungen findet nicht statt.
 - Die Antwort ist für den Agent über `get_spec` bzw. eine Ressource `.../questions` abrufbar.
 - Ändert die Antwort die Anforderung, entsteht eine neue Spec-Version mit Gate-Pflicht. Eine Antwort allein ändert nichts Freigegebenes.
 
 ### 4.5 Rückkanal aus dem Repo
 
-- Webhooks (GitLab/GitHub) für MR-Status und Commits; Fallback: Polling wie bei Jira (Phase D), damit es auch ohne öffentliche URL funktioniert.
-- Erkannte Ereignisse: MR geöffnet, Review angefordert, gemergt; Commits mit Ticket-Key; Häkchen in `tasks.md` im Branch.
+- GitLab-Webhooks für MR-Status und Commits; Fallback: Polling wie bei Jira (Phase D), damit es auch ohne öffentliche URL funktioniert.
+- Erkannte Ereignisse: extern erstellter MR geöffnet, Review angefordert, gemergt; Zuordnung zur verwendeten Spec-Version. Ereignisse lösen keine Repository-Schreibaktionen aus.
 - Anzeige im Work Item als Zeitstrahl-Einträge (bestehender `TimelineController`) und als Fortschritt „Tasks 4/9“ auf der Board-Karte.
-- **Spec-Drift:** Basiert ein MR auf Spec-Version 2, die aktuelle freigegebene Version ist 3, zeigen MR-Kommentar und Work Item eine Warnung.
+- **Spec-Drift:** Basiert ein MR auf Spec-Version 2, die aktuelle freigegebene Version ist 3, zeigt das Work Item eine Warnung. Der Entwickler aktualisiert seine lokale Grundlage selbst.
 
 ## 5. Datenmodell
 
 | Tabelle | Felder (Kern) |
 |---|---|
 | `repo_link` | `work_item_id`, `provider`, `repo`, `branch`, `mr_iid`, `mr_url`, `spec_version_id`, `state` |
-| `task_progress` | `spec_task_id`, `status` (`OPEN`, `IN_PROGRESS`, `DONE`), `source` (`MCP`, `REPO`, `MANUAL`), `evidence_url`, `updated_at` |
-| `agent_question` | `work_item_id`, `question`, `asked_via` (`MCP`), `token_id`, `answer`, `answered_by`, `answered_at` |
+| `task_progress` | `spec_task_id`, `status` (`OPEN`, `IN_PROGRESS`, `DONE`), `source` (`REPO`, `MANUAL`), `evidence_url`, `updated_at` |
+| `handoff_question` | `work_item_id`, `question`, `asked_by`, `answer`, `answered_by`, `answered_at` |
 
 ## 6. Akzeptanzkriterien
 
@@ -87,9 +88,9 @@ Optional pro Projekt: Handoff schon bei Status „Entwurf freigegeben zur Durchs
 Szenario: Handoff nach Freigabe
   Angenommen Projekt PROJ ist mit einem GitLab-Repo verbunden
   Und die Spec von PROJ-347 erfüllt Gate 1
-  Dann existiert ein Branch spec/PROJ-347-payment-retry mit openspec/changes/payment-retry/*
-  Und ein Merge Request mit Link zurück zu SpecLab
-  Und das Work Item zeigt den Merge Request
+  Dann sind die freigegebenen OpenSpec-Dateien als versioniertes Paket und über lesendes MCP abrufbar
+  Und SpecLab legt weder Branch noch Commit noch Merge Request an
+  Und es wird kein lokaler Prozess beim Entwickler gestartet
 
 Szenario: Agent liest die Spec über MCP
   Angenommen ein Entwickler hat ein API-Token für Projekt PROJ
@@ -102,25 +103,30 @@ Szenario: Kein Zugriff auf fremde Projekte
   Wenn get_spec("SECRET-1") aufgerufen wird
   Dann meldet der MCP-Server "nicht gefunden"
 
-Szenario: Rückfrage des Agents
-  Wenn ein Agent ask_requirements_engineer("PROJ-347", "Gilt der Retry auch für SEPA?") aufruft
+Szenario: Rückfrage des Entwicklers
+  Wenn der Entwickler in SpecLab fragt "Gilt der Retry auch für SEPA?"
   Dann sieht die RE-Rolle von PROJ die Frage in der Inbox
   Und nach der Antwort liefert get_spec die Antwort als offene Klärung mit Hinweis "nicht freigegeben"
 
 Szenario: Spec-Drift
   Angenommen der MR basiert auf Spec-Version 2
   Wenn Version 3 freigegeben wird
-  Dann wird der MR aktualisiert und kommentiert
-  Und das Work Item zeigt "Umsetzung basiert auf älterer Spec-Version", bis der neue Stand im Branch ist
+  Dann bleibt der externe MR unverändert
+  Und das Work Item zeigt "Umsetzung basiert auf älterer Spec-Version", bis die Zuordnung aktualisiert ist
+
+Szenario: Keine Coding- oder Schreibwerkzeuge
+  Wenn ein Client über MCP Codeerzeugung, Shell-Ausführung oder einen Repository-Schreibvorgang anfordert
+  Dann steht dafür kein Werkzeug zur Verfügung
+  Und SpecLab führt keine solche Aktion aus
 ```
 
 ## 7. Risiken
 
-- **Schreibrechte ins Repo** sind in Unternehmen heikel. Gegenmittel: minimaler Token-Umfang (nur Branches mit Präfix `spec/`, nur MRs), dokumentiert für GitLab-Projektzugriffstokens und GitHub-Apps.
+- **Veraltete Spec-Pakete:** Versions-IDs und sichtbare Drift-Hinweise zeigen, wenn die lokale Umsetzung auf einem älteren Stand basiert.
 - **Konflikte im `openspec/`-Ordner** bei parallelen Specs auf dieselbe Capability. Delta-Specs je Change vermeiden das weitgehend; Konsolidierung (`/opsx:archive`) bleibt Aufgabe des Teams.
 - **MCP ist noch jung;** Clients unterstützen OAuth unterschiedlich. Bearer-Token als Basis, OAuth als Zusatz.
 
-## 8. Offene Fragen
+## 8. Abgrenzung für die Umsetzung
 
-- GitLab oder GitHub zuerst (siehe Übersicht, offene Entscheidung 4)?
-- Soll der Archiv-Schritt (`/opsx:archive`: Delta-Specs in die Haupt-Specs übernehmen) nach dem Release automatisch als zweiter MR vorgeschlagen werden?
+- Zunächst GitLab gemäß Projekt-Repo-Design; weitere Hoster sind spätere Erweiterungen mit derselben lesenden Grenze.
+- Der Archiv-Schritt im Repository liegt beim Entwickler; eine spätere Archivfunktion in SpecLab darf nur SpecLab-interne Spec-Artefakte ändern.
