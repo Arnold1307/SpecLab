@@ -99,6 +99,7 @@ class WorkflowJiraSyncTest {
                 "lena", Instant.now(), Instant.now()
         );
 
+        when(workItems.exists("PROJ-347")).thenReturn(true);
         when(workItems.get("PROJ-347")).thenReturn(workItem);
         when(instanceRepository.findByWorkItemId(workItemId)).thenReturn(Optional.of(instance));
         when(templateRepository.findById(templateId)).thenReturn(Optional.of(template));
@@ -119,6 +120,7 @@ class WorkflowJiraSyncTest {
                 "lena", Instant.now(), Instant.now()
         );
 
+        when(workItems.exists("PROJ-347")).thenReturn(true);
         when(workItems.get("PROJ-347")).thenReturn(workItem);
         when(instanceRepository.findByWorkItemId(workItemId)).thenReturn(Optional.of(instance));
         when(templateRepository.findById(templateId)).thenReturn(Optional.of(template));

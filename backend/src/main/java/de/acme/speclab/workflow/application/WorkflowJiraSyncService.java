@@ -3,7 +3,7 @@ package de.acme.speclab.workflow.application;
 import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
 import de.acme.speclab.integration.TicketSystem;
-import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
@@ -38,6 +38,7 @@ public class WorkflowJiraSyncService {
     private final WorkflowEventRepository events;
 
     public static final String EVENT_JIRA_SYNC_FAILED = "JIRA_SYNC_FAILED";
+    public static final String EVENT_JIRA_DIVERGENCE = "JIRA_DIVERGENCE";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public WorkflowJiraSyncService(
@@ -94,6 +95,13 @@ public class WorkflowJiraSyncService {
         }
     }
 
+    private void recordDivergence(WorkflowInstance instance, String ticketKey, String jiraStatus, List<String> candidates) {
+        events.save(new WorkflowEvent(null, instance.getId(), EVENT_JIRA_DIVERGENCE, instance.getCurrentStage(), null,
+            TriggeredBy.EVENT, JSON.writeValueAsString(Map.of("ticketKey", ticketKey, "jiraStatus", jiraStatus,
+                "currentStage", String.valueOf(instance.getCurrentStage()), "candidateStages", candidates)),
+            Instant.now()));
+    }
+
     private static String failureDetails(String ticketKey, String targetStatus, Exception e) {
         String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         return JSON.writeValueAsString(Map.of("ticketKey", ticketKey, "targetStatus", targetStatus, "error", error));
@@ -106,13 +114,13 @@ public class WorkflowJiraSyncService {
     public boolean syncFromJira(String ticketKey, String newJiraStatus) {
         if (ticketKey == null || newJiraStatus == null) return false;
 
-        WorkItemView workItem;
-        try {
-            workItem = workItems.get(ticketKey);
-        } catch (NotFoundException e) {
+        // Checked before loading: a thrown NotFoundException would mark this transaction rollback-only and
+        // fail the whole poll, even though it is caught here.
+        if (!workItems.exists(ticketKey)) {
             log.warn("Cannot sync from JIRA: WorkItem {} not found", ticketKey);
             return false;
         }
+        WorkItemView workItem = workItems.get(ticketKey);
 
         WorkflowInstance instance = instanceRepository.findByWorkItemId(workItem.id()).orElse(null);
         if (instance == null) {
@@ -129,25 +137,35 @@ public class WorkflowJiraSyncService {
         WorkflowTemplateDefinition def = templateService.parse(template.getDefinition());
         List<WorkflowStage> stages = def.stages() != null ? def.stages() : List.of();
 
-        Optional<WorkflowStage> matchingStage = stages.stream()
+        List<String> candidates = stages.stream()
                 .filter(s -> s.getSyncJiraStatus() != null && s.getSyncJiraStatus().equalsIgnoreCase(newJiraStatus.trim()))
-                .findFirst();
+                .map(WorkflowStage::getId)
+                .toList();
 
-        if (matchingStage.isEmpty()) {
-            log.debug("No stage found in template {} matching JIRA status '{}'", template.getTemplateKey(), newJiraStatus);
+        // Forward-only: no match, or several stages behind one Jira status, is recorded and never guessed.
+        if (candidates.contains(instance.getCurrentStage())) {
+            log.debug("Instance {} already in a stage matching JIRA status '{}'", instance.getId(), newJiraStatus);
+            return false;
+        }
+        if (candidates.size() != 1) {
+            log.info("Divergence for ticket {}: JIRA status '{}' matches {} stages", ticketKey, newJiraStatus, candidates.size());
+            recordDivergence(instance, ticketKey, newJiraStatus, candidates);
             return false;
         }
 
-        String targetStageId = matchingStage.get().getId();
-        if (targetStageId.equals(instance.getCurrentStage())) {
-            log.debug("Instance {} already in target stage {}", instance.getId(), targetStageId);
-            return false;
-        }
+        String targetStageId = candidates.get(0);
 
         log.info("Transitioning instance {} for ticket {} from {} to {} due to JIRA status '{}'",
                 instance.getId(), ticketKey, instance.getCurrentStage(), targetStageId, newJiraStatus);
 
-        workflowService.transitionStage(instance.getId(), targetStageId, TriggeredBy.EVENT, false);
+        try {
+            workflowService.transitionStage(instance.getId(), targetStageId, TriggeredBy.EVENT, false);
+        } catch (DomainRuleViolation e) {
+            // The engine's gates decide, not the inbound poll: the refusal is recorded so it stays visible.
+            log.info("Jira status '{}' for ticket {} rejected by workflow: {}", newJiraStatus, ticketKey, e.getMessage());
+            recordDivergence(instance, ticketKey, newJiraStatus, List.of(targetStageId));
+            return false;
+        }
         return true;
     }
 }
