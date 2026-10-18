@@ -29,6 +29,7 @@ public class ApiTokenService {
             "workflow:read",
             "workflow:trigger",
             "spec:read",
+            "spec:write",
             "spec:export",
             "project:read"
     );
