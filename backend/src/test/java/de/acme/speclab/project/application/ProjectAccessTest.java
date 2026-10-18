@@ -1,8 +1,9 @@
 package de.acme.speclab.project.application;
 
+import de.acme.speclab.project.ProjectAccess;
+import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectMembership;
-import de.acme.speclab.project.domain.ProjectRole;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.NotFoundException;

@@ -1,5 +1,6 @@
 package de.acme.speclab.project.domain;
 
+import de.acme.speclab.project.ProjectRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;

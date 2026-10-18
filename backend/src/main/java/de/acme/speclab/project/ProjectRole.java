@@ -1,4 +1,4 @@
-package de.acme.speclab.project.domain;
+package de.acme.speclab.project;
 
 public enum ProjectRole {
     RE,
