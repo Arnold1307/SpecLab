@@ -5,4 +5,4 @@ import java.util.List;
 import java.util.UUID;
 public record TurnContext(UUID workItemId, String ticketKey, String title, String description, Step step,
                           List<DecisionView> decisions, List<String> areasDone, int turnIndex,
-                          String lastQuestion, String lastAnswer, String personaId) {}
+                          String lastQuestion, String lastAnswer, String personaId, UUID projectId) {}

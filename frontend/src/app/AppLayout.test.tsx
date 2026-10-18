@@ -12,6 +12,7 @@ test('Seitenleiste zeigt Arbeiten und Wissen ohne Befehlsfelder', () => {
   expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toBeInTheDocument();
   expect(screen.getByText('Arbeiten')).toBeInTheDocument();
   expect(screen.getByText('Wissen')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Wissensbasis' })).toHaveAttribute('href', '/wissen');
   expect(screen.getByRole('link', { name: /Freigaben, 2 offen/ })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Neu anlegen/ })).toHaveAttribute('href', '/neu/feature');
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

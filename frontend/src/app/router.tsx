@@ -11,6 +11,7 @@ import AskCodePage from '@/pages/AskCodePage';
 import VersionsPage from '@/pages/VersionsPage';
 import ProjectsPage from '@/pages/ProjectsPage';
 import TokensPage from '@/pages/TokensPage';
+import KnowledgePage from '@/pages/KnowledgePage';
 import WorkItemLayout from '@/pages/workitem/WorkItemLayout';
 import OverviewTab from '@/pages/workitem/OverviewTab';
 import WorkshopTab from '@/pages/workitem/WorkshopTab';
@@ -20,7 +21,6 @@ import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
 import ReleaseTab from '@/pages/workitem/ReleaseTab';
 import AuditLogPage from '@/pages/AuditLogPage';
 import ComplianceTraceTab from '@/pages/workitem/ComplianceTraceTab';
-import KnowledgePage from '@/pages/KnowledgePage';
 
 export const router = createBrowserRouter([
   {
@@ -47,11 +47,11 @@ export const router = createBrowserRouter([
       },
       { path: '/freigaben', element: <WorkflowBoardPage /> },
       { path: '/abnahmen', element: <AcceptancesPage /> },
+      { path: '/wissen', element: <KnowledgePage /> },
       { path: '/projects', element: <ProjectsPage /> },
       { path: '/tokens', element: <TokensPage /> },
       { path: '/code', element: <AskCodePage /> },
       { path: '/ask-code', element: <AskCodePage /> },
-      { path: '/wissensbasis', element: <KnowledgePage /> },
       { path: '/versionen', element: <VersionsPage /> },
       { path: '/versions', element: <VersionsPage /> },
       { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
