@@ -1,5 +1,7 @@
 package de.acme.speclab.project.application;
 
+import de.acme.speclab.persona.PersonaView;
+import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectGroupMapping;
@@ -8,6 +10,7 @@ import de.acme.speclab.project.infrastructure.ProjectGroupMappingRepository;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.Role;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,16 +33,29 @@ class ProjectServiceTest {
     @Mock ProjectRepository projects;
     @Mock ProjectMembershipRepository memberships;
     @Mock ProjectGroupMappingRepository groupMappings;
+    @Mock Personas personas;
 
     private ProjectService service;
 
     @BeforeEach
     void setUp() {
-        service = new ProjectService(projects, memberships, groupMappings);
+        service = new ProjectService(projects, memberships, groupMappings, personas);
+    }
+
+    @Test
+    void addingMembershipForUnknownPersonaIsRejectedBeforeInsert() {
+        UUID projectId = UUID.randomUUID();
+        when(personas.find("ghost")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.addOrUpdateMembership(projectId, "ghost", Set.of(ProjectRole.DEV), "MANUAL"))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Unbekannte Persona: ghost");
+        verify(memberships, never()).save(any());
     }
 
     @Test
     void createProjectAssignsCreatorAsProjectAdmin() {
+        when(personas.find("sarah")).thenReturn(Optional.of(new PersonaView("sarah", "Sarah", Role.PO, "#000000")));
         when(projects.existsByKey("PROJA")).thenReturn(false);
         when(projects.save(any(Project.class))).thenAnswer(inv -> inv.getArgument(0));
 

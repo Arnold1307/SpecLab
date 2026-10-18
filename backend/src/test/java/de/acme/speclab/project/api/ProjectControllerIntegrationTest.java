@@ -48,6 +48,37 @@ class ProjectControllerIntegrationTest {
     }
 
     @Test
+    void addingMemberWithUnknownPersonaIsRejectedNotServerError() throws Exception {
+        Cookie lenaSession = login("pc-lena");
+        Cookie lenaXsrf = xsrf();
+
+        mvc.perform(post("/api/projects")
+                .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "key": "UNKNOWNP",
+                          "name": "Unknown Persona Project",
+                          "defaultWorkflowTemplate": "standard-approval"
+                        }
+                        """))
+                .andExpect(status().isCreated());
+        Project project = projectService.findByKey("UNKNOWNP").orElseThrow();
+
+        mvc.perform(post("/api/projects/" + project.getId() + "/members")
+                .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "personaId": "does-not-exist",
+                          "roles": ["DEV"]
+                        }
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Unbekannte Persona: does-not-exist"));
+    }
+
+    @Test
     void projectLifecycleAndRbac() throws Exception {
         Cookie lenaSession = login("pc-lena");
         Cookie lenaXsrf = xsrf();
