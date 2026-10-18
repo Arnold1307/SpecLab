@@ -9,6 +9,7 @@ public interface WorkItems {
     boolean exists(String key);
     WorkItemView getById(UUID id);
     List<WorkItemView> all();
+    List<WorkItemView> findByProjectId(UUID projectId);
     List<TransitionView> transitions(UUID workItemId);
     void updateStageHint(UUID workItemId, String hint);
 }
