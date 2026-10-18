@@ -9,7 +9,8 @@ export function JiraStatusBadge() {
 
   if (!data?.enabled) return null;
 
-  if (data.consecutiveFailures === 0) {
+  // Poll failures and failed status writes both show here; the next successful poll clears them.
+  if (data.consecutiveFailures === 0 && !data.lastError) {
     return <span className="text-sm text-muted-foreground">Jira aktiv</span>;
   }
 
