@@ -1,6 +1,8 @@
 package de.acme.speclab.project.api;
 
 import de.acme.speclab.persona.CurrentPersona;
+import de.acme.speclab.persona.PersonaView;
+import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.ProjectAccess;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.application.ProjectService;
@@ -24,13 +26,16 @@ public class ProjectController {
     private final ProjectService projectService;
     private final ProjectAccess projectAccess;
     private final CurrentPersona currentPersona;
+    private final Personas personas;
 
     public ProjectController(ProjectService projectService,
                              ProjectAccess projectAccess,
-                             CurrentPersona currentPersona) {
+                             CurrentPersona currentPersona,
+                             Personas personas) {
         this.projectService = projectService;
         this.projectAccess = projectAccess;
         this.currentPersona = currentPersona;
+        this.personas = personas;
     }
 
     public record ProjectView(UUID id, String key, String name, String description,
@@ -53,10 +58,13 @@ public class ProjectController {
     }
 
     public record CreateProjectRequest(String key, String name, String description, String defaultWorkflowTemplate) {}
-    public record MemberRequest(String personaId, Set<ProjectRole> roles) {}
-    public record ProjectMembershipView(UUID projectId, String personaId, Set<ProjectRole> roles, String source) {
-        public static ProjectMembershipView of(ProjectMembership m) {
-            return new ProjectMembershipView(m.getProjectId(), m.getPersonaId(), m.getRoles(), m.getSource());
+    /** Either {@code personaId} (existing persona) or {@code name} + {@code email} must be given. */
+    public record MemberRequest(String personaId, String name, String email, Set<ProjectRole> roles) {}
+    public record ProjectMembershipView(UUID projectId, String personaId, String personaName, String email,
+                                        Set<ProjectRole> roles, String source) {
+        public static ProjectMembershipView of(ProjectMembership m, String personaName, String email) {
+            return new ProjectMembershipView(m.getProjectId(), m.getPersonaId(), personaName, email,
+                    m.getRoles(), m.getSource());
         }
     }
     public record MappingRequest(String idpGroup, Set<ProjectRole> roles) {}
@@ -105,14 +113,20 @@ public class ProjectController {
     public List<ProjectMembershipView> getMembers(@PathVariable UUID id, Authentication auth) {
         verifyReadAccess(id, auth);
         return projectService.getMemberships(id).stream()
-                .map(ProjectMembershipView::of)
+                .map(m -> ProjectMembershipView.of(m,
+                        personas.find(m.getPersonaId()).map(PersonaView::name).orElse(null),
+                        personas.emailOf(m.getPersonaId()).orElse(null)))
                 .toList();
     }
 
     @PostMapping("/{id}/members")
     public void addOrUpdateMember(@PathVariable UUID id, @RequestBody MemberRequest req, Authentication auth) {
         verifyProjectAdmin(id, auth);
-        projectService.addOrUpdateMembership(id, req.personaId(), req.roles(), "MANUAL");
+        if (req.personaId() != null && !req.personaId().isBlank()) {
+            projectService.addOrUpdateMembership(id, req.personaId(), req.roles(), "MANUAL");
+        } else {
+            projectService.addMemberByContact(id, req.name(), req.email(), req.roles());
+        }
     }
 
     @DeleteMapping("/{id}/members/{personaId}")

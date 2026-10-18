@@ -58,15 +58,15 @@ export async function getProjectMembers(id: string): Promise<ProjectMembershipVi
   return handleResponse<ProjectMembershipView[]>(res);
 }
 
-export async function addOrUpdateProjectMember(
+/** Adds a member by name and e-mail (an existing persona with that e-mail is reused). */
+export async function addProjectMemberByContact(
   id: string,
-  personaId: string,
-  roles: ProjectRole[],
+  member: { name: string; email: string; roles: ProjectRole[] },
 ): Promise<void> {
   const res = await apiFetch(`/api/projects/${id}/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ personaId, roles }),
+    body: JSON.stringify(member),
   });
   return handleResponse<void>(res);
 }
