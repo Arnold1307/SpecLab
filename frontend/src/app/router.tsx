@@ -12,6 +12,7 @@ import AskCodePage from '@/pages/AskCodePage';
 import VersionsPage from '@/pages/VersionsPage';
 import ProjectsPage from '@/pages/ProjectsPage';
 import TokensPage from '@/pages/TokensPage';
+import KnowledgePage from '@/pages/KnowledgePage';
 import WorkItemLayout from '@/pages/workitem/WorkItemLayout';
 import OverviewTab from '@/pages/workitem/OverviewTab';
 import WorkshopTab from '@/pages/workitem/WorkshopTab';
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
       },
       { path: '/freigaben', element: <WorkflowBoardPage /> },
       { path: '/abnahmen', element: <AcceptancesPage /> },
+      { path: '/wissen', element: <KnowledgePage /> },
       { path: '/projects', element: <ProjectsPage /> },
       { path: '/tokens', element: <TokensPage /> },
       { path: '/code', element: <AskCodePage /> },
