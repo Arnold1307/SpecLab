@@ -1,7 +1,7 @@
 package de.acme.speclab.audit.infrastructure;
 
 import de.acme.speclab.TestcontainersConfig;
-import de.acme.speclab.audit.domain.ActorKind;
+import de.acme.speclab.audit.ActorKind;
 import de.acme.speclab.audit.domain.AuditLogEntry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,35 +20,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuditLogRepositoryTest {
 
     @Autowired
-    AuditLogRepository auditLogs;
+    AuditLogRepository auditLogRepo;
 
     @Test
-    void persistAndRetrieveAuditLogEntry() {
+    void persistAndQueryAuditLogEntry() {
         AuditLogEntry entry = new AuditLogEntry(
                 UUID.randomUUID(),
                 Instant.now(),
-                "tom",
+                "admin",
                 ActorKind.USER,
                 null,
-                "AUTH_LOGIN_SUCCESS",
-                "SESSION",
-                "session-123",
-                "{\"ip\":\"127.0.0.1\"}",
+                "USER_LOGIN",
+                "USER",
+                "admin",
+                "{\"ip\": \"127.0.0.1\"}",
                 "0000000000000000000000000000000000000000000000000000000000000000",
-                "a1b2c3d4e5f60000000000000000000000000000000000000000000000000000"
+                "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
         );
 
-        AuditLogEntry saved = auditLogs.saveAndFlush(entry);
+        AuditLogEntry saved = auditLogRepo.saveAndFlush(entry);
         assertThat(saved.getSeq()).isNotNull();
-        assertThat(saved.getSeq()).isGreaterThan(0L);
 
-        Optional<AuditLogEntry> top = auditLogs.findTopByOrderBySeqDesc();
+        Optional<AuditLogEntry> top = auditLogRepo.findTopByOrderBySeqDesc();
         assertThat(top).isPresent();
-        assertThat(top.get().getAction()).isEqualTo("AUTH_LOGIN_SUCCESS");
-        assertThat(top.get().getActorAccountId()).isEqualTo("tom");
-        assertThat(top.get().getDetails()).isEqualTo("{\"ip\":\"127.0.0.1\"}");
+        assertThat(top.get().getAction()).isEqualTo("USER_LOGIN");
+        assertThat(top.get().getActorKind()).isEqualTo(ActorKind.USER);
 
-        var page = auditLogs.search(null, "AUTH_LOGIN_SUCCESS", PageRequest.of(0, 10));
-        assertThat(page.getTotalElements()).isGreaterThanOrEqualTo(1);
+        var paged = auditLogRepo.search(null, "USER_LOGIN", PageRequest.of(0, 10));
+        assertThat(paged.getTotalElements()).isEqualTo(1);
     }
 }

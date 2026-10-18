@@ -1,5 +1,7 @@
 package de.acme.speclab.identity.application;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.domain.ApiToken;
 import de.acme.speclab.identity.infrastructure.ApiTokenRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
@@ -11,9 +13,12 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,10 +36,17 @@ public class ApiTokenService {
     public record CreatedApiToken(ApiToken token, String rawToken) {}
 
     private final ApiTokenRepository tokens;
+    private final ApplicationEventPublisher events;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public ApiTokenService(ApiTokenRepository tokens) {
+        this(tokens, null);
+    }
+
+    @Autowired
+    public ApiTokenService(ApiTokenRepository tokens, ApplicationEventPublisher events) {
         this.tokens = tokens;
+        this.events = events;
     }
 
     @Transactional
@@ -70,6 +82,19 @@ public class ApiTokenService {
         ApiToken token = new ApiToken(UUID.randomUUID(), name.trim(), tokenHash, prefix,
                 creatorPersonaId.trim(), projectId, scopes, expiresAt);
         ApiToken saved = tokens.save(token);
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    creatorPersonaId.trim(),
+                    ActorKind.USER,
+                    projectId,
+                    "API_TOKEN_CREATED",
+                    "API_TOKEN",
+                    saved.getId().toString(),
+                    Map.of("name", saved.getName(), "prefix", saved.getPrefix(), "scopes", String.join(",", saved.getScopes()))
+            ));
+        }
+
         return new CreatedApiToken(saved, rawToken);
     }
 
@@ -109,13 +134,25 @@ public class ApiTokenService {
         }
         token.revoke();
         tokens.save(token);
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    personaId,
+                    ActorKind.USER,
+                    token.getProjectId(),
+                    "API_TOKEN_REVOKED",
+                    "API_TOKEN",
+                    token.getId().toString(),
+                    Map.of("prefix", token.getPrefix())
+            ));
+        }
     }
 
     public static String hashToken(String rawToken) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = md.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 not available", e);
         }

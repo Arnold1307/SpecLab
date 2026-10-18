@@ -1,5 +1,7 @@
 package de.acme.speclab.workflow.application;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
 import de.acme.speclab.persona.domain.Persona;
@@ -119,6 +121,23 @@ public class ApprovalService {
                     instance.getWorkItemId(), specOpt.get().id(), personaId, comment.trim()));
         } else if (decision == Decision.APPROVED && gate.met() && specOpt.isPresent()) {
             events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id()));
+        }
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    personaId,
+                    ActorKind.USER,
+                    workItem.projectId(),
+                    "GATE_" + decision.name(),
+                    "WORK_ITEM",
+                    instance.getWorkItemId().toString(),
+                    Map.of(
+                            "stage", stage.getId(),
+                            "decision", decision.name(),
+                            "workflowInstanceId", instance.getId().toString(),
+                            "comment", comment != null ? comment.trim() : ""
+                    )
+            ));
         }
 
         return gate;

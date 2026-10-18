@@ -1,11 +1,15 @@
 package de.acme.speclab.identity.api;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.application.JitUserProvisioningService;
 import de.acme.speclab.identity.domain.AppUser;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -22,12 +26,15 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
     private final JitUserProvisioningService provisioningService;
     private final SecurityContextRepository contextRepository;
+    private final ApplicationEventPublisher events;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public OAuth2AuthenticationSuccessHandler(JitUserProvisioningService provisioningService,
-                                             SecurityContextRepository contextRepository) {
+                                             SecurityContextRepository contextRepository,
+                                             ApplicationEventPublisher events) {
         this.provisioningService = provisioningService;
         this.contextRepository = contextRepository;
+        this.events = events;
     }
 
     @Override
@@ -46,6 +53,18 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
             context.setAuthentication(newAuth);
             contextHolder.setContext(context);
             contextRepository.saveContext(context, request, response);
+
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        user.getUsername(),
+                        ActorKind.USER,
+                        null,
+                        "AUTH_LOGIN_SUCCESS",
+                        "SESSION",
+                        user.getUsername(),
+                        Map.of("authSource", "OIDC")
+                ));
+            }
         }
         response.sendRedirect("/");
     }

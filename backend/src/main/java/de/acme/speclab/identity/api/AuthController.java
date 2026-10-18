@@ -1,5 +1,7 @@
 package de.acme.speclab.identity.api;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.AuthProperties;
 import de.acme.speclab.identity.application.InvalidAccountInput;
@@ -8,7 +10,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -43,13 +47,15 @@ public class AuthController {
     private final CsrfAuthenticationStrategy csrfRotation;
     private final AuthProperties authProperties;
     private final Optional<ClientRegistrationRepository> clientRegistrations;
+    private final ApplicationEventPublisher events;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AccountService accounts, SessionRevocation revocation,
                           AuthenticationManager authenticationManager,
                           SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository,
                           AuthProperties authProperties,
-                          Optional<ClientRegistrationRepository> clientRegistrations) {
+                          Optional<ClientRegistrationRepository> clientRegistrations,
+                          ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.revocation = revocation;
         this.authenticationManager = authenticationManager;
@@ -57,6 +63,7 @@ public class AuthController {
         this.csrfRotation = new CsrfAuthenticationStrategy(csrfTokenRepository);
         this.authProperties = authProperties;
         this.clientRegistrations = clientRegistrations;
+        this.events = events;
     }
 
     public record StatusResponse(boolean accountsExist) {}
@@ -100,11 +107,33 @@ public class AuthController {
             auth = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
         } catch (AuthenticationException e) {
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        body.username() != null ? body.username() : "unknown",
+                        ActorKind.USER,
+                        null,
+                        "AUTH_LOGIN_FAILURE",
+                        "USER",
+                        body.username() != null ? body.username() : "unknown",
+                        Map.of("reason", "BAD_CREDENTIALS")
+                ));
+            }
             // Same body for unknown user, wrong password and disabled account: no account enumeration.
             throw problem(HttpStatus.UNAUTHORIZED, "Anmeldung fehlgeschlagen", "Benutzername oder Passwort ist falsch.");
         }
         SpeclabPrincipal principal = (SpeclabPrincipal) auth.getPrincipal();
         if (!authProperties.isLocalLoginEnabled() && !principal.admin()) {
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        principal.username(),
+                        ActorKind.USER,
+                        null,
+                        "AUTH_LOGIN_FAILURE",
+                        "USER",
+                        principal.username(),
+                        Map.of("reason", "LOCAL_LOGIN_DISABLED")
+                ));
+            }
             throw problem(HttpStatus.FORBIDDEN, "Lokale Anmeldung deaktiviert",
                     "Die lokale Anmeldung ist für reguläre Benutzer deaktiviert. Bitte verwende Single Sign-On.");
         }
@@ -117,6 +146,18 @@ public class AuthController {
         // so the SPA can send its next unsafe request without another round trip.
         csrfRotation.onAuthentication(auth, req, res);
         if (req.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken fresh) fresh.getToken();
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    principal.username(),
+                    ActorKind.USER,
+                    null,
+                    "AUTH_LOGIN_SUCCESS",
+                    "SESSION",
+                    principal.username(),
+                    Map.of("authSource", "LOCAL")
+            ));
+        }
         return MeResponse.of(principal);
     }
 
@@ -139,6 +180,7 @@ public class AuthController {
     public void changePassword(@AuthenticationPrincipal SpeclabPrincipal principal,
                                @RequestBody PasswordChangeRequest body, HttpServletRequest req) {
         accounts.changePassword(principal.accountId(), body.currentPassword(), body.newPassword());
+        // Revoke every other session so a stolen cookie stops working.
         revocation.revokeOthersFor(principal.accountId(), req.getSession(false).getId());
     }
 

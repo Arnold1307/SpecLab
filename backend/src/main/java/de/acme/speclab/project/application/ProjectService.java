@@ -1,5 +1,7 @@
 package de.acme.speclab.project.application;
 
+import de.acme.speclab.audit.ActorKind;
+import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.Projects;
 import de.acme.speclab.project.domain.Project;
@@ -11,6 +13,8 @@ import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +25,23 @@ public class ProjectService implements Projects {
     private final ProjectRepository projects;
     private final ProjectMembershipRepository memberships;
     private final ProjectGroupMappingRepository groupMappings;
+    private final ApplicationEventPublisher events;
 
     public ProjectService(ProjectRepository projects,
                           ProjectMembershipRepository memberships,
                           ProjectGroupMappingRepository groupMappings) {
+        this(projects, memberships, groupMappings, null);
+    }
+
+    @Autowired
+    public ProjectService(ProjectRepository projects,
+                          ProjectMembershipRepository memberships,
+                          ProjectGroupMappingRepository groupMappings,
+                          ApplicationEventPublisher events) {
         this.projects = projects;
         this.memberships = memberships;
         this.groupMappings = groupMappings;
+        this.events = events;
     }
 
     public Project createProject(String key, String name, String description,
@@ -46,6 +60,18 @@ public class ProjectService implements Projects {
         // Creator gets PROJECT_ADMIN and DEV roles by default
         addOrUpdateMembership(saved.getId(), creatorPersonaId,
                 EnumSet.of(ProjectRole.PROJECT_ADMIN, ProjectRole.DEV), "MANUAL");
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    creatorPersonaId != null ? creatorPersonaId : "system",
+                    ActorKind.USER,
+                    saved.getId(),
+                    "PROJECT_CREATED",
+                    "PROJECT",
+                    saved.getId().toString(),
+                    Map.of("key", saved.getKey(), "name", saved.getName())
+            ));
+        }
 
         return saved;
     }
@@ -96,11 +122,35 @@ public class ProjectService implements Projects {
             ProjectMembership m = new ProjectMembership(projectId, personaId, roles, source != null ? source : "MANUAL");
             memberships.save(m);
         }
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    personaId,
+                    ActorKind.USER,
+                    projectId,
+                    "PROJECT_MEMBER_UPDATED",
+                    "PROJECT_MEMBERSHIP",
+                    personaId,
+                    Map.of("roles", roles.toString(), "source", source != null ? source : "MANUAL")
+            ));
+        }
     }
 
     public void removeMembership(UUID projectId, String personaId) {
         if (projectId != null && personaId != null) {
             memberships.deleteByProjectIdAndPersonaId(projectId, personaId);
+
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        personaId,
+                        ActorKind.USER,
+                        projectId,
+                        "PROJECT_MEMBER_REMOVED",
+                        "PROJECT_MEMBERSHIP",
+                        personaId,
+                        Map.of()
+                ));
+            }
         }
     }
 
@@ -180,11 +230,35 @@ public class ProjectService implements Projects {
             ProjectGroupMapping mapping = new ProjectGroupMapping(projectId, idpGroup.trim(), roles);
             groupMappings.save(mapping);
         }
+
+        if (events != null) {
+            events.publishEvent(new AuditEvent(
+                    "system",
+                    ActorKind.SYSTEM,
+                    projectId,
+                    "PROJECT_MAPPING_UPDATED",
+                    "PROJECT_GROUP_MAPPING",
+                    idpGroup.trim(),
+                    Map.of("roles", roles.toString())
+            ));
+        }
     }
 
     public void removeGroupMapping(UUID projectId, String idpGroup) {
         if (projectId != null && idpGroup != null) {
             groupMappings.deleteByProjectIdAndIdpGroup(projectId, idpGroup.trim());
+
+            if (events != null) {
+                events.publishEvent(new AuditEvent(
+                        "system",
+                        ActorKind.SYSTEM,
+                        projectId,
+                        "PROJECT_MAPPING_REMOVED",
+                        "PROJECT_GROUP_MAPPING",
+                        idpGroup.trim(),
+                        Map.of()
+                ));
+            }
         }
     }
 

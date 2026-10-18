@@ -1,5 +1,6 @@
 package de.acme.speclab.audit.domain;
 
+import de.acme.speclab.audit.ActorKind;
 import jakarta.persistence.*;
 import org.hibernate.annotations.ColumnTransformer;
 
@@ -49,7 +50,7 @@ public class AuditLogEntry {
     @Column(name = "hash", nullable = false, length = 64)
     private String hash;
 
-    protected AuditLogEntry() {}
+    public AuditLogEntry() {}
 
     public AuditLogEntry(UUID id,
                          Instant occurredAt,
@@ -62,10 +63,10 @@ public class AuditLogEntry {
                          String details,
                          String prevHash,
                          String hash) {
-        this.id = id != null ? id : UUID.randomUUID();
-        this.occurredAt = occurredAt != null ? occurredAt : Instant.now();
+        this.id = id;
+        this.occurredAt = occurredAt;
         this.actorAccountId = actorAccountId;
-        this.actorKind = actorKind != null ? actorKind : ActorKind.SYSTEM;
+        this.actorKind = actorKind;
         this.projectId = projectId;
         this.action = action;
         this.targetType = targetType;
@@ -75,51 +76,16 @@ public class AuditLogEntry {
         this.hash = hash;
     }
 
-    public Long getSeq() {
-        return seq;
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public Instant getOccurredAt() {
-        return occurredAt;
-    }
-
-    public String getActorAccountId() {
-        return actorAccountId;
-    }
-
-    public ActorKind getActorKind() {
-        return actorKind;
-    }
-
-    public UUID getProjectId() {
-        return projectId;
-    }
-
-    public String getAction() {
-        return action;
-    }
-
-    public String getTargetType() {
-        return targetType;
-    }
-
-    public String getTargetId() {
-        return targetId;
-    }
-
-    public String getDetails() {
-        return details;
-    }
-
-    public String getPrevHash() {
-        return prevHash;
-    }
-
-    public String getHash() {
-        return hash;
-    }
+    public Long getSeq() { return seq; }
+    public UUID getId() { return id; }
+    public Instant getOccurredAt() { return occurredAt; }
+    public String getActorAccountId() { return actorAccountId; }
+    public ActorKind getActorKind() { return actorKind; }
+    public UUID getProjectId() { return projectId; }
+    public String getAction() { return action; }
+    public String getTargetType() { return targetType; }
+    public String getTargetId() { return targetId; }
+    public String getDetails() { return details; }
+    public String getPrevHash() { return prevHash; }
+    public String getHash() { return hash; }
 }

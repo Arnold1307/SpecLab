@@ -1,7 +1,7 @@
 package de.acme.speclab.audit.application;
 
 import de.acme.speclab.TestcontainersConfig;
-import de.acme.speclab.audit.domain.ActorKind;
+import de.acme.speclab.audit.ActorKind;
 import de.acme.speclab.audit.domain.AuditLogEntry;
 import de.acme.speclab.audit.infrastructure.AuditLogRepository;
 import org.junit.jupiter.api.BeforeEach;
