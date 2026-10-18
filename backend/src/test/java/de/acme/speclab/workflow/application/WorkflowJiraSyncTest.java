@@ -31,6 +31,7 @@ class WorkflowJiraSyncTest {
     @Mock private WorkflowInstanceRepository instanceRepository;
     @Mock private WorkflowTemplateRepository templateRepository;
     @Mock private WorkflowService workflowService;
+    @Mock private de.acme.speclab.workflow.infrastructure.WorkflowEventRepository eventRepository;
 
     private TemplateService templateService;
     private WorkflowJiraSyncService jiraSyncService;
@@ -63,7 +64,9 @@ class WorkflowJiraSyncTest {
                 instanceRepository,
                 templateRepository,
                 templateService,
-                workflowService
+                workflowService,
+                eventRepository,
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class)
         );
         syncListener = new WorkflowTicketSyncListener(instanceRepository, jiraSyncService);
     }
@@ -97,6 +100,7 @@ class WorkflowJiraSyncTest {
                 "lena", Instant.now(), Instant.now()
         );
 
+        when(workItems.exists("PROJ-347")).thenReturn(true);
         when(workItems.get("PROJ-347")).thenReturn(workItem);
         when(instanceRepository.findByWorkItemId(workItemId)).thenReturn(Optional.of(instance));
         when(templateRepository.findById(templateId)).thenReturn(Optional.of(template));
@@ -117,6 +121,7 @@ class WorkflowJiraSyncTest {
                 "lena", Instant.now(), Instant.now()
         );
 
+        when(workItems.exists("PROJ-347")).thenReturn(true);
         when(workItems.get("PROJ-347")).thenReturn(workItem);
         when(instanceRepository.findByWorkItemId(workItemId)).thenReturn(Optional.of(instance));
         when(templateRepository.findById(templateId)).thenReturn(Optional.of(template));

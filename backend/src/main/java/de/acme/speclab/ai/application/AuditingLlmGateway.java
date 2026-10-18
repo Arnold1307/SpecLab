@@ -51,7 +51,7 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
             Future<LlmResult<T>> f = executor.submit(call::get);
             try {
                 LlmResult<T> result = f.get(r.timeout().toMillis(), TimeUnit.MILLISECONDS);
-                audit(r, result.tokensIn(), result.tokensOut(), start, attempt == 0 ? "OK" : "RETRIED");
+                audit(r, result.tokensIn(), result.tokensOut(), start, attempt == 0 ? "OK" : "RETRIED", result.value());
                 return result.value();
             } catch (TimeoutException e) {
                 f.cancel(true);
@@ -65,13 +65,16 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
                 break;
             }
         }
-        audit(r, null, null, start, "ERROR");
+        audit(r, null, null, start, "ERROR", null);
         throw new AiUnavailableException(FRIENDLY, last);
     }
 
-    private void audit(LlmRequest r, Integer in, Integer out, long start, String status) {
+    private void audit(LlmRequest r, Integer in, Integer out, long start, String status, Object response) {
         int ms = (int) ((System.nanoTime() - start) / 1_000_000);
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        String prompt = json.writeValueAsString(java.util.Arrays.asList(r.system(), r.user()));
+        String answer = response == null ? null : response instanceof String s ? s : json.writeValueAsString(response);
         calls.save(new LlmCall(r.workItemId(), r.personaId(), r.purpose().name(),
-                backend.provider(), backend.model(), in, out, ms, status));
+                backend.provider(), backend.model(), in, out, ms, status, prompt, answer));
     }
 }

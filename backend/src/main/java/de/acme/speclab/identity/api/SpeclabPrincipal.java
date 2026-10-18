@@ -11,8 +11,11 @@ import java.util.UUID;
  * PRINCIPAL_NAME, varchar(100)) is the username, not the record's {@code toString()}.
  * Implements {@link PersonaPrincipal} so the persona module resolves {@code CurrentPersona} from it.
  */
-public record SpeclabPrincipal(UUID accountId, String username, String personaId, boolean admin)
+public record SpeclabPrincipal(UUID accountId, String username, String personaId, boolean admin, boolean auditor)
         implements Principal, PersonaPrincipal, Serializable {
+    public SpeclabPrincipal(UUID accountId, String username, String personaId, boolean admin) {
+        this(accountId, username, personaId, admin, false);
+    }
 
     @Override
     public String getName() {

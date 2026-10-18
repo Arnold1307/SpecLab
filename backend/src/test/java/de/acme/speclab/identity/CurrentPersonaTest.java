@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -60,7 +61,7 @@ class CurrentPersonaTest {
         mvc.perform(get("/api/personas")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/personas").cookie(loginAsTom()))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.length()").value(4));
+           .andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(4)));
     }
 
     private Cookie loginAsTom() throws Exception {

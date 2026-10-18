@@ -60,7 +60,7 @@ public class SpecGenerationService {
         }
         status.accept("Szenarien und Aufgaben werden gespeichert …");
         SpecDraft finalDraft = draft;
-        return tx.execute(s -> specs.applyDraft(item.id(), finalDraft));
+        return tx.execute(s -> specs.applyDraft(item.id(), finalDraft, who.id()));
     }
 
     static boolean valid(SpecDraft d) {

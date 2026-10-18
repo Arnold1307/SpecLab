@@ -7,7 +7,7 @@ export type Role = 'RE' | 'DEV' | 'QA' | 'PO';
 export type Persona = { id: string; name: string; role: Role; avatarColor: string };
 
 /** Answer of GET /api/auth/me and POST /api/auth/login. */
-type Me = { personaId: string; username: string; admin: boolean };
+type Me = { personaId: string; username: string; admin: boolean; auditor?: boolean };
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
 
@@ -16,6 +16,7 @@ type Ctx = {
   personaId: string;
   username: string;
   admin: boolean;
+  auditor?: boolean;
   /** Persona record of the signed-in user (name, role, colour). */
   persona: Persona | undefined;
   login: (username: string, password: string) => Promise<void>;
@@ -104,6 +105,7 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
     personaId: me?.personaId ?? '',
     username: me?.username ?? '',
     admin: me?.admin ?? false,
+    auditor: me?.auditor ?? false,
     persona: me ? personas.find((p) => p.id === me.personaId) : undefined,
     login,
     logout,

@@ -38,6 +38,14 @@ speclab:
     api-key-present: ${ANTHROPIC_API_KEY:}
     question-timeout: 30s
     spec-timeout: 120s
+  jira:
+    # Jira Cloud adapter (Phase D). Off by default; the demo adapter serves tickets until enabled.
+    enabled: ${SPECLAB_JIRA_ENABLED:false}
+    base-url: ${SPECLAB_JIRA_BASE_URL:}
+    email: ${SPECLAB_JIRA_EMAIL:}
+    api-token: ${SPECLAB_JIRA_API_TOKEN:}
+    project-key: ${SPECLAB_JIRA_PROJECT_KEY:}
+    poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}
 management:
   endpoints:
     web:

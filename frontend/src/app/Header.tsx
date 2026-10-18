@@ -6,6 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePersona, ROLE_LABEL } from './PersonaProvider';
 import { ThemeToggle } from './ThemeToggle';
+import { PageInfoButton } from './PageInfoButton';
+import { JiraStatusBadge } from '@/features/integrations/JiraStatusBadge';
+import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 
 export function Header() {
   const { persona, username, logout } = usePersona();
@@ -31,6 +34,7 @@ export function Header() {
 
   return (
     <header className="flex items-center gap-3 border-b border-border bg-card px-6 py-3">
+      <ProjectSwitcher />
       <form role="search" onSubmit={search} className="flex items-center gap-2">
         <Label htmlFor="quick" className="sr-only">Feature suchen</Label>
         <Input id="quick" value={q} onChange={(e) => setQ(e.target.value)} placeholder="PROJ-… öffnen" className="w-48" />
@@ -41,6 +45,8 @@ export function Header() {
             Abmelden fehlgeschlagen. Bitte erneut versuchen.
           </p>
         )}
+        <JiraStatusBadge />
+        <PageInfoButton />
         <ThemeToggle />
         <span className="text-sm text-muted-foreground">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}
