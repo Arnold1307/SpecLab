@@ -34,12 +34,13 @@ class QuestionEngineTest {
     }
 
     final FakeGateway gw = new FakeGateway();
-    final QuestionEngine engine = new QuestionEngine(gw, new WikiContextService(new FakeWiki()), new FakeWiki());
+    final QuestionEngine engine = new QuestionEngine(gw, new WikiContextService(new FakeWiki()), new FakeWiki(),
+            (projectId, maxChars) -> "");
 
     static TurnContext ctx(int turn) {
         return new TurnContext(UUID.randomUUID(), "PROJ-347", "Payment-Retry", "Zahlungen wiederholen",
                 Step.CHALLENGE, List.of(new DecisionView(OPEN_ID, "Doppelbestellung?", "Doppelbestellung?", "OPEN")),
-                List.of(), turn, "Welche Anbieter?", "Stripe", "lena");
+                List.of(), turn, "Welche Anbieter?", "Stripe", "lena", UUID.randomUUID());
     }
 
     static QuestionTurn turn(String question, List<String> choices, List<String> sources, String resolves, String area) {
