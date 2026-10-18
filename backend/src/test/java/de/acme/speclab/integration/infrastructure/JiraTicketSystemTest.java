@@ -1,0 +1,99 @@
+package de.acme.speclab.integration.infrastructure;
+
+import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.integration.JiraUnavailableException;
+import de.acme.speclab.integration.TicketDraft;
+import de.acme.speclab.integration.TicketSystem;
+import de.acme.speclab.integration.TicketView;
+import de.acme.speclab.shared.DomainRuleViolation;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+// Full context with Jira enabled; JiraClient is replaced by a mock so no test ever calls the real sandbox.
+// Context is closed afterwards, because enabling Jira removes the demo adapter for everything after it.
+@SpringBootTest
+@Import(TestcontainersConfig.class)
+@TestPropertySource(properties = {
+    "speclab.jira.enabled=true",
+    "speclab.jira.base-url=https://example.atlassian.net",
+    "speclab.jira.email=bot@example.com",
+    "speclab.jira.api-token=test-token",
+    "speclab.jira.project-key=PROJ"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class JiraTicketSystemTest {
+
+    @Autowired TicketSystem tickets;
+    @MockitoBean JiraClient jira;
+
+    @Test
+    void linkingTheSameTicketTwiceIsRejected() {
+        tickets.link("PROJ-101");
+
+        assertThatThrownBy(() -> tickets.link("PROJ-101"))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("PROJ-101");
+    }
+
+    @Test
+    void openListExcludesTicketsAlreadyLinked() {
+        tickets.link("PROJ-201");
+        when(jira.searchByJql(anyString(), anyInt())).thenReturn(List.of(
+            issue("PROJ-201", "Linked"), issue("PROJ-202", "Free")));
+
+        assertThat(tickets.listOpen(null, null, null)).extracting(TicketView::key).containsExactly("PROJ-202");
+    }
+
+    @Test
+    void creatingTicketsIsRejectedBecauseTheScopeIsLinkOnly() {
+        assertThatThrownBy(() -> tickets.create(new TicketDraft("Neu", "Story", "High", "x")))
+            .isInstanceOf(DomainRuleViolation.class);
+    }
+
+    @Test
+    void statusUpdateUsesTheTransitionThatTargetsTheStatus() {
+        when(jira.transitions("PROJ-301")).thenReturn(List.of(
+            new JiraTransition("21", "In Review"), new JiraTransition("31", "Done")));
+
+        tickets.updateStatus("PROJ-301", "Done");
+
+        verify(jira).transition("PROJ-301", "31");
+    }
+
+    @Test
+    void statusWithoutMatchingTransitionIsRejected() {
+        when(jira.transitions("PROJ-302")).thenReturn(List.of(new JiraTransition("21", "In Review")));
+
+        assertThatThrownBy(() -> tickets.updateStatus("PROJ-302", "Done"))
+            .isInstanceOf(DomainRuleViolation.class)
+            .hasMessageContaining("Done");
+    }
+
+    @Test
+    void jiraOutageDuringStatusUpdateSurfacesAsUnavailable() {
+        when(jira.transitions("PROJ-303")).thenThrow(new JiraUnavailableException("Jira ist nicht erreichbar", null));
+
+        assertThatThrownBy(() -> tickets.updateStatus("PROJ-303", "Done"))
+            .isInstanceOf(JiraUnavailableException.class);
+    }
+
+    private static JiraIssue issue(String key, String summary) {
+        return new JiraIssue(key, summary, null, "Story", "High", "To Do", Instant.now());
+    }
+}
