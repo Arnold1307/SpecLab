@@ -31,6 +31,7 @@ class WorkflowJiraSyncTest {
     @Mock private WorkflowInstanceRepository instanceRepository;
     @Mock private WorkflowTemplateRepository templateRepository;
     @Mock private WorkflowService workflowService;
+    @Mock private de.acme.speclab.workflow.infrastructure.WorkflowEventRepository eventRepository;
 
     private TemplateService templateService;
     private WorkflowJiraSyncService jiraSyncService;
@@ -63,7 +64,8 @@ class WorkflowJiraSyncTest {
                 instanceRepository,
                 templateRepository,
                 templateService,
-                workflowService
+                workflowService,
+                eventRepository
         );
         syncListener = new WorkflowTicketSyncListener(instanceRepository, jiraSyncService);
     }
