@@ -15,7 +15,7 @@ describe('TokensPage', () => {
         name: 'CI Token',
         prefix: 'slk_abc123',
         creatorPersonaId: 'tom',
-        scopes: ['work_items:read'],
+        scopes: ['spec:read'],
         createdAt: '2026-10-18T10:00:00Z',
       },
     ]);
@@ -25,7 +25,7 @@ describe('TokensPage', () => {
       name: 'New Token',
       prefix: 'slk_def456',
       creatorPersonaId: 'tom',
-      scopes: ['work_items:read'],
+      scopes: ['spec:read'],
       createdAt: '2026-10-18T11:00:00Z',
       token: 'slk_0123456789abcdef0123456789abcdef0123456789abcdef',
     });

@@ -54,6 +54,15 @@ class ApiTokenServiceTest {
     }
 
     @Test
+    void shouldAcceptSpecWriteScope() {
+        when(tokenRepository.save(any(ApiToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var created = service.createToken("Writer", "tom", null, Set.of("spec:read", "spec:write"), null);
+
+        assertThat(created.token().getScopes()).containsExactlyInAnyOrder("spec:read", "spec:write");
+    }
+
+    @Test
     void shouldStrictlyProhibitWorkflowApproveScope() {
         assertThatThrownBy(() -> service.createToken(
                 "Illegal Token",
