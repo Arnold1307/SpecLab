@@ -1,5 +1,6 @@
 package de.acme.speclab.integration.infrastructure;
 
+import de.acme.speclab.integration.JiraUnavailableException;
 import de.acme.speclab.integration.TicketDraft;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
@@ -23,9 +24,11 @@ class JiraTicketSystem implements TicketSystem {
 
     private final JiraClient jira;
     private final JdbcClient db;
+    private final JiraSyncStateRepository syncState;
     private final String projectKey;
 
-    JiraTicketSystem(JiraClient jira, JdbcClient db, JiraProperties props) {
+    JiraTicketSystem(JiraClient jira, JdbcClient db, JiraProperties props, JiraSyncStateRepository syncState) {
+        this.syncState = syncState;
         this.jira = jira;
         this.db = db;
         this.projectKey = props.projectKey();
@@ -60,6 +63,15 @@ class JiraTicketSystem implements TicketSystem {
 
     @Override
     public void updateStatus(String key, String status) {
+        try {
+            writeStatus(key, status);
+        } catch (JiraUnavailableException e) {
+            syncState.recordOutboundError(e.getMessage()); // visible in GET /api/integrations/jira/status
+            throw e;
+        }
+    }
+
+    private void writeStatus(String key, String status) {
         // Idempotent: the feature and workflow paths may both send the same status. The second write is a no-op.
         if (jira.getIssue(key).map(JiraIssue::statusName).filter(status::equals).isPresent()) {
             return;

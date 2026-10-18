@@ -69,6 +69,14 @@ class JiraProfileSwitchTest {
     }
 
     @Test
+    void settingsNeverPrintTheApiToken() {
+        var props = new JiraProperties(true, java.net.URI.create("https://example.atlassian.net"), "bot@example.com",
+            "super-secret-token", "PROJ", null, null);
+
+        assertThat(props.toString()).doesNotContain("super-secret-token").contains("PROJ");
+    }
+
+    @Test
     void enabledJiraStartsWithoutAnyRestClientBuilderBean() {
         // Regression guard: the client must build its own RestClient, or an enabled Jira link cannot start.
         new ApplicationContextRunner()

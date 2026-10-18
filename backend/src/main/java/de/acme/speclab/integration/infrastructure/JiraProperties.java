@@ -30,6 +30,14 @@ public record JiraProperties(boolean enabled, URI baseUrl, String email, String 
         }
     }
 
+    /** The record's default toString would print the API token; logs and debug output must not contain it. */
+    @Override
+    public String toString() {
+        return "JiraProperties[enabled=" + enabled + ", baseUrl=" + baseUrl + ", email=" + email
+            + ", apiToken=" + (apiToken == null || apiToken.isEmpty() ? "<leer>" : "<gesetzt>")
+            + ", projectKey=" + projectKey + ", pollInterval=" + pollInterval + "]";
+    }
+
     private static void requireText(String value, String envName) {
         if (value == null || value.isBlank()) throw missing(envName);
     }
