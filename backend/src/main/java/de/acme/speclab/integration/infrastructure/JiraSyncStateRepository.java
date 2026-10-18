@@ -55,6 +55,14 @@ public class JiraSyncStateRepository {
             .update();
     }
 
+    /** A failed status write is shown next to the poll state; it does not start a poll backoff. */
+    public void recordOutboundError(String error) {
+        db.sql("UPDATE jira_sync_state SET last_error = :e, last_error_at = :now WHERE id = 1")
+            .param("e", truncate(error))
+            .param("now", offset(Instant.now()))
+            .update();
+    }
+
     public void recordSuccess() {
         db.sql("UPDATE jira_sync_state SET consecutive_failures = 0, next_attempt_at = NULL, last_error = NULL, "
                 + "last_error_at = NULL, last_success_at = :now WHERE id = 1")
