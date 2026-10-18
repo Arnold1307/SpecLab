@@ -1,92 +1,178 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
-import { BookOpen } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { BookOpen, FileText, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useProject } from '@/app/ProjectProvider';
 import {
-  getKnowledgeDocument,
-  importKnowledgeDocuments,
-  listKnowledgeDocuments,
-  type KnowledgeEntry,
-  type KnowledgeStatus,
+  listKnowledge,
+  addKnowledgeText,
+  uploadKnowledgeFile,
+  deleteKnowledge,
+  type KnowledgeView,
 } from '@/api/knowledgeApi';
-import { usePersona } from '@/app/PersonaProvider';
-
-const STATUS_LABEL: Record<KnowledgeStatus, string> = { NEW: 'Neu', CURRENT: 'Aktuell', OUTDATED: 'Veraltet' };
-const STATUS_CLASS: Record<KnowledgeStatus, string> = {
-  NEW: 'bg-warning-bg text-warning',
-  CURRENT: 'bg-success-bg text-success',
-  OUTDATED: 'bg-danger-bg text-danger',
-};
-
-/** Dokumente, die noch nicht oder nicht mehr im Stand des Repositorys in der Wissensbasis stehen. */
-const needsImport = (entry: KnowledgeEntry) => entry.status !== 'CURRENT';
 
 export default function KnowledgePage() {
-  const { admin } = usePersona();
-  const queryClient = useQueryClient();
-  const [selected, setSelected] = useState<string | null>(null);
-  const documents = useQuery({ queryKey: ['knowledge', 'documents'], queryFn: listKnowledgeDocuments });
-  const content = useQuery({
-    queryKey: ['knowledge', 'document', selected],
-    queryFn: () => getKnowledgeDocument(selected!),
-    enabled: selected !== null,
-  });
-  const importer = useMutation({
-    mutationFn: (paths: string[]) => importKnowledgeDocuments(paths),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['knowledge'] }),
-  });
+  const { activeProject } = useProject();
+  const projectId = activeProject?.id ?? null;
+  const [sources, setSources] = useState<KnowledgeView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const entries = documents.data ?? [];
-  const selectedEntry = entries.find(entry => entry.path === selected);
-  const pendingPaths = entries.filter(needsImport).map(entry => entry.path);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  return <div className="space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><BookOpen className="size-6" aria-hidden /> Wissensbasis</h1>
-        <p className="text-sm text-muted-foreground">Markdown-Dokumente aus dem Repository. Übernommene Dokumente fließen in die Fragen an den Code ein.</p>
+  async function load(id: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      setSources(await listKnowledge(id));
+    } catch (err: any) {
+      setError(err?.detail || 'Wissensquellen konnten nicht geladen werden.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (projectId) {
+      setSources([]);
+      load(projectId);
+    }
+  }, [projectId]);
+
+  async function handleAddText(e: FormEvent) {
+    e.preventDefault();
+    if (!projectId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addKnowledgeText(projectId, { title: title.trim(), content: content.trim() });
+      setTitle('');
+      setContent('');
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Die Quelle konnte nicht gespeichert werden.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpload(e: FormEvent) {
+    e.preventDefault();
+    if (!projectId || !file) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await uploadKnowledgeFile(projectId, file);
+      setFile(null);
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Die Datei konnte nicht hochgeladen werden.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!projectId) return;
+    setError(null);
+    try {
+      await deleteKnowledge(projectId, id);
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Die Quelle konnte nicht gelöscht werden.');
+    }
+  }
+
+  if (!projectId) {
+    return (
+      <div className="p-6">
+        <h1 className="text-xl font-semibold">Wissensbasis</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Kein Projekt ausgewählt.</p>
       </div>
-      {admin && <Button disabled={importer.isPending || pendingPaths.length === 0} onClick={() => importer.mutate(pendingPaths)}>
-        {importer.isPending ? 'Übernahme läuft …' : `Alle neuen und veralteten übernehmen (${pendingPaths.length})`}
-      </Button>}
-    </header>
+    );
+  }
 
-    {importer.isSuccess && <p role="status">{importer.data.length} Dokument(e) in der Wissensbasis aktualisiert.</p>}
-    {(documents.error || importer.error || content.error) && <p role="alert">{(documents.error || importer.error || content.error)?.message}</p>}
-    {documents.isLoading && <p role="status">Dokumente werden geladen …</p>}
-    {documents.isSuccess && entries.length === 0 && <p>Im Repository wurden keine Markdown-Dateien gefunden.</p>}
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 p-6">
+      <header className="space-y-1">
+        <h1 className="flex items-center gap-2 text-xl font-semibold">
+          <BookOpen className="size-5" aria-hidden /> Wissensbasis
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Texte und Dokumente zu {activeProject?.name}. Die KI nutzt sie bei der Spec-Erstellung und bei Werkstatt-Fragen.
+        </p>
+      </header>
 
-    <div className="grid gap-5 md:grid-cols-[18rem_1fr]">
-      <ul aria-label="Repository-Dokumente" className="space-y-1">
-        {entries.map(entry => <li key={entry.path}>
-          <button type="button" aria-pressed={entry.path === selected} onClick={() => setSelected(entry.path)}
-            className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left text-sm ${entry.path === selected ? 'bg-secondary font-medium' : 'hover:bg-muted'}`}>
-            <span className="flex items-center justify-between gap-2">
-              <span className="truncate">{entry.title}</span>
-              <span className={`shrink-0 rounded-full px-2 text-xs font-semibold ${STATUS_CLASS[entry.status]}`}>{STATUS_LABEL[entry.status]}</span>
-            </span>
-            <code className="truncate text-xs text-muted-foreground">{entry.path}</code>
-          </button>
-        </li>)}
-      </ul>
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Fehler</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-      <section aria-label="Dokumentvorschau" className="min-w-0">
-        {!selectedEntry && <p className="text-muted-foreground">Ein Dokument auswählen, um es anzusehen.</p>}
-        {selectedEntry && <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <code className="break-all text-sm">{selectedEntry.path}</code>
-            {admin && needsImport(selectedEntry) && <Button disabled={importer.isPending} onClick={() => importer.mutate([selectedEntry.path])}>
-              {selectedEntry.status === 'OUTDATED' ? 'Aktualisieren' : 'In Wissensbasis übernehmen'}
-            </Button>}
-            {selectedEntry.status === 'CURRENT' && <span className="text-sm text-muted-foreground">Aktuell in der Wissensbasis</span>}
+      <section aria-labelledby="kb-new" className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <h2 id="kb-new" className="text-sm font-semibold">Text hinzufügen</h2>
+        <form onSubmit={handleAddText} className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="kb-title">Titel</Label>
+            <Input id="kb-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
           </div>
-          {content.isLoading && <p role="status">Dokument wird geladen …</p>}
-          {content.data && <article className="prose prose-sm max-w-none">
-            <ReactMarkdown>{content.data.contentMd}</ReactMarkdown>
-          </article>}
-        </>}
+          <div className="space-y-1">
+            <Label htmlFor="kb-content">Inhalt</Label>
+            <Textarea id="kb-content" rows={6} value={content} onChange={(e) => setContent(e.target.value)} />
+          </div>
+          <Button type="submit" disabled={saving || !title.trim() || !content.trim()}>
+            Text speichern
+          </Button>
+        </form>
+
+        <form onSubmit={handleUpload} className="flex flex-wrap items-end gap-3 border-t border-border pt-4">
+          <div className="space-y-1">
+            <Label htmlFor="kb-file">Datei (.md oder .txt, max. 200 KB)</Label>
+            <Input
+              id="kb-file"
+              type="file"
+              accept=".md,.txt"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={saving || !file}>
+            <Upload className="size-4" aria-hidden /> Hochladen
+          </Button>
+        </form>
+      </section>
+
+      <section aria-labelledby="kb-list" className="space-y-2">
+        <h2 id="kb-list" className="text-sm font-semibold">Quellen</h2>
+        {loading && <p className="text-sm text-muted-foreground">Lädt …</p>}
+        {!loading && sources.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Noch keine Quellen. Lege einen Text an oder lade eine Datei hoch.
+          </p>
+        )}
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {sources.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+              <FileText className="size-4 text-muted-foreground" aria-hidden />
+              <div className="flex-1">
+                <div className="text-sm font-medium">{s.title}</div>
+                <div className="text-xs text-muted-foreground">
+                  {s.kind === 'FILE' ? s.fileName : 'Text'} · {s.sizeChars} Zeichen
+                </div>
+              </div>
+              <Button variant="ghost" size="icon" aria-label={`Löschen: ${s.title}`} onClick={() => handleDelete(s.id)}>
+                <Trash2 className="size-4" aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
-  </div>;
+  );
 }

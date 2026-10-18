@@ -1,51 +1,75 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import KnowledgePage from './KnowledgePage';
 import * as knowledgeApi from '@/api/knowledgeApi';
-import { usePersona } from '@/app/PersonaProvider';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: vi.fn() }));
-
-const readme = { path: 'README.md', title: 'SpecLab – Prototyp', contentHash: 'aaaaaaaaaaaa', status: 'NEW' as const };
-const operations = { path: 'docs/08-operations.md', title: 'Betrieb', contentHash: 'bbbbbbbbbbbb', status: 'CURRENT' as const };
-
-function mount() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><KnowledgePage /></QueryClientProvider>);
-}
+vi.mock('@/app/ProjectProvider', () => ({
+  useProject: () => ({
+    activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
+  }),
+}));
 
 describe('KnowledgePage', () => {
   beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(usePersona).mockReturnValue({ admin: true } as ReturnType<typeof usePersona>);
-    vi.spyOn(knowledgeApi, 'listKnowledgeDocuments').mockResolvedValue([readme, operations]);
-    vi.spyOn(knowledgeApi, 'getKnowledgeDocument').mockResolvedValue({ ...readme, contentMd: '# SpecLab – Prototyp\n\nStart mit Docker.' });
+    vi.clearAllMocks();
   });
 
-  it('lists repository documents with their status and previews the selected one', async () => {
-    mount();
-    expect(await screen.findByRole('button', { name: /SpecLab – Prototyp/ })).toBeInTheDocument();
-    expect(screen.getByText('Neu')).toBeInTheDocument();
-    expect(screen.getByText('Aktuell')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /SpecLab – Prototyp/ }));
-    expect(await screen.findByText('Start mit Docker.')).toBeInTheDocument();
+  it('shows an empty state when the project has no sources', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+
+    render(<KnowledgePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Noch keine Quellen. Lege einen Text an oder lade eine Datei hoch.')).toBeInTheDocument();
+    });
   });
 
-  it('imports the selected document into the knowledge base', async () => {
-    const importDocs = vi.spyOn(knowledgeApi, 'importKnowledgeDocuments').mockResolvedValue([{ ...readme, status: 'CURRENT' }]);
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: /SpecLab – Prototyp/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'In Wissensbasis übernehmen' }));
-    await waitFor(() => expect(importDocs).toHaveBeenCalledWith(['README.md']));
-    expect(await screen.findByText('1 Dokument(e) in der Wissensbasis aktualisiert.')).toBeInTheDocument();
+  it('lists existing sources with their kind', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([
+      {
+        id: 'kb-1',
+        title: 'Glossar',
+        kind: 'TEXT',
+        fileName: null,
+        sizeChars: 120,
+        createdBy: 'lena',
+        createdAt: '2026-10-18T10:00:00Z',
+      },
+    ]);
+
+    render(<KnowledgePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Glossar')).toBeInTheDocument();
+      expect(screen.getByText('Text · 120 Zeichen')).toBeInTheDocument();
+    });
   });
 
-  it('offers no import to ordinary users', async () => {
-    vi.mocked(usePersona).mockReturnValue({ admin: false } as ReturnType<typeof usePersona>);
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: /SpecLab – Prototyp/ }));
-    await screen.findByText('Start mit Docker.');
-    expect(screen.queryByRole('button', { name: 'In Wissensbasis übernehmen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Alle neuen und veralteten übernehmen/ })).not.toBeInTheDocument();
+  it('saves a text source with trimmed values and only when both fields are filled', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    const add = vi.spyOn(knowledgeApi, 'addKnowledgeText').mockResolvedValue({
+      id: 'kb-2',
+      title: 'Architektur',
+      kind: 'TEXT',
+      fileName: null,
+      sizeChars: 10,
+      createdBy: 'lena',
+      createdAt: '2026-10-18T11:00:00Z',
+    });
+
+    render(<KnowledgePage />);
+
+    const save = screen.getByRole('button', { name: 'Text speichern' });
+    expect(save).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Titel'), { target: { value: ' Architektur ' } });
+    fireEvent.change(screen.getByLabelText('Inhalt'), { target: { value: ' Schichten ' } });
+    expect(save).toBeEnabled();
+
+    fireEvent.click(save);
+
+    await waitFor(() => {
+      expect(add).toHaveBeenCalledWith('proj-1', { title: 'Architektur', content: 'Schichten' });
+    });
   });
 });

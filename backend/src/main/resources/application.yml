@@ -46,10 +46,6 @@ speclab:
     api-token: ${SPECLAB_JIRA_API_TOKEN:}
     project-key: ${SPECLAB_JIRA_PROJECT_KEY:}
     poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}
-  knowledge:
-    # Wurzel des Repos, aus dem README.md, CLAUDE.md und docs/**/*.md gelesen werden. Leer = automatisch
-    # (Aufwärtssuche ab dem Arbeitsverzeichnis nach einer Datei README.md neben einem Ordner docs).
-    repo-root: ${SPECLAB_KNOWLEDGE_REPO_ROOT:}
 management:
   endpoints:
     web:
