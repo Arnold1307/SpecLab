@@ -1,6 +1,7 @@
 package de.acme.speclab.project.application;
 
 import de.acme.speclab.project.ProjectRole;
+import de.acme.speclab.project.Projects;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectGroupMapping;
 import de.acme.speclab.project.domain.ProjectMembership;
@@ -15,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-public class ProjectService {
+public class ProjectService implements Projects {
 
     private final ProjectRepository projects;
     private final ProjectMembershipRepository memberships;
@@ -34,49 +35,38 @@ public class ProjectService {
         if (key == null || key.isBlank()) {
             throw new DomainRuleViolation("Project key cannot be empty");
         }
-        String normalizedKey = key.trim().toUpperCase();
+        String normalizedKey = key.trim().toUpperCase(Locale.ROOT);
         if (projects.existsByKey(normalizedKey)) {
-            throw new DomainRuleViolation("Project key '" + normalizedKey + "' already exists");
+            throw new DomainRuleViolation("Project with key '" + normalizedKey + "' already exists");
         }
-        if (name == null || name.isBlank()) {
-            throw new DomainRuleViolation("Project name cannot be empty");
-        }
-
-        Project project = new Project(normalizedKey, name, description, defaultWorkflowTemplate);
+        Project project = new Project(UUID.randomUUID(), normalizedKey, name, description,
+                defaultWorkflowTemplate);
         Project saved = projects.save(project);
 
-        if (creatorPersonaId != null && !creatorPersonaId.isBlank()) {
-            Set<ProjectRole> creatorRoles = EnumSet.of(ProjectRole.PROJECT_ADMIN, ProjectRole.VIEWER);
-            ProjectMembership membership = new ProjectMembership(saved.getId(), creatorPersonaId, creatorRoles, "MANUAL");
-            memberships.save(membership);
-        }
+        // Creator gets PROJECT_ADMIN and DEV roles by default
+        addOrUpdateMembership(saved.getId(), creatorPersonaId,
+                EnumSet.of(ProjectRole.PROJECT_ADMIN, ProjectRole.DEV), "MANUAL");
 
         return saved;
     }
 
     @Transactional(readOnly = true)
-    public Optional<Project> findByKey(String key) {
-        if (key == null || key.isBlank()) {
-            return Optional.empty();
-        }
-        return projects.findByKey(key.trim().toUpperCase());
+    public Optional<Project> findById(UUID id) {
+        return projects.findById(id);
     }
 
     @Transactional(readOnly = true)
-    public Optional<Project> findById(UUID id) {
-        if (id == null) {
-            return Optional.empty();
-        }
-        return projects.findById(id);
+    public Optional<Project> findByKey(String key) {
+        return projects.findByKey(key != null ? key.trim().toUpperCase(Locale.ROOT) : "");
     }
 
     @Transactional(readOnly = true)
     public List<Project> listProjectsForPersona(String personaId, boolean isOrgAdmin) {
         if (isOrgAdmin) {
-            return projects.findAllByArchivedFalse();
-        }
-        if (personaId == null || personaId.isBlank()) {
-            return List.of();
+            return projects.findAll().stream()
+                    .filter(p -> !p.isArchived())
+                    .sorted(Comparator.comparing(Project::getName))
+                    .toList();
         }
         List<ProjectMembership> userMemberships = memberships.findByPersonaId(personaId);
         List<UUID> projectIds = userMemberships.stream()
@@ -128,6 +118,7 @@ public class ProjectService {
         return memberships.findByProjectIdAndPersonaId(projectId, personaId);
     }
 
+    @Override
     public void syncIdpGroups(String personaId, Set<String> idpGroups) {
         if (personaId == null || personaId.isBlank()) {
             return;
@@ -159,41 +150,42 @@ public class ProjectService {
 
         // 4. For projects that have roles from IdP groups:
         for (Map.Entry<UUID, Set<ProjectRole>> entry : rolesByProject.entrySet()) {
-            UUID projId = entry.getKey();
-            Set<ProjectRole> newRoles = entry.getValue();
+            UUID projectId = entry.getKey();
+            Set<ProjectRole> groupRoles = entry.getValue();
 
-            ProjectMembership current = existingByProject.get(projId);
+            ProjectMembership current = existingByProject.get(projectId);
             if (current != null) {
-                if (!"MANUAL".equalsIgnoreCase(current.getSource())) {
-                    current.setRoles(newRoles);
-                    current.setSource("GROUP");
+                // If membership is MANUAL, retain it, but can merge or leave manual untouched.
+                // If membership is GROUP, update roles.
+                if ("GROUP".equalsIgnoreCase(current.getSource())) {
+                    current.setRoles(groupRoles);
                     memberships.save(current);
                 }
             } else {
-                ProjectMembership m = new ProjectMembership(projId, personaId, newRoles, "GROUP");
-                memberships.save(m);
+                ProjectMembership newMembership = new ProjectMembership(projectId, personaId, groupRoles, "GROUP");
+                memberships.save(newMembership);
             }
         }
     }
 
     public void addOrUpdateGroupMapping(UUID projectId, String idpGroup, Set<ProjectRole> roles) {
         if (projectId == null || idpGroup == null || idpGroup.isBlank()) {
-            throw new DomainRuleViolation("ProjectId and idpGroup must be provided");
+            throw new DomainRuleViolation("Project ID and IdP group must not be null/blank");
         }
-        Optional<ProjectGroupMapping> existing = groupMappings.findByProjectIdAndIdpGroup(projectId, idpGroup);
+        Optional<ProjectGroupMapping> existing = groupMappings.findByProjectIdAndIdpGroup(projectId, idpGroup.trim());
         if (existing.isPresent()) {
             ProjectGroupMapping mapping = existing.get();
             mapping.setRoles(roles);
             groupMappings.save(mapping);
         } else {
-            ProjectGroupMapping mapping = new ProjectGroupMapping(projectId, idpGroup, roles);
+            ProjectGroupMapping mapping = new ProjectGroupMapping(projectId, idpGroup.trim(), roles);
             groupMappings.save(mapping);
         }
     }
 
     public void removeGroupMapping(UUID projectId, String idpGroup) {
         if (projectId != null && idpGroup != null) {
-            groupMappings.deleteByProjectIdAndIdpGroup(projectId, idpGroup);
+            groupMappings.deleteByProjectIdAndIdpGroup(projectId, idpGroup.trim());
         }
     }
 
