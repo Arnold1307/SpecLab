@@ -1,7 +1,7 @@
 # Betrieb (Operations)
 
-Dieses Dokument beschreibt den Betrieb von SpecLab mit Docker Compose: die beiden Betriebsarten, die nötigen
-Umgebungsvariablen, Daten und Backups, Health-Probes und den Betrieb hinter einem HTTPS-Proxy.
+Dieses Dokument beschreibt den Betrieb von SpecLab mit Docker Compose: die Betriebsarten, die nötigen
+Umgebungsvariablen, Daten und Backups, Health-Probes, SSO (OIDC), API-Tokens, Multi-Projekt-Betrieb und den Betrieb hinter einem HTTPS-Proxy.
 
 ## Betriebsarten
 
@@ -24,6 +24,7 @@ startet, bekommt beim Start `Detected resolved migration not applied to database
 | `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` | beim ersten Start empfohlen | Legt ein Admin-Konto an, solange kein Konto existiert. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
+| `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` | nein (Standard `true`) | Steuert die lokale Passwort-Anmeldung. Wenn `false`, ist regulären Nutzern nur SSO gestattet; Notfall-Admins können sich weiterhin lokal anmelden. |
 
 Beispiel für den ersten Produktionsstart:
 
@@ -39,6 +40,70 @@ Die Datenbank-Zugangsdaten sind derzeit fest im `docker-compose.yml` hinterlegt 
 echten Betrieb müssen sie geändert werden, bevor der Stack im Netz erreichbar ist.
 
 Der Host-Port der Datenbank (`5432`) ist nur an `127.0.0.1` gebunden.
+
+## Single Sign-On (OIDC / OAuth2)
+
+SpecLab unterstützt Unternehmens-Login via OpenID Connect (z. B. Azure AD / Entra ID, Okta, Keycloak).
+
+### OIDC Konfiguration
+
+Um einen OIDC-Provider zu aktivieren, werden die Standard-Spring-Security-Umgebungsvariablen konfiguriert:
+
+| Variable | Beispiel | Beschreibung |
+|---|---|---|
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_ID` | `speclab-client-id` | Client ID der OAuth2/OIDC App-Registrierung |
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_SECRET` | `secret...` | Client Secret |
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_SCOPE` | `openid,profile,email` | Angeforderte OIDC Scopes |
+| `SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI` | `https://login.microsoftonline.com/{tenant-id}/v2.0` | OIDC Issuer URI für Discovery (`.well-known/openid-configuration`) |
+
+### Just-in-Time (JIT) Provisioning & Gruppen-Mapping
+
+Beim ersten SSO-Login wird automatisch ein `AppUser` und eine verknüpfte `Persona` angelegt.
+Übermittelte IdP-Gruppen (`groups`-Claim im Token) werden automatisch mit den für Projekte konfigurierten `ProjectGroupMapping`-Regeln synchronisiert. Mitglieder erhalten dadurch automatisch Rollen in Projekten, ohne manuelles Hinzufügen.
+
+### Lokale Anmeldung deaktivieren
+
+Für reine SSO-Umgebungen kann die lokale Passwort-Anmeldung für reguläre Nutzer deaktiviert werden:
+
+```bash
+SPECLAB_AUTH_LOCAL_LOGIN_ENABLED=false
+```
+
+Notfall-Administratoren (`admin = true`) können sich bei Bedarf weiterhin lokal anmelden.
+
+---
+
+## API-Tokens
+
+SpecLab unterstützt persönliche und Service-API-Tokens für CI/CD-Pipelines und Agenten (`slk_...`).
+
+### Verwendung
+
+Im HTTP-Request wird der Token als Bearer-Token im `Authorization`-Header übergeben:
+
+```http
+GET /api/work-items HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+### Sicherheitsinvariante: Freigabe-Verbot
+
+> [!CAUTION]
+> **API-Tokens dürfen unter keinen Umständen Freigaben in Gateways erteilen.**
+> Der Endpunkt `/api/workflow/approve` verlangt zwingend eine aktive menschliche Benutzersitzung. Aufrufe mit API-Tokens werden serverseitig mit HTTP `403 Forbidden` / `DomainRuleViolation` abgewiesen.
+
+---
+
+## Multi-Projekt-Betrieb & Rollen
+
+SpecLab trennt Arbeitspakete, Workflows und Freigaben projektbezogen:
+
+- **Projekt-Isolation & Anti-Enumeration:** Benutzer ohne Zugriff auf ein Projekt erhalten bei Abfrage `404 Not Found` (keine Enumeration existierender Projektnamen).
+- **Projekt-Rollen (RBAC):** `PROJECT_ADMIN`, `RE`, `DEV`, `QA`, `PO`, `VIEWER`.
+- **Projektbezogene Freigaben:** Gate-Prüfungen (z. B. Product-Owner-Freigabe für Spezifikationen) prüfen die Rolle des Benutzers **in dem jeweiligen Projekt**. Ein Nutzer mit PO-Rolle in Projekt A kann keine Gateways in Projekt B genehmigen, wenn er dort nur VIEWER oder kein Mitglied ist.
+
+---
 
 ## Daten und Backup
 
@@ -59,7 +124,7 @@ Der Host-Port der Datenbank (`5432`) ist nur an `127.0.0.1` gebunden.
 ## Health und Probes
 
 | Endpunkt | Zugriff | Zweck |
-|---|---|---|\
+|---|---|---|
 | `/actuator/health/liveness` | ohne Anmeldung, nur im Container-Netz | Lebt der Prozess? |
 | `/actuator/health/readiness` | ohne Anmeldung, nur im Container-Netz | Ist das Backend bereit? Der Compose-Healthcheck nutzt diesen Endpunkt. |
 | `/actuator/metrics`, `/actuator/info` | nur Admin (Sitzung) | Betriebsdaten |
