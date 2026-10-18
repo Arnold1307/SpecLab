@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 // - WorkItem/SpecVersion-Konstruktion identisch zu ApprovalServiceTest: WorkItem.fromTicket(...)
 //   statt Konstruktor, SpecVersion(workItemId, versionNo).
 // - Persona hat nur einen protected No-Arg-Konstruktor (JPA); "new Persona(...)" aus dem Brief
-//   compiliert nicht. V2__demo_seed.sql seedet bereits lena/RE, tom/DEV, sara/QA, paul/PO für
+//   compiliert nicht. db/fixtures/V2__seed.sql seedet bereits lena/RE, tom/DEV, sara/QA, paul/PO für
 //   jede Testcontainers-Instanz -> hier per personas.findById(...) statt Neuanlage verwendet.
 // - retestRequestGoesBackToDemoDone: der Brief ruft requestRetest(...) auf, OHNE vorher accept(...)
 //   aufzurufen - aber AcceptanceService.requestRetest(...) wirft laut Brief selbst

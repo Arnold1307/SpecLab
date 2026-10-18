@@ -12,7 +12,7 @@ import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Production layout: only db/migration (schema DDL, no demo seeds). Bootstrap admin is supplied via env-style properties.
+// Production layout: only db/migration (schema DDL, no seed data). Bootstrap admin is supplied via env-style properties.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @ActiveProfiles("prod")
@@ -28,11 +28,11 @@ class ProductionFlywayMigrationTest {
     @Autowired AppUserRepository users;
 
     @Test
-    void migratesToVersion6WithoutDemoData() {
-        assertThat(jdbc.sql("select count(*) from flyway_schema_history where version = '6' and success")
+    void migratesToLatestSchemaWithoutSeedData() {
+        assertThat(jdbc.sql("select count(*) from flyway_schema_history where version = '13' and success")
             .query(Long.class).single()).isEqualTo(1L);
         assertThat(count("work_item")).isZero();
-        assertThat(count("demo_jira_ticket")).isZero();
+        assertThat(count("local_ticket")).isZero();
         assertThat(count("workflow_instances")).isZero();
     }
 

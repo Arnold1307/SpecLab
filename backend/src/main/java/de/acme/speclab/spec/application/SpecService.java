@@ -150,6 +150,22 @@ public class SpecService implements Specs {
         return renderer.render(view(v), workItems.getById(v.getWorkItemId()).changeName());
     }
 
+    /** Ticket und Spec als Text für „Code fragen“: die Fragen an den Code bekommen so denselben Kontext wie die Werkstatt. */
+    @Transactional(readOnly = true)
+    public String codeQuestionContext(UUID vid) {
+        SpecVersion v = entity(vid);
+        WorkItemView item = workItems.getById(v.getWorkItemId());
+        SpecView spec = view(v);
+        String requirements = spec.requirements().stream()
+                .map(r -> "- " + r.title() + ": " + r.text())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return "Ticket " + item.key() + ": " + item.title() + "\n" + nz(item.description()) + "\n\n"
+                + "Spec v" + spec.versionNo() + "\nWarum: " + nz(spec.why()) + "\nWas: " + nz(spec.what()) + "\n"
+                + "Anforderungen:\n" + requirements;
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
     public SpecView submit(UUID vid, boolean confirmWarnings, de.acme.speclab.persona.PersonaView who) {
         SpecVersion v = entity(vid);
         SpecVersion latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(v.getWorkItemId()).orElseThrow();

@@ -31,6 +31,7 @@ class QuestionEngineTest {
         }
         public Optional<WikiPage> get(String p, String b) { return Optional.empty(); }
         public boolean exists(String ref) { return ref.equals("openwiki/payment.md@a3f9c2"); }
+        public void upsert(WikiPage page) { throw new UnsupportedOperationException(); }
     }
 
     final FakeGateway gw = new FakeGateway();

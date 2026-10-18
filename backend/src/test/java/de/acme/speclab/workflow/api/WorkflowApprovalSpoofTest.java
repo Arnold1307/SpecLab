@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class WorkflowApprovalSpoofTest {
-    static final String PASSWORD = "tom-demo-pw-1";
+    static final String PASSWORD = "tom-test-pw-1";
     static final String TEMPLATE_KEY = "spoof-test-flow";
     static final String TEMPLATE_JSON = """
             {
@@ -81,7 +81,7 @@ class WorkflowApprovalSpoofTest {
         }
         workItem = workItems.get("PROJ-362");
         jdbc.update("""
-                INSERT INTO demo_jira_ticket (key, title, type, priority, status, description, linked, module_hint)
+                INSERT INTO local_ticket (key, title, type, priority, status, description, linked, module_hint)
                 VALUES ('PROJ-362', 'PDF-Export', 'Story', 'MEDIUM', 'To Do', 'Desc', false, 'Rechnung')
                 ON CONFLICT (key) DO UPDATE SET status = 'To Do'
                 """);

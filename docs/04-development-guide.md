@@ -27,9 +27,6 @@ cd backend
 # Run tests
 ./mvnw test
 
-# Run the application in demo mode (demo data + demo accounts, scripted AI, no API key needed)
-./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
-
 # ...or in production mode (requires a valid key, otherwise startup aborts)
 ANTHROPIC_API_KEY=sk-ant-... ./mvnw spring-boot:run
 ```
@@ -66,8 +63,7 @@ Local: http://localhost:5173
 **Verify**: Open `http://localhost:5173` in browser. The Vite dev server proxies `/api` to `http://localhost:8080`.
 
 **Log in**:
-- Demo profile: `lena`, `tom`, `sara` or `paul` with password `speclab-demo` (`lena` is admin)
-- Without demo profile: start the backend once with `SPECLAB_BOOTSTRAP_ADMIN_USERNAME`, `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` (min. 10 characters) and `SPECLAB_BOOTSTRAP_ADMIN_PERSONA`; further accounts via the admin page
+- Start the backend once with `SPECLAB_BOOTSTRAP_ADMIN_USERNAME`, `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` (min. 10 characters) and `SPECLAB_BOOTSTRAP_ADMIN_PERSONA`; further accounts via the admin page
 
 ### 4. Database Setup
 
@@ -77,7 +73,6 @@ Local: http://localhost:5173
 docker compose up -d db
 
 # Or the full stack in containers (http://localhost:8081)
-SPRING_PROFILES_ACTIVE=demo docker compose up -d --build      # demo mode
 ANTHROPIC_API_KEY=sk-ant-... docker compose up -d --build     # production mode
 ```
 
@@ -97,7 +92,7 @@ psql -h localhost -U speclab -d speclab -W
 # Stop services (data is kept)
 docker compose down
 
-# Reset database (delete all data) — also required when switching between demo and production profile
+# Reset database (delete all data)
 docker compose down -v
 ```
 
@@ -197,7 +192,7 @@ npm run api:gen
 # Validate schema against migrations
 ./backend/mvnw flyway:validate
 
-# Clean database (destructive! only possible in profile demo, clean is disabled otherwise)
+# Clean database (destructive! flyway.clean is disabled in the application)
 ./backend/mvnw flyway:clean
 
 # Info about applied migrations
@@ -438,9 +433,9 @@ cd frontend
 npm run e2e
 
 # Run specific test file
-npm run e2e -- stufe1.spec.ts
+npm run e2e -- audit.spec.ts
 
-# Against another URL (default http://localhost:8081, stack in demo mode)
+# Against another URL (default http://localhost:8081)
 SPECLAB_URL=http://localhost:5173 npm run e2e
 
 # Run in UI mode
@@ -452,13 +447,9 @@ npx playwright test --debug
 
 ### Test Fixtures
 
-Demo data comes from the `db/demo` migrations and is only available in profile `demo`.
+Backend test fixtures live in `backend/src/test/resources/db/fixtures/` (`V2__seed.sql`, `V5__workflow_seed.sql`). Flyway loads them in the test suite only, via the `spring.flyway.locations` property in `backend/pom.xml`. The application itself starts without seed data.
 
-To reset it, log in as an admin (`lena`) and use "Demo zurücksetzen" on the demo page. Via API this is
-`POST /api/demo/reset` with an admin session and CSRF header (see [API Reference](./06-api-reference.md#authentication));
-outside the demo profile the route returns `404`. The reset ends all sessions.
-
-Backend tests log in via the helpers `DemoLogin` / `AsPersona` instead of sending headers.
+Backend tests use the helper `AsPersona` to log in as a persona instead of sending headers.
 
 ## Code Quality
 
@@ -502,10 +493,9 @@ npx tsc --noEmit  # TypeScript type checking
 | Variable | Purpose |
 |----------|---------|
 | `DB_HOST` | Database host (default `localhost`, `db` in Compose) |
-| `SPRING_PROFILES_ACTIVE` | `demo` for demo data/accounts and scripted AI; empty = production |
-| `ANTHROPIC_API_KEY` | Required outside `demo` — startup aborts if missing |
-| `SPECLAB_AI_PROVIDER` | `anthropic` (default) or `scripted` (only allowed in `demo`) |
-| `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` / `_PERSONA` | First admin account in non-demo installations |
+| `ANTHROPIC_API_KEY` | Required — startup aborts if missing |
+| `SPECLAB_AI_PROVIDER` | `anthropic` (default, the only allowed value) |
+| `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` / `_PERSONA` | First admin account |
 | `SPRING_JPA_SHOW_SQL` | `true` to log SQL |
 
 ### Frontend
@@ -535,10 +525,10 @@ shell. Full list and examples: [Operations](./08-operations.md).
 - `403` on `/api/admin/**`: account is not an admin
 
 ### Issue: Backend does not start — "Produktionsbetrieb erfordert einen gültigen ANTHROPIC_API_KEY"
-**Solution**: Set `ANTHROPIC_API_KEY` or start with profile `demo`.
+**Solution**: Set `ANTHROPIC_API_KEY`.
 
-### Issue: "Detected resolved migration not applied to database"
-**Solution**: The database was created with the other profile (demo vs. production). Recreate it: `docker compose down -v`.
+### Issue: "Detected applied migration not resolved locally"
+**Solution**: The database was created by an older version that had seed migrations (Flyway versions `2`, `5`). Recreate it: `docker compose down -v`.
 
 ### Issue: Testcontainers fails to start PostgreSQL
 **Solution**:
@@ -594,7 +584,6 @@ git add src/api/schema.d.ts
 **Configuration**:
 - Mark `backend/src/main/java` as Sources Root
 - Mark `frontend/src` as Sources Root
-- Create a run configuration with active profile `demo` for local development
 
 ### VSCode
 

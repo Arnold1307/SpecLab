@@ -54,7 +54,6 @@ export type QualityCheck = S['Check'];
 export type ReviewView = S['ReviewView'];
 export type ApprovalView = S['ApprovalView'];
 export type CommentView = S['CommentView'];
-export type DemoStatus = S['DemoStatus'];
 export type Stage = NonNullable<S['WorkItemView']['stage']>;
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
 

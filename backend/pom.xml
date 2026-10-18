@@ -65,15 +65,15 @@
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
       <plugin>
-        <!-- Tests run in the production profile (no demo accounts) with a placeholder key, so AiConfig's
-             fail-fast check passes; TestcontainersConfig replaces the gateway with a scripted one. Demo-only
-             tests activate the demo profile themselves. Flyway's demo seeds are on the test classpath. -->
+        <!-- Tests run with a placeholder key, so AiConfig's fail-fast check passes; TestcontainersConfig
+             replaces the gateway with a scripted test double. Test fixtures (src/test/resources/db/fixtures)
+             are on the Flyway path next to the schema migrations. -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
             <speclab.ai.api-key-present>test-key</speclab.ai.api-key-present>
-            <spring.flyway.locations>classpath:db/migration,classpath:db/demo</spring.flyway.locations>
+            <spring.flyway.locations>classpath:db/migration,classpath:db/fixtures</spring.flyway.locations>
           </systemPropertyVariables>
         </configuration>
       </plugin>
