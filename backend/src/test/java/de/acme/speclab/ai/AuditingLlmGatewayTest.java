@@ -38,6 +38,8 @@ class AuditingLlmGatewayTest {
         verify(calls).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo("OK");
         assertThat(captor.getValue().getTokensOut()).isEqualTo(20);
+        assertThat(captor.getValue().getPromptText()).isEqualTo("[\"sys\",\"user\"]");
+        assertThat(captor.getValue().getResponseText()).isEqualTo("hallo");
     }
 
     @Test

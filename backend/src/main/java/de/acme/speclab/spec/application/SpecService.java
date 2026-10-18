@@ -26,13 +26,16 @@ public class SpecService implements Specs {
     private final SpecQualityService qualityService;
     private final de.acme.speclab.integration.CodeRepository repository;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final de.acme.speclab.persona.Personas personas;
 
     public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
                        OpenSpecRenderer renderer, SpecQualityService qualityService,
                        de.acme.speclab.integration.CodeRepository repository,
-                       org.springframework.context.ApplicationEventPublisher events) {
+                       org.springframework.context.ApplicationEventPublisher events,
+                       de.acme.speclab.persona.Personas personas) {
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
         this.renderer = renderer; this.qualityService = qualityService; this.repository = repository; this.events = events;
+        this.personas = personas;
     }
 
     // ---- Lesen ----
@@ -47,7 +50,7 @@ public class SpecService implements Specs {
     public SpecView get(UUID vid) { return view(entity(vid)); }
 
     // ---- Erzeugen (von SpecGenerationService) ----
-    SpecView applyDraft(UUID workItemId, SpecDraft draft) {
+    SpecView applyDraft(UUID workItemId, SpecDraft draft, String authorPersonaId) {
         Optional<SpecVersion> latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(workItemId);
         SpecVersion target;
         List<Scenario> manual = List.of();
@@ -64,6 +67,7 @@ public class SpecService implements Specs {
         List<Kept> kept = manual.stream().map(s -> new Kept(s.getRequirement().getTitle(), s.getTitle(), s.getGiven(),
                 s.getWhen(), s.getThen(), s.getDecisionTopics())).toList();
 
+        target.recordAuthorIfAbsent(authorPersonaId);
         target.clearGenerated();
         target.setTexts(draft.why(), draft.what(), draft.designMd());
         repo.saveAndFlush(target);
@@ -199,6 +203,18 @@ public class SpecService implements Specs {
     @Override @Transactional(readOnly = true)
     public List<SpecSummary> versionsOf(UUID workItemId) {
         return repo.findByWorkItemIdOrderByVersionNoAsc(workItemId).stream().map(SpecService::summaryOf).toList();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public List<de.acme.speclab.spec.SpecProvenance> provenanceOf(UUID workItemId) {
+        String changeName = workItems.getById(workItemId).changeName();
+        return repo.findByWorkItemIdOrderByVersionNoAsc(workItemId).stream().map(v -> {
+            String content = renderer.render(view(v), changeName).stream()
+                    .sorted(java.util.Comparator.comparing(de.acme.speclab.integration.RepoFile::path))
+                    .map(f -> "# " + f.path() + "\n" + f.content()).collect(java.util.stream.Collectors.joining("\n"));
+            String authorName = personas.find(v.getCreatedBy()).map(de.acme.speclab.persona.PersonaView::name).orElse(null);
+            return new de.acme.speclab.spec.SpecProvenance(v.getId(), v.getVersionNo(), v.getCreatedBy(), authorName, content);
+        }).toList();
     }
 
     // ---- intern ----

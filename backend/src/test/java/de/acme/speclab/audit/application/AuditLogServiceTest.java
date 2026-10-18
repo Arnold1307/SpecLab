@@ -134,4 +134,26 @@ class AuditLogServiceTest {
         assertThat(result.firstCorruptedSeq()).isEqualTo(e3.getSeq());
         assertThat(result.message()).contains("Bruch in der Hash-Kette bei Sequenz #" + e3.getSeq());
     }
+
+    @Test
+    void concurrentTransactionsMaintainOneChain() throws Exception {
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 12; i++) {
+                int index = i;
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    auditLogService.recordEvent("system", ActorKind.SYSTEM, null, "CONCURRENT", "TEST",
+                            Integer.toString(index), Map.of());
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (var future : futures) future.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        var result = auditLogService.verifyChain();
+        assertThat(result.valid()).isTrue();
+        assertThat(result.totalEntries()).isEqualTo(12);
+    }
 }

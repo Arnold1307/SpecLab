@@ -3,6 +3,7 @@ import { useWorkItem } from '@/api/hooks';
 import type { WorkItemView } from '@/api/types';
 import { StagePath } from '@/shared/StagePath';
 import { ErrorNote } from '@/shared/ErrorNote';
+import { usePersona } from '@/app/PersonaProvider';
 
 const TABS = [
   { to: '', label: 'Überblick', end: true },
@@ -11,10 +12,12 @@ const TABS = [
   { to: 'freigabe', label: 'Freigabe' },
   { to: 'abnahme', label: 'Abnahme' },
   { to: 'release', label: 'Release' },
+  { to: 'compliance', label: 'Compliance & Trace' },
 ];
 
 export default function WorkItemLayout() {
   const { key = '' } = useParams();
+  const { admin, auditor } = usePersona();
   const { data: item, error } = useWorkItem(key);
   if (error) return <ErrorNote error={error as never} />;
   if (!item) return null;
@@ -29,7 +32,7 @@ export default function WorkItemLayout() {
         <StagePath stage={item.stage} />
       </header>
       <nav aria-label="Bereiche des Features" className="flex gap-1 border-b border-border">
-        {TABS.map((t) => (
+        {TABS.filter(t => t.to !== 'compliance' || admin || auditor).map((t) => (
           <NavLink
             key={t.to}
             to={t.to}

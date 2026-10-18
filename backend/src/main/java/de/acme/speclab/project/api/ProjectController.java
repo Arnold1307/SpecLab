@@ -70,7 +70,7 @@ public class ProjectController {
     public List<ProjectView> listAccessibleProjects(Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
-        return projectService.listProjectsForPersona(personaId, isOrgAdmin).stream()
+        return projectService.listProjectsForPersona(personaId, isOrgAdmin || isAuditor(auth)).stream()
                 .map(ProjectView::of)
                 .toList();
     }
@@ -93,7 +93,7 @@ public class ProjectController {
     public ProjectDetailView getProject(@PathVariable UUID id, Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
-        projectAccess.checkAccess(id, personaId, isOrgAdmin);
+        projectAccess.checkAccess(id, personaId, isOrgAdmin || isAuditor(auth));
         Project project = projectService.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
 
@@ -160,5 +160,9 @@ public class ProjectController {
     private boolean isOrgAdmin(Authentication auth) {
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private boolean isAuditor(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_AUDITOR".equals(a.getAuthority()));
     }
 }

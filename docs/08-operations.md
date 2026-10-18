@@ -201,3 +201,41 @@ Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die den Namen
 2. Den Stufenwechsel in SpecLab auslösen und im Sandbox-Ticket den neuen Status prüfen (innerhalb des Abfrageintervalls).
 3. Den Status direkt in Jira ändern und in SpecLab prüfen (Stufe oder `JIRA_DIVERGENCE`).
 4. Den Token ungültig machen und prüfen, dass ein Fehlerlog erscheint und der Cursor nicht weiterläuft.
+
+## Audit, Compliance-Export und Retention (Stufe 4, Welle 1)
+
+Die Seite `/audit` bietet die Ereignisliste, Projekt-/Aktions-/Zeitfilter, CSV-Export und die Prüfung der SHA-256-Kette. Die Datumsfilter beziehen sich auf UTC; Ereigniszeiten werden im Browser lokal angezeigt. Admins und Auditoren dürfen diese Funktionen nutzen. Der Reiter „Compliance & Trace“ am Work Item zeigt Workshop-Fragen und Antworten, Entscheidungen, Spec-Versionen, Review-Freigaben, historische Workflow-Gate-Rollen, Stufenwechsel und Release-Nachweise. JSON enthält den Audit-Kopf-Hash und den Erzeugungszeitpunkt; Markdown lässt sich direkt herunterladen.
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /api/audit` | Seitenweise Ereignisse; `projectId`, `action`, `from`, `to`, `page`, `size` (1–100) |
+| `POST /api/audit/verify` | Kette prüfen; bei Manipulation `firstCorruptedSeq` |
+| `GET /api/audit/export/csv` | CSV mit denselben Filtern wie die Ereignisliste |
+| `GET /api/compliance/trace/{key}` | Trace als JSON |
+| `GET /api/compliance/trace/{key}/export` | Trace als Markdown-Anhang |
+
+Alle Endpunkte erfordern `ADMIN` oder `AUDITOR`. Schreibende Session-Anfragen, auch die Kettenprüfung, erfordern den üblichen CSRF-Header. API-Tokens erhalten keinen Audit-Zugriff. Autorisierte Zugriffs- und Exportanfragen werden vor der Verarbeitung als `AUDIT_ACCESS_REQUESTED` aufgezeichnet; das Ereignis bestätigt die Anfrage, nicht den erfolgreichen Download.
+
+Eine separate Auditorrolle wird durch einen Admin mit `PATCH /api/admin/users/{id}/auditor` und `{"auditor":true}` vergeben bzw. mit `false` entfernt. Ein Admin-Konto kann nicht zugleich Auditor sein. Der Rollenwechsel beendet die Sessions; bei Vergabe der Auditorrolle werden bestehende Tokens widerrufen. Nach erneuter Anmeldung sind Audit/Trace lesbar und Kettenprüfungen möglich, gewöhnliche Schreibzugriffe und Freigaben bleiben gesperrt. Auditoren sehen alle aktiven Projekte im Projektfilter.
+
+### Retention konfigurieren
+
+| Eigenschaft / Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `speclab.retention.prompt-days` / `SPECLAB_RETENTION_PROMPT_DAYS` | `90` | Prompt- und Antworttexte älter als diese Anzahl Tage bereinigen |
+| `speclab.retention.pseudonymization-enabled` / `SPECLAB_RETENTION_PSEUDONYMIZATION_ENABLED` | `true` | Pseudonymisierung deaktivierter Konten ausführen |
+| `speclab.retention.pseudonymization-days` / `SPECLAB_RETENTION_PSEUDONYMIZATION_DAYS` | `90` | Wartezeit ab Deaktivierung |
+| `speclab.retention.cron` / `SPECLAB_RETENTION_CRON` | `0 0 3 * * *` | Nächtlicher Lauf; `-` deaktiviert die automatische Ausführung |
+| `speclab.retention.zone` / `SPECLAB_RETENTION_ZONE` | `UTC` | Zeitzone des Zeitplans |
+
+Tagesfristen müssen mindestens 1 sein; ungültige Konfiguration verhindert den Start. Der LLM-Gateway speichert System-/Nutzereingaben als JSON-Array in `llm_call.prompt_text` und die Antwort in `response_text`. Die Retention ersetzt vorhandene alte Inhalte durch `[PURGED BY RETENTION POLICY]`. Modell, Provider, Tokenzahlen, Laufzeit, Zweck, Status und Zeitstempel bleiben erhalten. Bereits bereinigte Einträge werden nicht erneut gezählt. Historische Aufrufe ohne gespeicherte Texte werden übersprungen.
+
+Deaktivierte Konten erhalten `disabled_at`; eine Reaktivierung setzt den Zeitpunkt zurück. Bei bereits deaktivierten Konten beginnt die Wartefrist mit Migration V12. Nach Fristablauf heißt die zugehörige Persona `Ehemalige Person #<12-stelliger Hash>`. Die Persona-ID und Referenzen in Freigaben bleiben bestehen; Namen werden beim Lesen über die Persona aufgelöst. Dies ist eine Pseudonymisierung des Anzeigenamens, keine vollständige Löschung von Kontodaten, Kommentaren oder Freitexten.
+
+Jeder Bereinigungslauf erzeugt `RETENTION_PRUNED_LLM_CALLS` bzw. `RETENTION_PSEUDONYMIZED_PERSONAS` mit Anzahl und Frist, auch bei Anzahl 0. Datenänderung und zugehöriger Audit-Eintrag laufen in derselben Transaktion. Retention ist ein eigenes Modul, damit keine zyklische Abhängigkeit zwischen Audit und Identity entsteht. Sie ändert oder löscht keine Audit-Einträge. Bei mehreren Instanzen können mehrere Laufnachweise entstehen; die Datenoperationen sind idempotent.
+
+### Prüfumfang und Betriebsgrenzen
+
+Die Kette wird durch eine transaktionsweite PostgreSQL-Advisory-Sperre gegen parallele Schreibzugriffe geschützt, auch über mehrere Anwendungsinstanzen. Die Anwendung stellt keine Audit-Änderungs-/Löschendpunkte bereit; JPA behandelt Einträge als unveränderlich. Für produktiven Betrieb sollten Migrationen und Anwendung getrennte Datenbankrollen verwenden und `UPDATE`/`DELETE` auf `audit_log` für die Laufzeitrolle entzogen werden. Die enthaltenen Integrationstests manipulieren die Testdatenbank absichtlich direkt und prüfen die gemeldete Sequenznummer.
+
+Die Prüfung erkennt Änderungen an verketteten Ereignissen und Lücken innerhalb der vorhandenen Kette. Ein extern verankerter Kopf-Hash, Schutz gegen vollständiges Neuschreiben bzw. Abschneiden des Kettenendes, PDF-Berichte, SIEM-Anbindung und ein kompletter personenbezogener Auskunftsexport gehören zum weiterführenden Compliance-Ausbau. Neue KI-generierte Spec-Entwürfe speichern die verantwortliche Persona-ID. Trace-Berichte lösen den aktuellen Anzeigenamen auf, zeigen Inhaltsdiffs zwischen Versionen und berechnen pro Inhalt einen SHA-256-Hash. Bei historischen oder automatisch kopierten Versionen ohne erfassten Autor wird `GAP_SPEC_AUTHOR_UNKNOWN` ausgegeben; Autoren werden nicht rückwirkend geraten. Die Inhaltsdiffs vergleichen die zum Berichtszeitpunkt gespeicherten Versionen, keine einzelnen Bearbeitungsschritte innerhalb eines Entwurfs. Frühere Gate-Ereignisse ohne historische Rollen werden als Nachweislücke angezeigt; fehlende Workshop-, Spec-, Freigabe- und Release-Nachweise werden nicht als vorhanden ausgegeben.

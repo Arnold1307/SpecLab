@@ -22,7 +22,7 @@ function NavItem({ to, label, icon: Icon, count }: Item) {
 }
 
 export function Sidebar({ approvals }: { approvals: number }) {
-  const { admin } = usePersona();
+  const { admin, auditor } = usePersona();
   return (
     <nav aria-label="Hauptnavigation" className="flex h-full w-60 flex-col gap-1 border-r border-border bg-card p-3">
       <div className="mb-3 px-2 text-base font-bold">◆ SpecLab</div>
@@ -42,6 +42,7 @@ export function Sidebar({ approvals }: { approvals: number }) {
       <NavItem to="/archiv" label="Archiv" icon={Archive} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} />
       {admin && <NavItem to="/admin/users" label="Konten" icon={Users} />}
+      {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} />}
       <div className="mt-auto"><NavItem to="/demo" label="Demo & Einstellungen" icon={Settings2} /></div>
     </nav>
   );

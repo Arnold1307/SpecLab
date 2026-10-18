@@ -2,6 +2,32 @@ import type { components } from './schema';
 type S = components['schemas'];
 
 export type TicketView = S['TicketView'];
+export type AuditEntry = {
+  seq: number; id: string; occurredAt: string; actorAccountId: string;
+  actorKind: string; projectId: string | null; action: string; targetType: string;
+  targetId: string; details: string; prevHash: string; hash: string;
+};
+export type AuditVerification = {
+  valid: boolean; totalEntries: number; firstCorruptedSeq: number | null;
+  headHash: string | null; message: string | null;
+};
+export type AuditPage = { content: AuditEntry[]; totalPages: number; totalElements: number };
+export type AuditFilters = { projectId?: string; action?: string; from?: string; to?: string };
+export type ComplianceTrace = {
+  workItem: WorkItemView;
+  specVersions: { id: string; versionNo: number; status: string; createdAt: string; mergeRequestRef: string | null }[];
+  specProvenance: { specVersionId: string; versionNo: number; authorPersonaId: string | null; authorName: string | null; contentHash: string; diff: string }[];
+  transitions: { from: string; to: string; personaId: string | null; at: string }[];
+  workshopDecisions: { id: string; topic: string; text: string; status: string }[];
+  workshopTranscript: { seq: number; sender: string; content: string; personaId: string | null; personaName: string | null; createdAt: string }[];
+  approvals: { specVersionId: string; versionNo: number; approval: {
+    personaId: string; personaName: string; role: string; verdict: string; at: string;
+  } }[];
+  release: { status: string; releasedAt: string | null; deployedToProdAt: string | null; mergeCommitSha: string | null } | null;
+  auditEvents: AuditEntry[];
+  gaps: { code: string; message: string; severity: string }[];
+  auditHeadHash: string; generatedAt: string;
+};
 export type TicketDetail = S['TicketDetail'];
 export type WorkItemView = S['WorkItemView'];
 export type BoardView = S['BoardView'];
