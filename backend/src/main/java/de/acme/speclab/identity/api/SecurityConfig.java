@@ -1,6 +1,7 @@
 package de.acme.speclab.identity.api;
 
 import de.acme.speclab.identity.application.AccountService;
+import de.acme.speclab.identity.application.ApiTokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +14,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -27,6 +29,7 @@ import java.io.IOException;
  * {@link SpeclabPrincipal}. Unauthenticated {@code /api/**} calls get a 401 ProblemDetail, never a
  * redirect. CSRF uses the SPA pattern: readable {@code XSRF-TOKEN} cookie, echoed as {@code X-XSRF-TOKEN}.
  * Method security is on for {@code @PreAuthorize} on routes outside {@code /api/admin/**} (demo reset).
+ * API token authentication via {@link ApiTokenAuthenticationFilter} supports Bearer slk_ tokens.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
@@ -34,7 +37,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
-                                            CsrfTokenRepository csrfTokenRepository) throws Exception {
+                                            CsrfTokenRepository csrfTokenRepository,
+                                            ApiTokenService apiTokenService) throws Exception {
         http.authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/status", "/api/auth/login", "/api/auth/me").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
@@ -42,12 +46,19 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // Gate approval endpoints MUST NEVER be called via API tokens (fail-closed)
+                .requestMatchers("/api/features/*/workflow/approve", "/api/work-items/*/workflow/approve").hasRole("USER")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
             // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie and
             // rotates it on login.
-            .csrf(c -> c.csrfTokenRepository(csrfTokenRepository).spa())
+            .csrf(c -> c.csrfTokenRepository(csrfTokenRepository).spa()
+                .ignoringRequestMatchers(request -> {
+                    String auth = request.getHeader("Authorization");
+                    return auth != null && auth.regionMatches(true, 0, "Bearer slk_", 0, 11);
+                }))
+            .addFilterBefore(new ApiTokenAuthenticationFilter(apiTokenService), UsernamePasswordAuthenticationFilter.class)
             .securityContext(c -> c.securityContextRepository(contextRepository))
             .requestCache(c -> c.disable())
             .httpBasic(b -> b.disable())
