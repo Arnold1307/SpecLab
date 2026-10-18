@@ -11,15 +11,15 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class DemoRepoAdapter implements CodeRepository {
+public class LocalRepoAdapter implements CodeRepository {
     private final JdbcClient jdbc;
     private final JsonListConverter json = new JsonListConverter();
-    public DemoRepoAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public LocalRepoAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     @Override
     public MergeRequestRef openMergeRequest(String changeName, String title, List<RepoFile> files) {
-        int iid = jdbc.sql("SELECT nextval('demo_mr_seq')").query(Integer.class).single();
-        jdbc.sql("INSERT INTO demo_merge_request(iid, title, source_branch, target_branch, state, files, created_at)"
+        int iid = jdbc.sql("SELECT nextval('local_mr_seq')").query(Integer.class).single();
+        jdbc.sql("INSERT INTO local_merge_request(iid, title, source_branch, target_branch, state, files, created_at)"
                         + " VALUES (:i, :t, :s, 'dev', 'opened', :f::jsonb, :c)")
                 .param("i", iid).param("t", title).param("s", "spec/" + changeName)
                 .param("f", json.convertToDatabaseColumn(files.stream().map(RepoFile::path).toList()))
@@ -29,7 +29,7 @@ public class DemoRepoAdapter implements CodeRepository {
 
     @Override
     public void merge(int iid) {
-        jdbc.sql("UPDATE demo_merge_request SET state = 'merged' WHERE iid = :i").param("i", iid).update();
+        jdbc.sql("UPDATE local_merge_request SET state = 'merged' WHERE iid = :i").param("i", iid).update();
     }
 
     @Override

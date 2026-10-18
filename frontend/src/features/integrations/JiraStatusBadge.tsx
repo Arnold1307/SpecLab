@@ -1,7 +1,7 @@
 import { useJiraStatus } from '@/api/jiraStatus';
 
 /**
- * Shows the Jira link state in the header. Renders nothing while Jira is disabled (demo tickets) or when the
+ * Shows the Jira link state in the header. Renders nothing while Jira is disabled (local tickets) or when the
  * status itself cannot be loaded, for example while signed out.
  */
 export function JiraStatusBadge() {

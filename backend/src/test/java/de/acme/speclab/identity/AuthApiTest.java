@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class AuthApiTest {
-    static final String PASSWORD = "lena-demo-pw-1";
+    static final String PASSWORD = "lena-test-pw-1";
 
     @Autowired MockMvc mvc;
     @Autowired AccountService accounts;

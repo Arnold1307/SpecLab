@@ -27,7 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // Full context with Jira enabled; JiraClient is replaced by a mock so no test ever calls the real sandbox.
-// Context is closed afterwards, because enabling Jira removes the demo adapter for everything after it.
+// Context is closed afterwards, because enabling Jira removes the local adapter for everything after it.
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @TestPropertySource(properties = {

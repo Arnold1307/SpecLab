@@ -42,7 +42,7 @@ public class ScriptedLlmGateway implements LlmBackend {
 
     @Override
     public LlmResult<String> complete(LlmRequest r) {
-        return new LlmResult<>("Das ist eine vorbereitete Antwort im Demo-Modus.", 0, 0);
+        return new LlmResult<>("Das ist eine vorbereitete Antwort im Skript-Modus.", 0, 0);
     }
 
     private static String escape(String s) {

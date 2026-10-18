@@ -136,13 +136,6 @@ export const useComment = (vid: string) => useReviewMutation((v: { anchorType: s
 export const useResolveComment = () => useReviewMutation((id: string) =>
   unwrap<T.ReviewView>(api.PATCH('/api/comments/{id}/resolve', { params: { path: { id } } })));
 
-// ---- Demo ----
-export const useDemoStatus = () => useQuery({ queryKey: ['demo-status'], queryFn: () => unwrap<T.DemoStatus>(api.GET('/api/demo/status')) });
-export function useResetDemo() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: () => unwrap<void>(api.POST('/api/demo/reset')), onSuccess: () => qc.invalidateQueries() });
-}
-
 // ---- Workflow Engine & Stufe 2 ----
 export * from './workflowHooks';
 export * from './stufe2Hooks';

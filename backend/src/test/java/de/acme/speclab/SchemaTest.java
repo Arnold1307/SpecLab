@@ -17,11 +17,11 @@ class SchemaTest {
     @Test
     void germanFullTextSearchWorksOnWikiPages() {
         jdbc.sql("""
-            INSERT INTO demo_wiki_page(path, branch, title, content_md, commit_hash, updated_at)
+            INSERT INTO local_wiki_page(path, branch, title, content_md, commit_hash, updated_at)
             VALUES ('x.md','dev','Zahlungen','Der Circuit Breaker schützt Zahlungsanbieter','abc1234', now())
             """).update();
         Integer hits = jdbc.sql("""
-            SELECT count(*) FROM demo_wiki_page
+            SELECT count(*) FROM local_wiki_page
             WHERE search_vector @@ plainto_tsquery('german', 'Zahlungsanbieter schützt')
             """).query(Integer.class).single();
         assertThat(hits).isEqualTo(1);

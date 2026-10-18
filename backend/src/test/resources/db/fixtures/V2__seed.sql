@@ -38,7 +38,7 @@ INSERT INTO demo_wiki_page(path, branch, title, content_md, commit_hash, updated
   E'# Verträge\n\nVertragsdokumente werden als PDF auf Deutsch erzeugt (Template-Engine: Thymeleaf).',
   '77d0e1', now() - interval '5 days');
 
--- 22 Karten (PROJ-347 entsteht live in der Demo und macht 23)
+-- 22 Karten (PROJ-347 entsteht im Test und macht 23)
 INSERT INTO work_item(id, key, type, category, priority, title, description, change_name, stage, stage_hint, ticket_status, origin, created_by, created_at, updated_at) VALUES
  (gen_random_uuid(),'PROJ-362','FEATURE','FEATURE','MEDIUM','PDF-Export für Rechnungen','Rechnungen als PDF herunterladen.','pdf-export-rechnungen','DRAFT','Prüfen 2/6','To Do','JIRA','lena', now()-interval '3 days', now()-interval '2 hours'),
  (gen_random_uuid(),'PROJ-376','INCIDENT','BUGFIX','HIGH','Falscher Betrag bei Teilstorno','Nach Teilstorno wird der Rabatt nicht erhalten.','falscher-betrag-teilstorno','DRAFT','Spec-Entwurf v1','To Do','ACCEPTANCE','sara', now()-interval '1 day', now()-interval '5 hours'),
