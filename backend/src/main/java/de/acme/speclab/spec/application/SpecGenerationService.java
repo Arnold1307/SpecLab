@@ -3,6 +3,7 @@ package de.acme.speclab.spec.application;
 import de.acme.speclab.ai.*;
 import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
+import de.acme.speclab.shared.KnowledgeContext;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.shared.AiUnavailableException;
 import de.acme.speclab.shared.DomainRuleViolation;
@@ -25,11 +26,13 @@ public class SpecGenerationService {
     private final LlmGateway llm;
     private final SpecService specs;
     private final TransactionTemplate tx;
+    private final KnowledgeContext knowledge;
     private Duration timeout = Duration.ofSeconds(120);
 
     public SpecGenerationService(WorkItems workItems, WorkshopDecisions decisions, LlmGateway llm,
-                                 SpecService specs, TransactionTemplate tx) {
+                                 SpecService specs, TransactionTemplate tx, KnowledgeContext knowledge) {
         this.workItems = workItems; this.decisions = decisions; this.llm = llm; this.specs = specs; this.tx = tx;
+        this.knowledge = knowledge;
     }
 
     @Value("${speclab.ai.spec-timeout:120s}")
@@ -43,7 +46,9 @@ public class SpecGenerationService {
         if (decided.isEmpty()) throw new DomainRuleViolation("Bitte zuerst in der Werkstatt mindestens eine Frage beantworten.");
 
         status.accept("Anforderungen werden formuliert …");
-        String user = "<ticket>\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
+        String kb = knowledge.forProject(item.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
+        String user = (kb.isEmpty() ? "" : kb + "\n")
+                + "<ticket>\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
                 + "<entscheidungen>\n" + decided.stream().map(d -> "- " + d.topic() + ": " + d.text()).collect(Collectors.joining("\n"))
                 + "\n</entscheidungen>\n<offene_punkte>\n"
                 + all.stream().filter(d -> "OPEN".equals(d.status())).map(d -> "- " + d.text()).collect(Collectors.joining("\n"))

@@ -2,6 +2,7 @@ package de.acme.speclab.workshop.application;
 
 import de.acme.speclab.ai.*;
 import de.acme.speclab.integration.CodeWiki;
+import de.acme.speclab.shared.KnowledgeContext;
 import de.acme.speclab.integration.WikiPage;
 import de.acme.speclab.shared.AiUnavailableException;
 import de.acme.speclab.workshop.DecisionView;
@@ -18,10 +19,11 @@ public class QuestionEngine {
     private final LlmGateway llm;
     private final WikiContextService wikiContext;
     private final CodeWiki wiki;
+    private final KnowledgeContext knowledge;
     private Duration timeout = Duration.ofSeconds(30);
 
-    public QuestionEngine(LlmGateway llm, WikiContextService wikiContext, CodeWiki wiki) {
-        this.llm = llm; this.wikiContext = wikiContext; this.wiki = wiki;
+    public QuestionEngine(LlmGateway llm, WikiContextService wikiContext, CodeWiki wiki, KnowledgeContext knowledge) {
+        this.llm = llm; this.wikiContext = wikiContext; this.wiki = wiki; this.knowledge = knowledge;
     }
 
     @Value("${speclab.ai.question-timeout:30s}")
@@ -32,7 +34,8 @@ public class QuestionEngine {
         String system = ctx.step() == Step.CHALLENGE
                 ? PromptTemplates.render("challenge", Map.of("areasDone", areasText(ctx.areasDone())))
                 : PromptTemplates.render("understand", Map.of());
-        String user = userPrompt(ctx, pages);
+        String kb = knowledge.forProject(ctx.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
+        String user = (kb.isEmpty() ? "" : kb + "\n") + userPrompt(ctx, pages);
         LlmPurpose purpose = ctx.step() == Step.CHALLENGE ? LlmPurpose.WORKSHOP_CHALLENGE : LlmPurpose.WORKSHOP_UNDERSTAND;
         Map<String, String> hints = Map.of("ticketKey", ctx.ticketKey(), "step", ctx.step().name(),
                 "turnIndex", String.valueOf(ctx.turnIndex()), "lastAnswer", nz(ctx.lastAnswer()));
