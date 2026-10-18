@@ -5,6 +5,7 @@ import NewFeaturePage from '@/pages/NewFeaturePage';
 import BoardPage from '@/pages/BoardPage';
 import WorkflowBoardPage from '@/pages/WorkflowBoardPage';
 import AdminUsersPage from '@/pages/AdminUsersPage';
+import AdminSettingsPage from '@/features/settings/AdminSettingsPage';
 import DemoPage from '@/pages/DemoPage';
 import ComingSoonPage from '@/pages/ComingSoonPage';
 import AcceptancesPage from '@/pages/AcceptancesPage';
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
       { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
       { path: '/demo', element: <DemoPage /> },
       { path: '/admin/users', element: <AdminUsersPage /> },
+      { path: '/admin/settings', element: <AdminSettingsPage /> },
       { path: '/audit', element: <AuditLogPage /> },
     ],
   },
