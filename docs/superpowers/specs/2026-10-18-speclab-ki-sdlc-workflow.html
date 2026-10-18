@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpecLab · Vom Ticket zum Wissen</title>
+<title>SpecLab · Specs erstellen, lokal entwickeln</title>
 <style>
 :root { color-scheme: light dark; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); --radius: 12px; }
 * { box-sizing: border-box; }
@@ -21,24 +21,23 @@ strong { font-weight: 500; }
 .detail { margin-top: 5px; }
 code { font-family: var(--font-mono, ui-monospace, monospace); overflow-wrap: anywhere; }
 .return { margin-top: 7px; padding-left: 12px; border-left: 2px solid var(--chart-2, Highlight); }
-.paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
 .bottom { border-top: 1px solid var(--border, GrayText); padding: 14px 0; display: grid; gap: 8px; }
-@media(max-width: 480px) { .paths { grid-template-columns: 1fr; gap: 8px; } .flow > li { gap: 8px; } }
+@media(max-width: 480px) { .flow > li { gap: 8px; } }
 </style>
 </head>
 <body>
 <main id="sdlc-flow" aria-label="Geplanter SpecLab-Ablauf vom Ticket zur Wissensbasis">
-<div class="context"><span>Ticket + akzeptiertes Wissen + Code</span><span>Modell je KI-Phase: Wahl der Person</span></div>
+<div class="context"><span>SpecLab: Specs und Wissen · Code nur lesen</span><span>Entwickler: Code ausschließlich lokal</span></div>
 <ol class="flow">
 <li><span class="number" aria-hidden="true">1</span><div><div class="row"><strong>Verstehen</strong><span class="role">PO · BA · RE · Dev</span></div><div><code>/grill-me</code> · <code>/grill-with-docs</code></div><div class="detail">Fragen, empfohlene Antworten, Entscheidungen</div><div class="return">Mit docs → Wissensvorschlag → menschliche Annahme → Wissensbasis</div></div></li>
 <li><span class="number" aria-hidden="true">2</span><div><div class="row"><strong>Spec schreiben</strong><span class="role">PO · BA · RE · Dev</span></div><div><code>/to-spec</code></div><div class="detail">Anforderungen mit Quellen und expliziten Annahmen</div></div></li>
 <li><span class="number" aria-hidden="true">3</span><div><div class="row"><strong>Freigeben</strong><span class="role">Bestehende Gates</span></div><div class="detail">Freigegebene Spec-Version bleibt unveränderlich</div></div></li>
-<li><span class="number" aria-hidden="true">4</span><div><div class="row"><strong>Tickets und Plan</strong><span class="role">Dev</span></div><div><code>/to-tickets</code> → <code>/plan</code></div><div class="detail">Jira-Vorschau bestätigen · Arbeitspakete, Abhängigkeiten, Modelle</div></div></li>
-<li><span class="number" aria-hidden="true">5</span><div><div class="row"><strong>Umsetzen</strong><span class="role">Dev</span></div><div><code>/implement</code></div><div class="paths"><div><strong>In SpecLab</strong><div class="detail">Subagents → Tests → gewählter Arbeitsbranch → Push</div></div><div><strong>Im eigenen Werkzeug</strong><div class="detail">MCP / Markdown-Paket → Claude Code, Codex oder Cursor</div></div></div></div></li>
-<li><span class="number" aria-hidden="true">6</span><div><div class="row"><strong>Prüfen und mergen</strong><span class="role">Dev · QA / Mensch</span></div><div><code>/code-review</code> → menschlicher Merge</div><div class="detail">Merge Request gegen Standards und Spec prüfen</div><div class="return">Zugeordneter Merge → Spec + belegte Merge-Metadaten → Wissensbasis</div></div></li>
-<li><span class="number" aria-hidden="true">7</span><div><div class="row"><strong>Zurückschauen</strong><span class="role">PO · BA · RE · Dev · QA</span></div><div><code>/retro</code></div><div class="detail">Befunde aus dem Ablauf, Vorschläge für Standards und Arbeitsumgebung</div><div class="return">Vorschlag → menschliche Annahme → besseres Wissen für die nächste Spec</div></div></li>
+<li><span class="number" aria-hidden="true">4</span><div><div class="row"><strong>Spec übergeben</strong><span class="role">SpecLab → Entwickler</span></div><div><code>/to-tickets</code> · Markdown-Export / lesendes MCP</div><div class="detail">Freigegebene Spec, Szenarien, Entscheidungen und Quellen</div></div></li>
+<li><span class="number" aria-hidden="true">5</span><div><div class="row"><strong>Lokal entwickeln</strong><span class="role">Außerhalb von SpecLab</span></div><div class="detail">Entwickler plant, schreibt Code und führt Tests sowie Code-Review in seinem eigenen Werkzeug aus.</div><div class="detail">Eigene lokale Werkzeuge, z. B. Claude Code, Codex oder Cursor</div></div></li>
+<li><span class="number" aria-hidden="true">6</span><div><div class="row"><strong>Änderungen bereitstellen</strong><span class="role">Außerhalb von SpecLab</span></div><div class="detail">Entwickler erstellt Commit, Push und Merge Request · Mensch mergt</div><div class="return">SpecLab liest den zugeordneten Merge → Spec + belegte Metadaten → Wissensbasis</div></div></li>
+<li><span class="number" aria-hidden="true">7</span><div><div class="row"><strong>Specs verbessern</strong><span class="role">PO · BA · RE · Dev · QA</span></div><div><code>/retro</code></div><div class="detail">Spec-Lücken, Rückfragen und externe Nachweise auswerten</div><div class="return">Vorschlag → menschliche Annahme → besseres Wissen für die nächste Spec</div></div></li>
 </ol>
-<div class="bottom"><div><strong>Produktversionssicht</strong> · PO und BA sehen zugeordnete Specs, Merges und Änderungen.</div><div><code>/ask</code> · Fragen an Wissen und Code, mit Quellen und optionalem Versionskontext.</div><div class="detail">Spec-Entwurf · Gemergt und veröffentlicht sind getrennte Zustände.</div></div>
+<div class="bottom"><div><strong>Produktversionssicht</strong> · PO und BA sehen zugeordnete Specs, Merges und Änderungen.</div><div><code>/ask</code> · Fragen an Wissen und Code, mit Quellen und optionalem Versionskontext.</div><div class="detail">SpecLab erzeugt keinen Anwendungscode, startet keine Coding-Agenten und schreibt nicht ins Repository.</div></div>
 </main>
 <script>
 requestAnimationFrame(() => {
