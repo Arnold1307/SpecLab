@@ -55,6 +55,10 @@ class JiraTicketSystem implements TicketSystem {
 
     @Override
     public void updateStatus(String key, String status) {
+        // Idempotent: the feature and workflow paths may both send the same status. The second write is a no-op.
+        if (jira.getIssue(key).map(JiraIssue::statusName).filter(status::equals).isPresent()) {
+            return;
+        }
         // Transitions are read per call; the poll interval keeps this cheap, so no cache.
         String transitionId = jira.transitions(key).stream()
             .filter(t -> t.toStatusName().equals(status))
