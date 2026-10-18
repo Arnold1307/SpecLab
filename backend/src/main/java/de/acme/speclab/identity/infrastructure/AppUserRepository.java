@@ -11,4 +11,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     boolean existsByUsername(String username);
     boolean existsByPersonaId(String personaId);
     long countByAdminTrueAndEnabledTrue();
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from AppUser u where u.enabled = false and u.disabledAt < :threshold")
+    java.util.List<AppUser> findDepartedForPrivacy(@org.springframework.data.repository.query.Param("threshold") java.time.Instant threshold);
 }

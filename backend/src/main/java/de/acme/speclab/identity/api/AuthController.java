@@ -68,8 +68,8 @@ public class AuthController {
 
     public record StatusResponse(boolean accountsExist) {}
     public record LoginRequest(String username, String password) {}
-    public record MeResponse(String personaId, String username, boolean admin) {
-        static MeResponse of(SpeclabPrincipal p) { return new MeResponse(p.personaId(), p.username(), p.admin()); }
+    public record MeResponse(String personaId, String username, boolean admin, boolean auditor) {
+        static MeResponse of(SpeclabPrincipal p) { return new MeResponse(p.personaId(), p.username(), p.admin(), p.auditor()); }
     }
     public record SsoProviderView(String id, String name, String loginUrl) {}
     public record SsoStatusResponse(boolean localLoginEnabled, List<SsoProviderView> providers) {}
@@ -109,12 +109,12 @@ public class AuthController {
         } catch (AuthenticationException e) {
             if (events != null) {
                 events.publishEvent(new AuditEvent(
-                        body.username() != null ? body.username() : "unknown",
+                        "anonymous",
                         ActorKind.USER,
                         null,
                         "AUTH_LOGIN_FAILURE",
                         "USER",
-                        body.username() != null ? body.username() : "unknown",
+                        "anonymous",
                         Map.of("reason", "BAD_CREDENTIALS")
                 ));
             }
@@ -125,12 +125,12 @@ public class AuthController {
         if (!authProperties.isLocalLoginEnabled() && !principal.admin()) {
             if (events != null) {
                 events.publishEvent(new AuditEvent(
-                        principal.username(),
+                        principal.accountId().toString(),
                         ActorKind.USER,
                         null,
                         "AUTH_LOGIN_FAILURE",
                         "USER",
-                        principal.username(),
+                        principal.accountId().toString(),
                         Map.of("reason", "LOCAL_LOGIN_DISABLED")
                 ));
             }
@@ -149,12 +149,12 @@ public class AuthController {
 
         if (events != null) {
             events.publishEvent(new AuditEvent(
-                    principal.username(),
+                    principal.accountId().toString(),
                     ActorKind.USER,
                     null,
                     "AUTH_LOGIN_SUCCESS",
                     "SESSION",
-                    principal.username(),
+                    principal.accountId().toString(),
                     Map.of("authSource", "LOCAL")
             ));
         }

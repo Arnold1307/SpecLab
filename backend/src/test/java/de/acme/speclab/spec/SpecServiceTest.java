@@ -62,6 +62,11 @@ class SpecServiceTest {
         assertThat(v.tasks()).hasSize(6);
         assertThat(status).isNotEmpty();
         assertThat(items.get("PROJ-347").stageHint()).isEqualTo("Spec-Entwurf v1");
+        var provenance = specs.provenanceOf(workItemId);
+        assertThat(provenance).hasSize(1);
+        assertThat(provenance.getFirst().authorPersonaId()).isEqualTo("lena");
+        assertThat(provenance.getFirst().authorName()).isNotBlank();
+        assertThat(provenance.getFirst().content()).contains("## Why", "### Requirement:", "#### Scenario:");
     }
 
     @Test

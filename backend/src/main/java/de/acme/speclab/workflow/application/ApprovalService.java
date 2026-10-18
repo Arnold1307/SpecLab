@@ -135,7 +135,10 @@ public class ApprovalService {
                             "stage", stage.getId(),
                             "decision", decision.name(),
                             "workflowInstanceId", instance.getId().toString(),
-                            "comment", comment != null ? comment.trim() : ""
+                            "effectiveRoles", projectAccess.getEffectiveRoles(workItem.projectId(), personaId, false)
+                                    .stream().map(Enum::name).sorted().toList(),
+                            "requiredRoles", stage.getApprovers(),
+                            "gateMet", gate.met()
                     )
             ));
         }

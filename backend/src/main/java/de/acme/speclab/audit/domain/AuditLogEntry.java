@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.hibernate.annotations.ColumnTransformer;
 
 @Entity
+@org.hibernate.annotations.Immutable
 @Table(name = "audit_log")
 public class AuditLogEntry {
 
