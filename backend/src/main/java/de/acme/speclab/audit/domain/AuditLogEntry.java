@@ -2,10 +2,9 @@ package de.acme.speclab.audit.domain;
 
 import de.acme.speclab.audit.ActorKind;
 import jakarta.persistence.*;
-import org.hibernate.annotations.ColumnTransformer;
-
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnTransformer;
 
 @Entity
 @Table(name = "audit_log")
@@ -13,9 +12,10 @@ public class AuditLogEntry {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "seq", nullable = false, updatable = false)
     private Long seq;
 
-    @Column(name = "id", nullable = false, unique = true)
+    @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
     @Column(name = "occurred_at", nullable = false)
@@ -63,6 +63,22 @@ public class AuditLogEntry {
                          String details,
                          String prevHash,
                          String hash) {
+        this(null, id, occurredAt, actorAccountId, actorKind, projectId, action, targetType, targetId, details, prevHash, hash);
+    }
+
+    public AuditLogEntry(Long seq,
+                         UUID id,
+                         Instant occurredAt,
+                         String actorAccountId,
+                         ActorKind actorKind,
+                         UUID projectId,
+                         String action,
+                         String targetType,
+                         String targetId,
+                         String details,
+                         String prevHash,
+                         String hash) {
+        this.seq = seq;
         this.id = id;
         this.occurredAt = occurredAt;
         this.actorAccountId = actorAccountId;
