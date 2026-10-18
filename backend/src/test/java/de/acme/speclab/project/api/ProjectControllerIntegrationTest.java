@@ -3,9 +3,10 @@ package de.acme.speclab.project.api;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
-import de.acme.speclab.project.ProjectRole;
+import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.application.ProjectService;
 import de.acme.speclab.project.domain.Project;
+import de.acme.speclab.shared.Role;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -34,20 +33,23 @@ class ProjectControllerIntegrationTest {
     @Autowired ProjectService projectService;
     @Autowired AccountService accountService;
     @Autowired AppUserRepository userRepo;
+    @Autowired Personas personas;
 
     @BeforeEach
     void setUp() {
-        if (userRepo.findByUsername("lena").isEmpty()) {
-            accountService.create("lena", PASSWORD, "lena", false);
+        personas.provisionIfAbsent("pc-lena", "PC Lena", Role.DEV, "#3b82f6");
+        personas.provisionIfAbsent("pc-tom", "PC Tom", Role.DEV, "#10b981");
+        if (userRepo.findByUsername("pc-lena").isEmpty()) {
+            accountService.create("pc-lena", PASSWORD, "pc-lena", false);
         }
-        if (userRepo.findByUsername("tom").isEmpty()) {
-            accountService.create("tom", PASSWORD, "tom", false);
+        if (userRepo.findByUsername("pc-tom").isEmpty()) {
+            accountService.create("pc-tom", PASSWORD, "pc-tom", false);
         }
     }
 
     @Test
     void projectLifecycleAndRbac() throws Exception {
-        Cookie lenaSession = login("lena");
+        Cookie lenaSession = login("pc-lena");
         Cookie lenaXsrf = xsrf();
 
         // 1. Lena creates a new project "ALPHA"
@@ -77,7 +79,7 @@ class ProjectControllerIntegrationTest {
                 .andExpect(jsonPath("$.myRoles").isArray());
 
         // 3. Tom currently has no access to ALPHA (throws NotFoundException -> 404 to avoid enumeration)
-        Cookie tomSession = login("tom");
+        Cookie tomSession = login("pc-tom");
         mvc.perform(get("/api/projects/" + alpha.getId())
                 .cookie(tomSession))
                 .andExpect(status().isNotFound());
@@ -88,7 +90,7 @@ class ProjectControllerIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "personaId": "tom",
+                          "personaId": "pc-tom",
                           "roles": ["PO"]
                         }
                         """))
@@ -136,7 +138,7 @@ class ProjectControllerIntegrationTest {
                 .andExpect(status().isNoContent());
 
         // 9. Lena removes Tom from project
-        mvc.perform(delete("/api/projects/" + alpha.getId() + "/members/tom")
+        mvc.perform(delete("/api/projects/" + alpha.getId() + "/members/pc-tom")
                 .cookie(lenaSession, lenaXsrf).header("X-XSRF-TOKEN", lenaXsrf.getValue()))
                 .andExpect(status().isNoContent());
 
@@ -159,7 +161,9 @@ class ProjectControllerIntegrationTest {
     }
 
     private Cookie xsrf() throws Exception {
-        return mvc.perform(get("/api/auth/status"))
-                .andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        var res = mvc.perform(get("/api/auth/status"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        return res.getCookie("XSRF-TOKEN");
     }
 }

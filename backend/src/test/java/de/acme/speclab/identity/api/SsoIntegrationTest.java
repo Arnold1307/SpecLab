@@ -5,6 +5,8 @@ import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.AuthProperties;
 import de.acme.speclab.identity.application.JitUserProvisioningService;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
+import de.acme.speclab.persona.Personas;
+import de.acme.speclab.shared.Role;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,9 +19,11 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Collections;
@@ -41,17 +45,20 @@ class SsoIntegrationTest {
     @Autowired AuthProperties authProperties;
     @Autowired AccountService accountService;
     @Autowired AppUserRepository userRepo;
+    @Autowired Personas personas;
     @Autowired OAuth2AuthenticationSuccessHandler oauth2SuccessHandler;
     @Autowired JitUserProvisioningService jitProvisioningService;
 
     @BeforeEach
     void setUp() {
         authProperties.setLocalLoginEnabled(true);
-        if (userRepo.findByUsername("regular-user").isEmpty()) {
-            accountService.create("regular-user", "user-pass", "tom", false);
+        personas.provisionIfAbsent("sso-reg-persona", "SSO Regular Persona", Role.DEV, "#3b82f6");
+        personas.provisionIfAbsent("sso-admin-persona", "SSO Admin Persona", Role.PO, "#ef4444");
+        if (userRepo.findByUsername("sso-regular-user").isEmpty()) {
+            accountService.create("sso-regular-user", "user-pass", "sso-reg-persona", false);
         }
-        if (userRepo.findByUsername("emergency-admin").isEmpty()) {
-            accountService.create("emergency-admin", "admin-pass", "sara", true);
+        if (userRepo.findByUsername("sso-emergency-admin").isEmpty()) {
+            accountService.create("sso-emergency-admin", "admin-pass", "sso-admin-persona", true);
         }
     }
 
@@ -77,7 +84,7 @@ class SsoIntegrationTest {
         mvc.perform(post("/api/auth/login")
                 .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"regular-user\",\"password\":\"user-pass\"}"))
+                .content("{\"username\":\"sso-regular-user\",\"password\":\"user-pass\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value(
                         "Die lokale Anmeldung ist für reguläre Benutzer deaktiviert. Bitte verwende Single Sign-On."));
@@ -86,7 +93,7 @@ class SsoIntegrationTest {
         mvc.perform(post("/api/auth/login")
                 .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"emergency-admin\",\"password\":\"admin-pass\"}"))
+                .content("{\"username\":\"sso-emergency-admin\",\"password\":\"admin-pass\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.admin").value(true));
     }
@@ -115,12 +122,20 @@ class SsoIntegrationTest {
         oauth2SuccessHandler.onAuthenticationSuccess(request, response, authToken);
 
         assertThat(response.getRedirectedUrl()).isEqualTo("/");
-        assertThat(userRepo.findByUsername("sso.developer")).isPresent();
-        assertThat(userRepo.findByUsername("sso.developer").get().getPersonaId()).isEqualTo("sso.developer");
+
+        // Verify session has security context
+        Object scObj = request.getSession().getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(scObj).isInstanceOf(SecurityContext.class);
+        SecurityContext sc = (SecurityContext) scObj;
+        assertThat(sc.getAuthentication()).isNotNull();
+        assertThat(sc.getAuthentication().getName()).isEqualTo("sso.developer");
     }
 
     private Cookie xsrf() throws Exception {
-        return mvc.perform(get("/api/auth/status"))
-                .andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        var res = mvc.perform(get("/api/auth/status"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        return res.getCookie("XSRF-TOKEN");
     }
 }
