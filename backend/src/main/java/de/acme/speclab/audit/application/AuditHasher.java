@@ -1,6 +1,6 @@
 package de.acme.speclab.audit.application;
 
-import de.acme.speclab.audit.domain.ActorKind;
+import de.acme.speclab.audit.ActorKind;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
