@@ -1,0 +1,30 @@
+package de.acme.speclab.identity.api;
+
+import de.acme.speclab.persona.PersonaPrincipal;
+import java.io.Serializable;
+import java.security.Principal;
+import java.util.Set;
+import java.util.UUID;
+
+public record ApiTokenPrincipal(
+        UUID tokenId,
+        String tokenName,
+        String creatorPersonaId,
+        UUID projectId,
+        Set<String> scopes
+) implements Principal, PersonaPrincipal, Serializable {
+
+    @Override
+    public String getName() {
+        return "token:" + tokenName;
+    }
+
+    @Override
+    public String personaId() {
+        return creatorPersonaId;
+    }
+
+    public boolean hasScope(String scope) {
+        return scopes != null && scopes.contains(scope);
+    }
+}
