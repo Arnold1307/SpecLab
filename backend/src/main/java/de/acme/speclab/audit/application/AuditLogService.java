@@ -23,6 +23,8 @@ public class AuditLogService implements AuditTrail {
     private static final Logger log = LoggerFactory.getLogger(AuditLogService.class);
 
     private final AuditLogRepository auditLogs;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     public AuditLogService(AuditLogRepository auditLogs) {
         this.auditLogs = auditLogs;
@@ -30,13 +32,16 @@ public class AuditLogService implements AuditTrail {
 
     @Override
     @Transactional
-    public synchronized AuditLogEntry recordEvent(String actorAccountId,
+    public AuditLogEntry recordEvent(String actorAccountId,
                                                   ActorKind actorKind,
                                                   UUID projectId,
                                                   String action,
                                                   String targetType,
                                                   String targetId,
                                                   Map<String, ?> details) {
+        // Transaction-scoped PostgreSQL lock also serializes separate application instances.
+        // It remains held until commit, unlike a synchronized Java method.
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(734210001)").getSingleResult();
         String prevHash = auditLogs.findTopByOrderBySeqDesc()
                 .map(AuditLogEntry::getHash)
                 .orElse(AuditHasher.GENESIS_HASH);
@@ -141,6 +146,11 @@ public class AuditLogService implements AuditTrail {
     @Transactional(readOnly = true)
     public List<AuditLogEntry> findAllForTrace(String targetType, String targetId) {
         return auditLogs.findByTargetTypeAndTargetIdOrderBySeqAsc(targetType, targetId);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AuditLogEntry> findEntries(UUID projectId, String action, Instant from, Instant to, Pageable pageable) {
+        return auditLogs.searchPeriod(projectId, action, from, to, pageable);
     }
 
     @Transactional(readOnly = true)

@@ -9,4 +9,5 @@ public interface Personas {
     List<PersonaView> all();
     /** Creates the persona unless one with this id already exists. */
     void provisionIfAbsent(String id, String name, Role role, String avatarColor);
+    boolean pseudonymize(String id);
 }

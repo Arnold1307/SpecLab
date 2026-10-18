@@ -40,7 +40,11 @@ class ComplianceTraceServiceTest {
         workItems = mock(WorkItems.class);
         specs = mock(Specs.class);
         auditLogRepository = mock(AuditLogRepository.class);
-        service = new ComplianceTraceService(workItems, specs, auditLogRepository);
+        var workshop = mock(de.acme.speclab.workshop.WorkshopDecisions.class);
+        when(workshop.decisionsFor(any())).thenReturn(List.of(new de.acme.speclab.workshop.DecisionView(
+                UUID.randomUUID(), "Ziel", "Entscheidung", "CONFIRMED")));
+        service = new ComplianceTraceService(workItems, specs, auditLogRepository, workshop,
+                mock(de.acme.speclab.review.Reviews.class), mock(de.acme.speclab.release.Releases.class));
     }
 
     @Test
@@ -57,6 +61,8 @@ class ComplianceTraceServiceTest {
                 UUID.randomUUID(), workItemId, 1, "APPROVED", false, false, "!42", Instant.now()
         );
         when(specs.versionsOf(workItemId)).thenReturn(List.of(spec));
+        when(specs.provenanceOf(workItemId)).thenReturn(List.of(new de.acme.speclab.spec.SpecProvenance(
+                spec.id(), 1, "tom", "Tom", "# Requirement\nSSO verwenden\n")));
         when(workItems.transitions(workItemId)).thenReturn(List.of(
                 new TransitionView(Stage.DRAFT, Stage.APPROVAL, "tom", "Start", Instant.now()),
                 new TransitionView(Stage.APPROVAL, Stage.IMPLEMENTATION, "sara", "Freigabe", Instant.now())
@@ -64,7 +70,7 @@ class ComplianceTraceServiceTest {
 
         AuditLogEntry entry = new AuditLogEntry(
                 1L, UUID.randomUUID(), Instant.now(), "sara", ActorKind.USER, projectId,
-                "GATE_APPROVED", "WORK_ITEM", workItemId.toString(), "{}",
+                "GATE_APPROVED", "WORK_ITEM", workItemId.toString(), "{\"effectiveRoles\":[\"DEV\"],\"requiredRoles\":[\"role:lead-engineer\"],\"gateMet\":true}",
                 "0000000000000000000000000000000000000000000000000000000000000000",
                 "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
         );

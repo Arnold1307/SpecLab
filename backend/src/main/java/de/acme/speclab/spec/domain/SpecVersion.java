@@ -22,6 +22,7 @@ public class SpecVersion {
     @Column(name = "changes_requested") private boolean changesRequested;
     @Column(name = "merge_request_ref") private String mergeRequestRef;
     @Column(name = "created_at") private Instant createdAt = Instant.now();
+    @Column(name = "created_by") private String createdBy;
     @Version private long version;
 
     @OneToMany(mappedBy = "specVersion", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -87,6 +88,8 @@ public class SpecVersion {
     public boolean isChangesRequested() { return changesRequested; }
     public String getMergeRequestRef() { return mergeRequestRef; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getCreatedBy() { return createdBy; }
+    public void recordAuthorIfAbsent(String personaId) { if (createdBy == null) createdBy = personaId; }
     public List<Requirement> getRequirements() { return requirements; }
     public List<SpecTask> getTasks() { return tasks; }
 }

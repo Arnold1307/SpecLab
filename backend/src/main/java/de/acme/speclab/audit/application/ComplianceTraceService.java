@@ -25,13 +25,22 @@ public class ComplianceTraceService {
     private final WorkItems workItems;
     private final Specs specs;
     private final AuditLogRepository auditLogRepository;
+    private final de.acme.speclab.workshop.WorkshopDecisions workshop;
+    private final de.acme.speclab.review.Reviews reviews;
+    private final de.acme.speclab.release.Releases releases;
 
     public ComplianceTraceService(WorkItems workItems,
                                   Specs specs,
-                                  AuditLogRepository auditLogRepository) {
+                                  AuditLogRepository auditLogRepository,
+                                  de.acme.speclab.workshop.WorkshopDecisions workshop,
+                                  de.acme.speclab.review.Reviews reviews,
+                                  de.acme.speclab.release.Releases releases) {
         this.workItems = workItems;
         this.specs = specs;
         this.auditLogRepository = auditLogRepository;
+        this.workshop = workshop;
+        this.reviews = reviews;
+        this.releases = releases;
     }
 
     public WorkItemTraceView generateTrace(String workItemKey) {
@@ -42,6 +51,28 @@ public class ComplianceTraceService {
                 "WORK_ITEM", workItem.id().toString());
 
         List<ComplianceGap> gaps = detectGaps(workItem, specVersions, auditEvents);
+        List<TraceSpecVersion> provenance = new ArrayList<>();
+        String previousContent = "";
+        int previousVersion = 0;
+        for (var version : specs.provenanceOf(workItem.id()).stream()
+                .sorted(java.util.Comparator.comparingInt(de.acme.speclab.spec.SpecProvenance::versionNo)).toList()) {
+            provenance.add(new TraceSpecVersion(version.specVersionId(), version.versionNo(), version.authorPersonaId(),
+                    version.authorName(), AuditHasher.sha256Hex(version.content()),
+                    TraceContentDiff.between(previousContent, version.content(), previousVersion, version.versionNo())));
+            previousContent = version.content();
+            previousVersion = version.versionNo();
+        }
+        if (provenance.stream().anyMatch(v -> v.authorPersonaId() == null) || provenance.size() < specVersions.size()) {
+            gaps.add(new ComplianceGap("GAP_SPEC_AUTHOR_UNKNOWN", "Für mindestens eine Spec-Version ist kein Autor dokumentiert.", "WARNING"));
+        }
+        var decisions = workshop.decisionsFor(workItem.id());
+        var approvals = specVersions.stream().flatMap(s -> reviews.approvalsFor(s.id()).stream()
+                .map(a -> new TraceApproval(s.id(), s.versionNo(), a))).toList();
+        var release = releases.traceSummary(workItem.id()).orElse(null);
+        if (decisions.isEmpty()) gaps.add(new ComplianceGap("GAP_NO_WORKSHOP_DECISIONS",
+                "Keine Workshop-Entscheidungen dokumentiert.", "WARNING"));
+        if (workItem.stage() == Stage.RELEASED && release == null) gaps.add(new ComplianceGap("GAP_NO_RELEASE",
+                "Kein Release-Nachweis vorhanden.", "CRITICAL"));
 
         String headHash = auditLogRepository.findTopByOrderBySeqDesc()
                 .map(AuditLogEntry::getHash)
@@ -50,7 +81,12 @@ public class ComplianceTraceService {
         return new WorkItemTraceView(
                 workItem,
                 specVersions,
+                provenance,
                 transitions,
+                decisions,
+                workshop.transcript(workItem.id()),
+                approvals,
+                release,
                 auditEvents,
                 gaps,
                 headHash,
@@ -71,7 +107,7 @@ public class ComplianceTraceService {
                     earlyStage ? "WARNING" : "CRITICAL"
             ));
         } else {
-            SpecSummary latest = specVersions.get(specVersions.size() - 1);
+            SpecSummary latest = specVersions.stream().max(java.util.Comparator.comparingInt(SpecSummary::versionNo)).orElseThrow();
             if (latest.changesRequested()) {
                 gaps.add(new ComplianceGap(
                         "GAP_CHANGES_REQUESTED",
@@ -116,11 +152,46 @@ public class ComplianceTraceService {
             }
         }
 
+        boolean unknownRole = false;
+        boolean invalidRole = false;
+        for (AuditLogEntry event : auditEvents) {
+            if (!"GATE_APPROVED".equals(event.getAction())) continue;
+            var details = tools.jackson.databind.json.JsonMapper.builder().build().readTree(event.getDetails());
+            if (!details.has("effectiveRoles") || !details.has("requiredRoles")) {
+                unknownRole = true;
+                continue;
+            }
+            var roles = new java.util.HashSet<String>();
+            details.get("effectiveRoles").forEach(r -> {
+                switch (r.asText()) {
+                    case "DEV" -> roles.add("role:lead-engineer");
+                    case "PO" -> roles.add("role:product-owner");
+                    case "QA" -> roles.add("role:qa");
+                    default -> { }
+                }
+            });
+            boolean matched = false;
+            for (var required : details.get("requiredRoles")) if (roles.contains(required.asText())) matched = true;
+            if (!matched) invalidRole = true;
+        }
+        if (unknownRole) gaps.add(new ComplianceGap("GAP_GATE_ROLE_UNKNOWN",
+                "Für ältere Gate-Freigaben ist die damalige Projektrolle nicht dokumentiert.", "WARNING"));
+        if (invalidRole) gaps.add(new ComplianceGap("GAP_GATE_ROLE_VIOLATION",
+                "Eine Gate-Freigabe enthält keine der erforderlichen Projektrollen.", "CRITICAL"));
+
         return gaps;
     }
 
     public String exportAuditEntriesAsCsv(UUID projectId, String action) {
         List<AuditLogEntry> entries = auditLogRepository.search(projectId, action, Pageable.unpaged()).getContent();
+        return csv(entries);
+    }
+
+    public String exportAuditEntriesAsCsv(UUID projectId, String action, Instant from, Instant to) {
+        return csv(auditLogRepository.searchPeriod(projectId, action, from, to, Pageable.unpaged()).getContent());
+    }
+
+    private String csv(List<AuditLogEntry> entries) {
         StringBuilder sb = new StringBuilder();
         sb.append("seq,occurred_at,actor_account_id,actor_kind,project_id,action,target_type,target_id,details,prev_hash,hash\r\n");
         for (AuditLogEntry entry : entries) {
@@ -172,7 +243,25 @@ public class ComplianceTraceService {
             sb.append("\n");
         }
 
-        sb.append("## Audit-Ereignisse (Work Item)\n");
+        sb.append("\n## Spec-Autoren und Inhaltsdiffs\n");
+        trace.specProvenance().forEach(v -> sb.append("\n### v").append(v.versionNo()).append("\nAutor: ")
+                .append(v.authorName() == null ? "nicht dokumentiert" : v.authorName()).append("\nInhalts-Hash: `")
+                .append(v.contentHash()).append("`\n\n").append(v.diff().isEmpty() ? "Keine Inhaltsänderungen.\n" : v.diff()).append("\n"));
+        sb.append("\n## Workshop-Entscheidungen\n");
+        trace.workshopDecisions().forEach(d -> sb.append("- ").append(d.topic()).append(": ").append(d.text()).append("\n"));
+        sb.append("\n## Workshop-Fragen und Antworten\n");
+        trace.workshopTranscript().forEach(m -> sb.append("- ").append(m.createdAt()).append(" | ")
+                .append(m.sender()).append(" | ").append(m.personaName()).append(": ").append(m.content()).append("\n"));
+        sb.append("\n## Freigaben je Spec-Version\n");
+        trace.approvals().forEach(a -> sb.append("- v").append(a.versionNo()).append(" | ")
+                .append(a.approval().personaName()).append(" | ").append(a.approval().role()).append(" | ")
+                .append(a.approval().verdict()).append(" | ").append(a.approval().at()).append("\n"));
+        sb.append("\n## Release\n");
+        sb.append(trace.release() == null ? "Kein Release-Nachweis vorhanden.\n" : trace.release().toString() + "\n");
+        sb.append("\n## Stufenhistorie\n");
+        trace.transitions().forEach(t -> sb.append("- ").append(t.at()).append(" | ").append(t.from())
+                .append(" → ").append(t.to()).append(" | ").append(t.personaId()).append("\n"));
+        sb.append("\n## Audit-Ereignisse\n");
         if (trace.auditEvents().isEmpty()) {
             sb.append("Keine Audit-Einträge erfasst.\n\n");
         } else {

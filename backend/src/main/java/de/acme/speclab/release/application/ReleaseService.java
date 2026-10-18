@@ -32,7 +32,7 @@ import java.util.UUID;
 //   Event-Typ am gewohnten Ort findet.
 @Service
 @Transactional
-public class ReleaseService {
+public class ReleaseService implements de.acme.speclab.release.Releases {
     private final ReleaseRepository releases;
     private final WorkItemLookupRepository workItems;
     private final StageService stages;
@@ -80,5 +80,12 @@ public class ReleaseService {
     @Transactional(readOnly = true)
     public Optional<Release> findByWorkItem(UUID workItemId) {
         return releases.findByWorkItemId(workItemId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<de.acme.speclab.release.ReleaseSummary> traceSummary(UUID workItemId) {
+        return releases.findByWorkItemId(workItemId).map(r -> new de.acme.speclab.release.ReleaseSummary(
+                r.getId(), r.getStatus().name(), r.getReleasedAt(), r.getDeployedToProdAt(), r.getMergeCommitSha()));
     }
 }

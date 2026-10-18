@@ -10,7 +10,12 @@ import java.util.List;
 public record WorkItemTraceView(
         WorkItemView workItem,
         List<SpecSummary> specVersions,
+        List<TraceSpecVersion> specProvenance,
         List<TransitionView> transitions,
+        List<de.acme.speclab.workshop.DecisionView> workshopDecisions,
+        List<de.acme.speclab.workshop.WorkshopExchange> workshopTranscript,
+        List<TraceApproval> approvals,
+        de.acme.speclab.release.ReleaseSummary release,
         List<AuditLogEntry> auditEvents,
         List<ComplianceGap> gaps,
         String auditHeadHash,

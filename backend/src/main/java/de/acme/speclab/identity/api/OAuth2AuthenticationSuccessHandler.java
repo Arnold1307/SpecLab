@@ -42,10 +42,11 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
                                         Authentication authentication) throws IOException, ServletException {
         if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
             AppUser user = provisioningService.provisionAndSync(oauth2User);
-            SpeclabPrincipal principal = new SpeclabPrincipal(user.getId(), user.getUsername(), user.getPersonaId(), user.isAdmin());
+            SpeclabPrincipal principal = new SpeclabPrincipal(user.getId(), user.getUsername(), user.getPersonaId(), user.isAdmin(), user.isAuditor());
 
             var authorities = user.isAdmin()
                     ? AuthorityUtils.createAuthorityList("ROLE_USER", "ROLE_ADMIN")
+                    : user.isAuditor() ? AuthorityUtils.createAuthorityList("ROLE_AUDITOR")
                     : AuthorityUtils.createAuthorityList("ROLE_USER");
 
             var newAuth = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
@@ -56,12 +57,12 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
             if (events != null) {
                 events.publishEvent(new AuditEvent(
-                        user.getUsername(),
+                        user.getId().toString(),
                         ActorKind.USER,
                         null,
                         "AUTH_LOGIN_SUCCESS",
                         "SESSION",
-                        user.getUsername(),
+                        user.getId().toString(),
                         Map.of("authSource", "OIDC")
                 ));
             }

@@ -69,7 +69,7 @@ public class ProjectService implements Projects {
                     "PROJECT_CREATED",
                     "PROJECT",
                     saved.getId().toString(),
-                    Map.of("key", saved.getKey(), "name", saved.getName())
+                    Map.of("key", saved.getKey())
             ));
         }
 

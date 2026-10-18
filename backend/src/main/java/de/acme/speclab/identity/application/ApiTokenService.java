@@ -91,7 +91,7 @@ public class ApiTokenService {
                     "API_TOKEN_CREATED",
                     "API_TOKEN",
                     saved.getId().toString(),
-                    Map.of("name", saved.getName(), "prefix", saved.getPrefix(), "scopes", String.join(",", saved.getScopes()))
+                    Map.of("scopes", String.join(",", saved.getScopes()))
             ));
         }
 
@@ -143,7 +143,7 @@ public class ApiTokenService {
                     "API_TOKEN_REVOKED",
                     "API_TOKEN",
                     token.getId().toString(),
-                    Map.of("prefix", token.getPrefix())
+                    Map.of()
             ));
         }
     }

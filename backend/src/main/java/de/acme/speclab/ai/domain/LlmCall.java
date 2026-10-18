@@ -31,6 +31,12 @@ public class LlmCall {
 
     private String status;
 
+    @Column(name = "prompt_text")
+    private String promptText;
+
+    @Column(name = "response_text")
+    private String responseText;
+
     @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
@@ -38,6 +44,12 @@ public class LlmCall {
 
     public LlmCall(UUID workItemId, String personaId, String purpose, String provider, String model,
                    Integer tokensIn, Integer tokensOut, int latencyMs, String status) {
+        this(workItemId, personaId, purpose, provider, model, tokensIn, tokensOut, latencyMs, status, null, null);
+    }
+
+    public LlmCall(UUID workItemId, String personaId, String purpose, String provider, String model,
+                   Integer tokensIn, Integer tokensOut, int latencyMs, String status,
+                   String promptText, String responseText) {
         this.workItemId = workItemId;
         this.personaId = personaId;
         this.purpose = purpose;
@@ -47,6 +59,8 @@ public class LlmCall {
         this.tokensOut = tokensOut;
         this.latencyMs = latencyMs;
         this.status = status;
+        this.promptText = promptText;
+        this.responseText = responseText;
     }
 
     public UUID getId() { return id; }
@@ -58,6 +72,10 @@ public class LlmCall {
     public String getStatus() { return status; }
     public Integer getTokensOut() { return tokensOut; }
     public String getPurpose() { return purpose; }
-    public Instant getCreatedAt() { return createdAt; }
     public int getLatencyMs() { return latencyMs; }
+    public Instant getCreatedAt() { return createdAt; }
+    public String getPromptText() { return promptText; }
+    public void setPromptText(String promptText) { this.promptText = promptText; }
+    public String getResponseText() { return responseText; }
+    public void setResponseText(String responseText) { this.responseText = responseText; }
 }

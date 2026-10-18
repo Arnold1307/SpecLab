@@ -23,13 +23,19 @@ public class AccountService {
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final Personas personas;
+    private final de.acme.speclab.identity.infrastructure.ApiTokenRepository tokens;
+    private final org.springframework.context.ApplicationEventPublisher events;
     /** Hash of a random secret, computed once with the same encoder (and cost) as real accounts. */
     private final String dummyHash;
 
-    public AccountService(AppUserRepository users, PasswordEncoder encoder, Personas personas) {
+    public AccountService(AppUserRepository users, PasswordEncoder encoder, Personas personas,
+            de.acme.speclab.identity.infrastructure.ApiTokenRepository tokens,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.users = users;
         this.encoder = encoder;
         this.personas = personas;
+        this.tokens = tokens;
+        this.events = events;
         this.dummyHash = encoder.encode(UUID.randomUUID().toString());
     }
 
@@ -62,6 +68,17 @@ public class AccountService {
             throw new DomainRuleViolation("Der letzte aktive Admin kann nicht deaktiviert werden");
         }
         user.setEnabled(enabled);
+        return user;
+    }
+
+    @Transactional
+    public AppUser setAuditor(UUID accountId, boolean auditor) {
+        AppUser user = find(accountId);
+        if (user.isAdmin() && auditor) throw new InvalidAccountInput("Admin und Auditor sind getrennte Kontorollen");
+        user.setAuditor(auditor);
+        if (auditor) tokens.findByCreatorPersonaId(user.getPersonaId()).forEach(t -> t.revoke());
+        events.publishEvent(new de.acme.speclab.audit.AuditEvent("system", de.acme.speclab.audit.ActorKind.SYSTEM,
+                null, "ACCOUNT_AUDITOR_ROLE_CHANGED", "ACCOUNT", accountId.toString(), java.util.Map.of("auditor", auditor)));
         return user;
     }
 

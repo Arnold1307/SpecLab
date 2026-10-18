@@ -13,6 +13,8 @@ public class AppUser {
     @Column(name = "persona_id", nullable = false, unique = true) private String personaId;
     @Column(nullable = false) private boolean admin;
     @Column(nullable = false) private boolean enabled = true;
+    @Column(name = "disabled_at") private Instant disabledAt;
+    @Column(nullable = false) private boolean auditor;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
 
     protected AppUser() {}
@@ -33,7 +35,13 @@ public class AppUser {
     public String getPersonaId() { return personaId; }
     public boolean isAdmin() { return admin; }
     public boolean isEnabled() { return enabled; }
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void setEnabled(boolean enabled) {
+        if (this.enabled && !enabled) disabledAt = Instant.now();
+        if (enabled) disabledAt = null;
+        this.enabled = enabled;
+    }
+    public boolean isAuditor() { return auditor; }
+    public void setAuditor(boolean auditor) { this.auditor = auditor; }
     public void changePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Instant getCreatedAt() { return createdAt; }
 }
