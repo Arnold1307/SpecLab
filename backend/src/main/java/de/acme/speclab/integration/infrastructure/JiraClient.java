@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 
+import java.net.URI;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -24,12 +25,35 @@ class JiraClient {
     private static final String FIELDS = "summary,description,issuetype,priority,status,updated";
     private static final DateTimeFormatter JIRA_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
 
-    private final RestClient rest;
+    private final RestClient.Builder builder;
+    private volatile RestClient rest;
+    private volatile String projectKey;
 
     JiraClient(JiraProperties props, RestClient.Builder builder) {
-        String credentials = props.email() + ":" + props.apiToken();
-        this.rest = builder
-            .baseUrl(props.baseUrl().toString())
+        this.builder = builder;
+        this.projectKey = props.projectKey();
+        this.rest = build(props.baseUrl(), props.email(), props.apiToken());
+    }
+
+    /** Project key used for JQL; changes with the connection settings. */
+    String projectKey() {
+        return projectKey;
+    }
+
+    /**
+     * Switches to new connection values for the following requests. The new client is built first, so a
+     * failure leaves the working one in place.
+     */
+    synchronized void reconfigure(URI baseUrl, String email, String apiToken, String newProjectKey) {
+        RestClient next = build(baseUrl, email, apiToken);
+        this.rest = next;
+        this.projectKey = newProjectKey;
+    }
+
+    private RestClient build(URI baseUrl, String email, String apiToken) {
+        String credentials = email + ":" + apiToken;
+        return builder
+            .baseUrl(baseUrl.toString())
             .defaultHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes()))
             .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
             .build();
