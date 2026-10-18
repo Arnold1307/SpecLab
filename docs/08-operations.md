@@ -59,7 +59,7 @@ Der Host-Port der Datenbank (`5432`) ist nur an `127.0.0.1` gebunden.
 ## Health und Probes
 
 | Endpunkt | Zugriff | Zweck |
-|---|---|---|
+|---|---|---|\
 | `/actuator/health/liveness` | ohne Anmeldung, nur im Container-Netz | Lebt der Prozess? |
 | `/actuator/health/readiness` | ohne Anmeldung, nur im Container-Netz | Ist das Backend bereit? Der Compose-Healthcheck nutzt diesen Endpunkt. |
 | `/actuator/metrics`, `/actuator/info` | nur Admin (Sitzung) | Betriebsdaten |
@@ -125,11 +125,11 @@ Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die den Namen
   Wechsel aus und das Ticket wird im Audit-Trail als `JIRA_SYNC_FAILED` vermerkt.
 - Abfrage: Jira wird im eingestellten Intervall nach Änderungen an verknüpften Tickets gefragt. Ein Status, der keiner
   Stufe eindeutig zugeordnet ist, wird als `JIRA_DIVERGENCE` festgehalten. Der Workflow springt dabei nicht.
+- Ist Jira vorübergehend nicht erreichbar, greift ein exponentielles Backoff (bis max. 5 Minuten) für die Abfrage,
+  und der Status wird über `GET /api/integrations/jira/status` bzw. die Header-Statusanzeige im Frontend signalisiert.
 
 **Bekannte Lücken:**
-- Ist Jira nicht erreichbar, schreibt SpecLab nur ein Log. Eine Anzeige im Frontend gibt es noch nicht. Die Abfrage wird
-  nicht gebremst.
-- Der eingehende Webhook (`/api/workflows/jira/sync`) ist nur mit Session erreichbar. Eine HMAC-Signatur fehlt noch.
+- Der eingehende Webhook (`/api/workflows/jira/sync`) ist nur mit Session erreichbar. Eine HMAC-Signatur (`SPECLAB_JIRA_WEBHOOK_SECRET`) fehlt noch und ist für Phase E geplant.
 
 **Prüfung im Sandbox-Projekt (mit frischem Token):**
 1. Mit `SPECLAB_JIRA_ENABLED=true` starten, ein Sandbox-Ticket verknüpfen.
