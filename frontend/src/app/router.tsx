@@ -5,7 +5,6 @@ import NewFeaturePage from '@/pages/NewFeaturePage';
 import BoardPage from '@/pages/BoardPage';
 import WorkflowBoardPage from '@/pages/WorkflowBoardPage';
 import AdminUsersPage from '@/pages/AdminUsersPage';
-import DemoPage from '@/pages/DemoPage';
 import ComingSoonPage from '@/pages/ComingSoonPage';
 import AcceptancesPage from '@/pages/AcceptancesPage';
 import AskCodePage from '@/pages/AskCodePage';
@@ -21,6 +20,7 @@ import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
 import ReleaseTab from '@/pages/workitem/ReleaseTab';
 import AuditLogPage from '@/pages/AuditLogPage';
 import ComplianceTraceTab from '@/pages/workitem/ComplianceTraceTab';
+import KnowledgePage from '@/pages/KnowledgePage';
 
 export const router = createBrowserRouter([
   {
@@ -51,11 +51,11 @@ export const router = createBrowserRouter([
       { path: '/tokens', element: <TokensPage /> },
       { path: '/code', element: <AskCodePage /> },
       { path: '/ask-code', element: <AskCodePage /> },
+      { path: '/wissensbasis', element: <KnowledgePage /> },
       { path: '/versionen', element: <VersionsPage /> },
       { path: '/versions', element: <VersionsPage /> },
       { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
       { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
-      { path: '/demo', element: <DemoPage /> },
       { path: '/admin/users', element: <AdminUsersPage /> },
       { path: '/audit', element: <AuditLogPage /> },
     ],

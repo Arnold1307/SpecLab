@@ -9,8 +9,8 @@ spring:
     open-in-view: false
     hibernate.ddl-auto: validate
   flyway:
-    locations: classpath:db/migration   # nur Schema-DDL; Demo-Seeds liegen in db/demo und laufen nur im Profil demo
-    clean-disabled: true         # global gesperrt; nur application-demo.yml erlaubt clean() für "Demo zurücksetzen"
+    locations: classpath:db/migration   # nur Schema-DDL
+    clean-disabled: true         # flyway.clean() ist gesperrt
   ai:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:missing}
@@ -28,7 +28,7 @@ server:
         http-only: true
         same-site: lax
 speclab:
-  # Bootstrap-Admin (BootstrapAdminRunner, nicht im Profil demo): legt beim Start ein Admin-Konto an,
+  # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
   # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
   #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
   #   SPECLAB_BOOTSTRAP_ADMIN_PASSWORD  - Pflicht, wenn USERNAME gesetzt ist; mindestens 10 Zeichen
@@ -39,13 +39,17 @@ speclab:
     question-timeout: 30s
     spec-timeout: 120s
   jira:
-    # Jira Cloud adapter (Phase D). Off by default; the demo adapter serves tickets until enabled.
+    # Jira Cloud adapter (Phase D). Off by default; the local ticket adapter serves tickets until enabled.
     enabled: ${SPECLAB_JIRA_ENABLED:false}
     base-url: ${SPECLAB_JIRA_BASE_URL:}
     email: ${SPECLAB_JIRA_EMAIL:}
     api-token: ${SPECLAB_JIRA_API_TOKEN:}
     project-key: ${SPECLAB_JIRA_PROJECT_KEY:}
     poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}
+  knowledge:
+    # Wurzel des Repos, aus dem README.md, CLAUDE.md und docs/**/*.md gelesen werden. Leer = automatisch
+    # (Aufwärtssuche ab dem Arbeitsverzeichnis nach einer Datei README.md neben einem Ordner docs).
+    repo-root: ${SPECLAB_KNOWLEDGE_REPO_ROOT:}
 management:
   endpoints:
     web:

@@ -23,9 +23,8 @@ SpecLab is a full-stack web application that helps teams:
 - **Decision Tracking** — Captures decisions made during workshops for traceability
 - **Accounts & Login** — Session-based login; every action is attributed to the logged-in account and its persona. Admins manage accounts
 - **Role-Based Access** — Personas with roles (RE, DEV, QA, PO) determine approval responsibilities; the persona comes from the account and cannot be chosen by the client
-- **Integration Adapters & Jira Sync** — Adapter seam for external systems (Jira, GitLab/GitHub, Wikis) with bidirectional ticket status synchronization; currently backed by demo data, a live Jira Cloud integration is planned (Stufe 3 Phase D)
+- **Integration Adapters & Jira Sync** — Adapter seam for external systems (Jira, GitLab/GitHub, Wikis) with bidirectional ticket status synchronization; currently backed by local tables, a live Jira Cloud integration is planned (Stufe 3 Phase D)
 - **Audit Trail** — Complete history of transitions, approvals, and workflow events
-- **Demo Mode** — Profile `demo` with demo data, demo accounts, scripted AI and a reset button (admin only); clearly separated from production mode
 - **Operations** — Hardened Docker Compose stack, health probes, CI on every push/PR
 
 ## Business Goals
@@ -76,7 +75,6 @@ SpecLab/
 │   │   ├── ai/          # LLM integration (Claude)
 │   │   ├── integration/ # External adapters (Jira, Git, Wiki)
 │   │   ├── overview/    # Dashboard views
-│   │   └── demo/        # Demo status & reset (profile demo)
 │   └── pom.xml
 ├── frontend/          # React application
 │   ├── src/

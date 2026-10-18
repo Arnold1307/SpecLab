@@ -21,7 +21,6 @@ services:
       DB_HOST: db
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SPECLAB_AI_PROVIDER: ${SPECLAB_AI_PROVIDER:-anthropic}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     expose: ["8080"]                  # reachable only through the frontend proxy
     depends_on:
       db: { condition: service_healthy }

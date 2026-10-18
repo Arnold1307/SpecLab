@@ -120,19 +120,12 @@ class BootstrapAdminRunnerTest {
             .hasMessageContaining(PASSWORD);
     }
 
-    @Test void startupInDemoProfileIgnoresIncompleteBootstrapConfig() {
-        try (ConfigurableApplicationContext ctx = startMinimalApp(Map.of(USERNAME, "admin"), "demo")) {
-            assertThat(ctx.getBeansOfType(BootstrapAdminRunner.class)).isEmpty();
-        }
-    }
-
-    private static ConfigurableApplicationContext startMinimalApp(Map<String, Object> props, String... profiles) {
+    private static ConfigurableApplicationContext startMinimalApp(Map<String, Object> props) {
         StandardEnvironment env = new StandardEnvironment();
         // Isolate from the developer's shell, which may export the bootstrap variables.
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         env.getPropertySources().addFirst(new MapPropertySource("bootstrap-test", props));
-        env.setActiveProfiles(profiles);
         SpringApplication app = new SpringApplication(MinimalBootstrapConfig.class);
         app.setWebApplicationType(WebApplicationType.NONE);
         app.setEnvironment(env);
@@ -153,11 +146,5 @@ class BootstrapAdminRunnerTest {
             Mockito.when(stub.count()).thenReturn(0L);
             return stub;
         }
-    }
-
-    @Test void bootstrapIsInactiveInDemoProfile() {
-        Profile profile = BootstrapAdminRunner.class.getAnnotation(Profile.class);
-        assertThat(profile).isNotNull();
-        assertThat(profile.value()).containsExactly("!demo");
     }
 }

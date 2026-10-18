@@ -7,20 +7,18 @@ Umgebungsvariablen, Daten und Backups, Health-Probes, SSO (OIDC), API-Tokens, Mu
 
 | Betriebsart | Start | Datenbestand | KI |
 |---|---|---|---|
-| **Produktion** (Standard) | `docker compose up -d --build` | nur Schema, keine Demo-Daten | Anthropic Claude (`ANTHROPIC_API_KEY` Pflicht) |
-| **Demo** | `SPRING_PROFILES_ACTIVE=demo docker compose up -d --build` | Demo-Personas, Demo-Konten, Demo-Arbeitspakete | Skript-Modus ohne API-Key |
+| **Produktion** | `docker compose up -d --build` | nur Schema, keine Seed-Daten | Anthropic Claude (`ANTHROPIC_API_KEY` Pflicht) |
 
-**Ein Profilwechsel braucht eine frische Datenbank.** Wer eine Datenbank erst im einen Modus und dann im anderen
-startet, bekommt beim Start `Detected resolved migration not applied to database: 2`. Dann mit
-`docker compose down -v` das Volume löschen und neu starten (alle Daten gehen dabei verloren).
+Eine Datenbank, die mit einer älteren Version mit Seed-Daten angelegt wurde, enthält
+Flyway-Versionen (`2`, `5`), die es nicht mehr gibt. Der Start bricht dann mit `Detected applied migration not resolved locally`
+ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 
 ## Umgebungsvariablen
 
 | Variable | Pflicht | Wirkung |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | im Produktionsbetrieb ja | Fehlt oder ist leer (oder `missing`), bricht der Backend-Start mit einer Fehlermeldung ab. |
-| `SPECLAB_AI_PROVIDER` | nein (Standard `anthropic`) | `scripted` ist nur im Profil `demo` erlaubt. Ein Start im Produktionsprofil mit `scripted` bricht ab. |
-| `SPRING_PROFILES_ACTIVE` | nein | `demo` aktiviert Demo-Daten und Demo-Konten. Ohne Wert gilt die Produktion. |
+| `SPECLAB_AI_PROVIDER` | nein (Standard `anthropic`) | Einziger erlaubter Wert ist `anthropic`. Jeder andere Wert bricht den Start ab. |
 | `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` | beim ersten Start empfohlen | Legt ein Admin-Konto an, solange kein Konto existiert. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
@@ -153,9 +151,8 @@ docker compose ps
 
 | Meldung | Ursache | Abhilfe |
 |---|---|---|
-| `Produktionsbetrieb erfordert einen gültigen ANTHROPIC_API_KEY` | Kein oder ungültiger Key im Produktionsprofil | `ANTHROPIC_API_KEY` setzen oder `SPRING_PROFILES_ACTIVE=demo` verwenden |
-| `Der AI-Provider 'scripted' ist nur im Profil 'demo' erlaubt` | `SPECLAB_AI_PROVIDER=scripted` ohne Demo-Profil | Provider auf `anthropic` setzen oder Demo-Profil aktivieren |
-| `Detected resolved migration not applied to database: 2` | Profil auf derselben Datenbank gewechselt | `docker compose down -v`, dann neu starten (Daten gehen verloren) |
+| `Produktionsbetrieb erfordert einen gültigen ANTHROPIC_API_KEY` | Kein oder ungültiger Key | `ANTHROPIC_API_KEY` setzen |
+| `Detected applied migration not resolved locally` | Datenbank stammt aus einer Version mit Seed-Daten (Flyway-Versionen `2`, `5`) | `docker compose down -v`, dann neu starten (Daten gehen verloren) |
 | Backend bleibt `unhealthy`, Frontend startet nicht | Backend-Start fehlgeschlagen | `docker compose logs backend` lesen |
 
 ## Prüfung der Deployment-Dateien
@@ -170,8 +167,8 @@ docker build -t speclab-frontend:ci frontend
 
 ## Jira-Anbindung
 
-Standard ist die Demo-Anbindung (Demo-Tickets aus `demo_jira_ticket`). Mit `SPECLAB_JIRA_ENABLED=true` schaltet SpecLab auf
-Jira Cloud um. Die Demo-Tickets sind dann nicht mehr sichtbar.
+Standard ist die lokale Ticket-Anbindung (`LocalTicketAdapter`, Tabelle `local_ticket`, zunächst leer). Mit `SPECLAB_JIRA_ENABLED=true` schaltet SpecLab auf
+Jira Cloud um. Die lokalen Tickets sind dann nicht mehr sichtbar.
 
 | Variable | Pflicht bei Jira | Wirkung |
 |---|---|---|

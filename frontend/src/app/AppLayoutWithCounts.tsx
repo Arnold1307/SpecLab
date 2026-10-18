@@ -1,4 +1,4 @@
-import { useDemoStatus, useMyDay } from '@/api/hooks';
+import { useMyDay } from '@/api/hooks';
 import { AppLayout } from './AppLayout';
 import { usePersona } from './PersonaProvider';
 
@@ -10,11 +10,5 @@ export function AppLayoutWithCounts() {
 
 function CountedLayout() {
   const { data } = useMyDay();
-  const { data: demo } = useDemoStatus();
-  return (
-    <AppLayout
-      approvals={data?.tasks?.filter((t) => t.kind === 'APPROVE').length ?? 0}
-      scripted={demo?.ai?.scripted ?? false}
-    />
-  );
+  return <AppLayout approvals={data?.tasks?.filter((t) => t.kind === 'APPROVE').length ?? 0} />;
 }

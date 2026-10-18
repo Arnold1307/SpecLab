@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @Transactional
-class DemoAdaptersTest {
+class LocalAdaptersTest {
     @Autowired TicketSystem tickets;
     @Autowired CodeWiki wiki;
     @Autowired CodeRepository repo;

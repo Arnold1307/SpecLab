@@ -29,9 +29,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Lint (part of build process)
 ./backend/mvnw verify
 
-# Run the application directly — demo profile (demo data, demo accounts, scripted AI, no API key needed)
-./backend/mvnw spring-boot:run -Dspring-boot.run.profiles=demo
-
 # Run in production mode (requires ANTHROPIC_API_KEY, otherwise startup fails)
 ANTHROPIC_API_KEY=sk-ant-... ./backend/mvnw spring-boot:run
 
@@ -70,9 +67,6 @@ npm run api:gen
 # Database only (for running backend/frontend locally)
 docker compose up -d db
 
-# Full stack, demo mode (http://localhost:8081)
-SPRING_PROFILES_ACTIVE=demo docker compose up -d --build
-
 # Full stack, production mode with Claude (http://localhost:8081)
 ANTHROPIC_API_KEY=sk-ant-... docker compose up -d --build
 
@@ -82,7 +76,7 @@ docker compose logs -f
 # Stop all services (data is kept in the named volume postgres_data)
 docker compose down
 
-# Reset database (deletes the volume and all data) — required when switching between demo and production profile
+# Reset database (deletes the volume and all data) — required after schema changes that break the Flyway history
 docker compose down -v
 ```
 
@@ -96,7 +90,7 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 
 - **shared** — Common utilities, exceptions, domain events, and value objects (`Role`, `DomainRuleViolation`, `JsonListConverter`)
 - **persona** — Personas (team members with role RE/DEV/QA/PO); the current persona is derived from the logged-in account (`CurrentPersona`)
-- **identity** — Accounts (`app_users`), password hashing, login/logout, session handling (`SecurityConfig`), admin user management, bootstrap admin (`BootstrapAdminRunner`) and demo accounts (`DemoAccountSeeder`)
+- **identity** — Accounts (`app_users`), password hashing, login/logout, session handling (`SecurityConfig`), admin user management, bootstrap admin (`BootstrapAdminRunner`)
 - **feature** — Feature and work item tracking
 - **workshop** — Workshop/collaborative work sessions
 - **spec** — Specification documents and state management
@@ -107,9 +101,8 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **workflow** — Template-based workflow state machine (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`), multi-stage approval gates, timeout escalation, notifications, and bidirectional Jira status synchronization
 - **archive** — Changelog tracking and historical archival
 - **overview** — Dashboard/board views (Kanban board, timeline, my day)
-- **demo** — Demo status (`GET /api/demo/status`: AI mode + recent LLM calls) and demo reset (`POST /api/demo/reset`, only in profile `demo`, admin only)
 - **ai** — AI/LLM integration layer using Spring AI with Anthropic Claude; `AiStatus` is the single source of truth for the AI mode
-- **integration** — External system adapters (ticket system, wiki, code repository). Currently demo implementations backed by `demo_*` tables; a real Jira adapter is planned (Stufe 3 Phase D)
+- **integration** — External system adapters (ticket system, wiki, code repository). Currently local implementations (`LocalTicketAdapter`, `LocalWikiAdapter`, `LocalRepoAdapter`) backed by `local_*` tables; a real Jira adapter is planned (Stufe 3 Phase D)
 
 **Key architectural patterns:**
 - **Event-driven**: Domain events (`WorkItemCreated`, `SpecSubmitted`, `SpecApproved`, `SpecReleased`, `ChangesRequested`, `StageChanged`, `DecisionsChanged`, `WorkflowStageChanged`, `ApprovalRequired`, `ApprovalDenied`) flow between modules
@@ -122,7 +115,7 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **src/api** — OpenAPI-generated TypeScript client + typed workflow client & React Query hooks (`workflowApi.ts`, `workflowHooks.ts`, `workflowTypes.ts`)
 - **src/components** — Reusable UI components (`src/components/ui/`)
 - **src/features** — Feature-specific components (`workflow/`, `board/`, `spec/`, `review/`, `workshop/`, `approval/`, `acceptance/`, `release/`)
-- **src/pages** — Page-level components (`LoginPage`, `BoardPage`, `WorkflowBoardPage`, `MyDayPage`, `NewFeaturePage`, `AdminUsersPage`, `DemoPage`, `workitem/*`)
+- **src/pages** — Page-level components (`LoginPage`, `BoardPage`, `WorkflowBoardPage`, `MyDayPage`, `NewFeaturePage`, `AdminUsersPage`, `workitem/*`)
 - **src/app** — App shell, router and `PersonaProvider` (auth state from `GET /api/auth/me`; no persona selection on the client)
 - **src/shared** — Shared UI building blocks (`PersonaAvatar`, `StagePath`, `QualityLight`, `EmptyState`)
 - **src/lib** — Utilities and helper functions
@@ -133,8 +126,8 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **PostgreSQL** — Production database
 - **Flyway migrations** — two locations:
   - `db/migration/` — schema only, runs everywhere: `V1__schema.sql`, `V3__stufe2.sql`, `V4__create_workflow_tables.sql`, `V6__identity.sql` (accounts + Spring Session tables)
-  - `db/demo/` — demo seeds, only in profile `demo` (`application-demo.yml`): `V2__demo_seed.sql`, `V5__demo_workflow_seed.sql`
-  - Version numbers are shared across both locations — the next migration is `V7__...`
+  - Test fixtures are not part of the application: `backend/src/test/resources/db/fixtures/` (`V2__seed.sql`, `V5__workflow_seed.sql`), added to the Flyway locations of the test suite in `backend/pom.xml`
+  - Version numbers are shared across all locations — the next migration is `V14__...`
 - **Spring Data JPA** — ORM with `@Entity` models in `domain/` packages
 
 ## AI Integration
@@ -144,9 +137,9 @@ The application integrates Anthropic's Claude API via Spring AI:
 - **Provider**: Configured via `SPECLAB_AI_PROVIDER` (default: `anthropic`)
 - **Model**: Claude Sonnet 5 (configurable in `application.yml`)
 - **Prompts**: Template-based in `backend/src/main/resources/prompts/`
-- **Scripted mode**: Prepared answers without API calls (`backend/src/main/resources/scripted/`), allowed **only in profile `demo`**
-- **Fail fast**: Outside `demo`, a missing/empty `ANTHROPIC_API_KEY` or `SPECLAB_AI_PROVIDER=scripted` aborts startup
-- **Tests**: The suite runs in the production profile with a scripted AI gateway bean (no real API calls)
+- **Test double**: `ScriptedLlmGateway` (test sources, prepared answers from `backend/src/test/resources/scripted/`) replaces the real gateway in tests; the application has no scripted mode
+- **Fail fast**: A missing/empty `ANTHROPIC_API_KEY` or a provider other than `anthropic` aborts startup
+- **Tests**: The suite runs without a profile, with a scripted test gateway bean (no real API calls)
 - **Timeout settings**: Question responses (30s), spec generation (120s) configurable in `application.yml`
 
 ## Testing
@@ -160,19 +153,19 @@ The application integrates Anthropic's Claude API via Spring AI:
   - `ApplicationStartsTest` — Smoke test that app starts
   - `SchemaTest` & `WorkflowSchemaTest` — Database schema validation
   - `ModularityTest` — Spring Modulith compliance checks
-  - `AuthApiTest`, `AdminUserApiTest`, `WorkflowApprovalSpoofTest`, `DemoResetSecurityTest`, `NoXPersonaHeaderLeftTest` — authentication & authorization
-  - `ProductionFlywayMigrationTest`, `DemoFlywayMigrationTest` — seed separation between profiles
+  - `AuthApiTest`, `AdminUserApiTest`, `WorkflowApprovalSpoofTest`, `NoXPersonaHeaderLeftTest` — authentication & authorization
+  - `ProductionFlywayMigrationTest` — schema without seed data
   - `AiConfigFailFastTest`, `ActuatorHealthTest`, `DockerComposeValidationTest` — operations
-  - Test helpers: `DemoLogin`, `AsPersona` (log in as a persona in MockMvc tests)
+  - Test helpers: `AsPersona` (log in as a persona in MockMvc tests)
   - `WorkflowIntegrationTest` — End-to-end lifecycle & Jira sync test suite for the workflow engine
-  - Module-specific tests (e.g., `PersonaApiTest`, `WorkflowApiTest`, `DemoAdaptersTest`)
+  - Module-specific tests (e.g., `PersonaApiTest`, `WorkflowApiTest`, `LocalAdaptersTest`)
 
 ### E2E Tests
 
 - **Framework**: Playwright
 - **Configuration**: `frontend/playwright.config.ts`
-- **Location**: `frontend/e2e/` (`stufe1.spec.ts`, `stufe2.spec.ts` — run `npm run e2e`)
-- **Target**: a running stack in demo mode, default `http://localhost:8081` (override with `SPECLAB_URL`); tests log in with the demo accounts
+- **Location**: `frontend/e2e/` (`audit.spec.ts`, API-mocked — run `npm run e2e`)
+- **Target**: a running stack, default `http://localhost:8081` (override with `SPECLAB_URL`)
 - **Accessibility**: Includes axe-core checks via `@axe-core/playwright`
 
 ## Common Development Workflows
@@ -188,7 +181,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ### Modifying database schema
 
-1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql`; demo data only: `db/demo/V<N>__description.sql` (numbering shared, next is `V7`)
+1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V14`)
 2. Migrations run automatically on application start
 3. Tests auto-apply migrations via Testcontainers
 
@@ -196,15 +189,15 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 - **Backend logs**: Check application startup output (Spring logs)
 - **Frontend**: `http://localhost:5173` (Vite dev server, proxies `/api` to `localhost:8080`) or `http://localhost:8081` (Docker Compose, Nginx)
-- **Login**: demo profile → `lena` / `tom` / `sara` / `paul`, password `speclab-demo` (`lena` is admin); otherwise the bootstrap admin from `SPECLAB_BOOTSTRAP_ADMIN_*`
+- **Login**: the bootstrap admin from `SPECLAB_BOOTSTRAP_ADMIN_*` (created on the first start while no account exists)
 - **API exploration**: `http://localhost:8080/swagger-ui.html` or `/v3/api-docs` (backend run directly; in Compose the backend port is not published)
 - **Health**: `/actuator/health/liveness` and `/actuator/health/readiness` (public); other actuator endpoints are admin-only
 - **Database**: `localhost:5432` (bound to 127.0.0.1 in Compose), user `speclab`, password `speclab`
 
 ## Configuration
 
-- **Backend config**: `backend/src/main/resources/application.yml`, demo overrides in `application-demo.yml` (profile `demo`)
-- **Profiles**: no profile = production (schema only, Claude required, `flyway.clean` disabled); `demo` = demo seeds, demo accounts, scripted AI allowed, demo reset
+- **Backend config**: `backend/src/main/resources/application.yml`
+- **Profiles**: no profile is used. Schema only, Claude required, `flyway.clean` disabled
 - **Built-in workflow templates**: `backend/src/main/resources/workflows/*.json`
 - **Frontend build**: `frontend/vite.config.ts`
 - **Linting**: `frontend/.oxlintrc.json` (Oxlint rules)

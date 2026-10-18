@@ -69,7 +69,7 @@ class JiraSyncRoundTripTest {
     void cleanStart() {
         removeInstance();
         jdbcTemplate.update("""
-                INSERT INTO demo_jira_ticket (key, title, type, priority, status, description, linked, module_hint)
+                INSERT INTO local_ticket (key, title, type, priority, status, description, linked, module_hint)
                 VALUES (?, 'PDF-Export für Rechnungen', 'Story', 'MEDIUM', 'To Do', 'Desc', false, 'Rechnung')
                 ON CONFLICT (key) DO UPDATE SET status = 'To Do'
                 """, TICKET);
@@ -104,7 +104,7 @@ class JiraSyncRoundTripTest {
         jiraSyncService.syncToJira(instanceRepo.findById(instance.getId()).orElseThrow(), "done");
 
         String jiraStatus = jdbcTemplate.queryForObject(
-            "SELECT status FROM demo_jira_ticket WHERE key = ?", String.class, workItem.key());
+            "SELECT status FROM local_ticket WHERE key = ?", String.class, workItem.key());
         assertThat(jiraStatus).isEqualTo("Done");
     }
 
