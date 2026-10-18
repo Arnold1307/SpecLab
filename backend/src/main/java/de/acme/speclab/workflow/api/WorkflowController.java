@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -77,9 +79,13 @@ public class WorkflowController {
         return queryService.startWorkflow(workItemId, req.templateKey());
     }
 
-    // Submit approval decision
+    // Submit approval decision (API tokens prohibited)
     @PostMapping({"/api/features/{featureId}/workflow/approve", "/api/work-items/{featureId}/workflow/approve"})
     public WorkflowStatusView approve(@PathVariable String featureId, @Valid @RequestBody ApproveRequest req) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_API_CLIENT".equals(a.getAuthority()))) {
+            throw new AccessDeniedException("Workflow gates cannot be approved via API tokens.");
+        }
         WorkflowInstance instance = queryService.resolveInstance(featureId);
         approvalService.recordApproval(instance.getId(), currentPersona.get().id(), req.decision(), req.comment());
         return queryService.getWorkflowStatus(instance);
