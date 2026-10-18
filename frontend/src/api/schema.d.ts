@@ -548,22 +548,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/demo/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/password": {
         parameters: {
             query?: never;
@@ -1020,22 +1004,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getInbox"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/demo/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1637,10 +1605,6 @@ export interface components {
             latencyMs?: number;
             /** Format: date-time */
             at?: string;
-        };
-        DemoStatus: {
-            ai?: components["schemas"]["AiStatus"];
-            recentCalls?: components["schemas"]["AuditEntry"][];
         };
         BoardView: {
             columns?: components["schemas"]["ColumnView"][];
@@ -2687,24 +2651,6 @@ export interface operations {
             };
         };
     };
-    reset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     changePassword: {
         parameters: {
             query?: never;
@@ -3366,26 +3312,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InboxItem"][];
-                };
-            };
-        };
-    };
-    status: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DemoStatus"];
                 };
             };
         };

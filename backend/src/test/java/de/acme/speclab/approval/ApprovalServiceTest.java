@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 //   WorkItem.fromTicket(...) statt Konstruktor, SpecVersion(workItemId, versionNo).
 // - Persona hat nur einen protected No-Arg-Konstruktor (JPA) und keinen öffentlichen
 //   (id, name, role, avatarColor)-Konstruktor; "new Persona(...)" aus dem Brief compiliert nicht.
-//   V2__demo_seed.sql seedet bereits lena/RE, tom/DEV, sara/QA, paul/PO für jede Testcontainers-
+//   db/fixtures/V2__seed.sql seedet bereits lena/RE, tom/DEV, sara/QA, paul/PO für jede Testcontainers-
 //   Instanz (Flyway läuft automatisch), daher hier per findById(...) statt Neuanlage verwendet.
 // - org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest (Spring Boot 4.1.1 hat
 //   @DataJpaTest/TestEntityManager in ein eigenes Artefakt verschoben, siehe task-1-report.md).

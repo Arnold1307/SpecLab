@@ -75,7 +75,7 @@ class WorkflowSchemaTest {
     }
 
     @Test
-    void shouldSeedDefaultTemplatesAndDemoInstances() {
+    void shouldSeedDefaultTemplatesAndInstances() {
         Integer templateCount = jdbc.sql("SELECT COUNT(*) FROM workflow_templates").query(Integer.class).single();
         assertThat(templateCount).isGreaterThanOrEqualTo(4);
 

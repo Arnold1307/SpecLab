@@ -30,7 +30,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  * Session-based security: the session (Spring Session JDBC, cookie {@code SESSION}) carries a
  * {@link SpeclabPrincipal}. Unauthenticated {@code /api/**} calls get a 401 ProblemDetail, never a
  * redirect. CSRF uses the SPA pattern: readable {@code XSRF-TOKEN} cookie, echoed as {@code X-XSRF-TOKEN}.
- * Method security is on for {@code @PreAuthorize} on routes outside {@code /api/admin/**} (demo reset).
+ * Method security is on for {@code @PreAuthorize} on routes outside {@code /api/admin/**} (admin routes).
  * API token authentication via {@link ApiTokenAuthenticationFilter} supports Bearer slk_ tokens.
  * Optional OIDC/OAuth2 authentication via {@link OAuth2AuthenticationSuccessHandler}.
  */
@@ -55,6 +55,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/audit/**", "/api/audit", "/api/compliance/**").hasAnyRole("ADMIN", "AUDITOR")
                 // Gate approval endpoints MUST NEVER be called via API tokens (fail-closed).
                 .requestMatchers("/api/features/*/workflow/approve", "/api/work-items/*/workflow/approve").hasRole("USER")
+                // Importing repository documents into the knowledge base changes what the AI reads: admins only.
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/knowledge/**").hasRole("ADMIN")
                 // Dedicated auditors have no ordinary write authority.
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/**").hasAnyRole("USER", "API_CLIENT")

@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Settings for the Jira Cloud adapter. Disabled by default; the demo adapter serves tickets until then.
+ * Settings for the Jira Cloud adapter. Disabled by default; the local ticket adapter serves tickets until then.
  * When enabled, the API token must come from the environment and is never logged.
  */
 @ConfigurationProperties("speclab.jira")

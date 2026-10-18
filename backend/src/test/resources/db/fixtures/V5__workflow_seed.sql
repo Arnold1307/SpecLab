@@ -1,4 +1,4 @@
--- V5: Seed default workflow templates, demo workflow instances, approvals, and events
+-- V5 (Testfixtur): Workflow-Instanzen, Freigaben und Ereignisse für Integrationstests
 
 -- 1. Built-in Workflow Templates
 INSERT INTO workflow_templates (id, template_key, name, version, definition, created_at, updated_at) VALUES
@@ -236,7 +236,7 @@ INSERT INTO workflow_templates (id, template_key, name, version, definition, cre
 }'::jsonb, now() - interval '30 days', now() - interval '30 days')
 ON CONFLICT (template_key) DO NOTHING;
 
--- 2. Demo Workflow Instances for existing WorkItems
+-- 2. Workflow-Instanzen for existing WorkItems
 -- PROJ-365: Standard Approval, in 'proposal' stage, awaiting Paul (Tom already approved)
 INSERT INTO workflow_instances (id, work_item_id, template_id, current_stage, stage_entered_at, created_at, updated_at)
 SELECT 'c1000000-0000-0000-0000-000000000365', w.id, t.id, 'proposal', now() - interval '1 day', now() - interval '4 days', now() - interval '1 day'
@@ -272,7 +272,7 @@ FROM work_item w, workflow_templates t
 WHERE w.key = 'PROJ-359' AND t.template_key = 'fast-track'
 ON CONFLICT (work_item_id) DO NOTHING;
 
--- 3. Demo Approvals
+-- 3. Freigaben
 -- PROJ-365: Tom approved in proposal stage
 INSERT INTO workflow_approvals (id, workflow_instance_id, persona_id, decision, comment, decided_at, created_at)
 SELECT gen_random_uuid(), i.id, 'tom', 'APPROVED', 'Architektur & Schnittstellen geprüft, freigegeben.', now() - interval '18 hours', now() - interval '18 hours'
@@ -290,7 +290,7 @@ SELECT gen_random_uuid(), i.id, 'paul', 'APPROVED', 'Fachlich freigegeben.', now
 FROM workflow_instances i
 WHERE i.id = 'c1000000-0000-0000-0000-000000000368';
 
--- 4. Demo Workflow Events (Audit Trail)
+-- 4. Workflow-Ereignisse (Audit Trail)
 -- PROJ-365: Started in draft, transitioned to proposal, approval recorded
 INSERT INTO workflow_events (id, workflow_instance_id, event_type, from_stage, to_stage, triggered_by, details, created_at)
 SELECT gen_random_uuid(), i.id, 'WorkflowStarted', NULL, 'draft', 'USER', '{"note": "Workflow initialisiert"}'::jsonb, now() - interval '4 days'

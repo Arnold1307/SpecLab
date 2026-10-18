@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.shared.Role;
@@ -13,10 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * Creates the first admin account from environment variables when no account exists yet.
  * Runs on every start but only acts while the account table is empty, so it is idempotent.
- * Not active in the demo profile (the demo seeds its own accounts).
  */
 @Component
-@Profile("!demo")
 public class BootstrapAdminRunner implements ApplicationRunner {
     static final String USERNAME = "SPECLAB_BOOTSTRAP_ADMIN_USERNAME";
     static final String PASSWORD = "SPECLAB_BOOTSTRAP_ADMIN_PASSWORD";
@@ -47,7 +44,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
             throw new IllegalStateException(PASSWORD + " muss mindestens "
                 + AccountService.MIN_PASSWORD_LENGTH + " Zeichen haben");
         }
-        // A fresh non-demo database has no personas: provision the admin's persona so bootstrap works without manual seeding.
+        // A fresh database has no personas: provision the admin's persona so bootstrap works without manual seeding.
         personas.provisionIfAbsent(persona, username, Role.RE, "#4f46e5");
         try {
             accounts.create(username, password, persona, true);

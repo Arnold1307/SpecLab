@@ -19,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // Die Fremdschluessel aus V4 verlangen echte Elternzeilen: work_item (per WorkItem.fromTicket),
-// workflow_templates (per templateRepo.save) und persona (lena/tom aus V2__demo_seed.sql).
+// workflow_templates (per templateRepo.save) und persona (lena/tom aus db/fixtures/V2__seed.sql).
 @DataJpaTest
 @Import(TestcontainersConfig.class)
 class WorkflowRepositoriesTest {

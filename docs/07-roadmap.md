@@ -15,7 +15,6 @@ SpecLab aims to become the central platform for AI-assisted specification manage
 - ✅ Basic review workflows
 - ✅ Frontend UI for core workflows
 - ✅ AI integration with Anthropic Claude
-- ✅ Demo data generation and reset
 - ✅ PostgreSQL persistence with Flyway migrations
 
 **Key Achievement**: Full-stack application with end-to-end specification workflows.
@@ -48,7 +47,6 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 - ✅ Accounts (`app_users`) with BCrypt passwords, session login (Spring Security + Spring Session JDBC), CSRF
 - ✅ Persona derived from the session — `X-Persona` header and `personaId` overrides removed (approval spoofing closed)
 - ✅ Admin role and account management (`/api/admin/users`), bootstrap admin via environment
-- ✅ Demo reset only in profile `demo` and only for admins
 
 **B) Frontend Truth ✅**
 - ✅ No fabricated content (fake sync times, placeholder cards, mock release data)
@@ -57,7 +55,7 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 - ✅ Vitest + axe-core tests, Playwright suite rewritten for session login
 
 **C) Operations ✅**
-- ✅ Demo seeds separated (`db/demo`, profile `demo` only), `flyway.clean` disabled outside demo
+- ✅ Seed data removed from the application, `flyway.clean` disabled
 - ✅ Authoritative `AiStatus`, fail fast without `ANTHROPIC_API_KEY` in production
 - ✅ Actuator liveness/readiness probes, other actuator endpoints admin-only
 - ✅ Multi-stage, non-root Dockerfiles; Compose with named volume, healthchecks, internal backend
@@ -65,7 +63,7 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 
 **D) Real Jira Integration — open**
 - [ ] Outbound status sync and inbound status polling against a live Jira Cloud sandbox
-- [ ] Adapter selectable by profile without code changes (demo adapters stay for profile `demo`)
+- [ ] Adapter selectable by profile without code changes (local adapters stay as fallback)
 - [ ] Signed/authenticated inbound sync
 
 **Follow-ups**
@@ -279,7 +277,7 @@ Target:
 ```
 Current:
 - Session login (Spring Security + Spring Session JDBC), CSRF protection, BCrypt passwords
-- Persona taken from the session only; admin role for account management and demo reset
+- Persona taken from the session only; admin role for account management
 - API key and bootstrap admin via environment variables
 - Parameterized JPA queries
 

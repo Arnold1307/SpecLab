@@ -193,7 +193,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 - **Responsibility**: Accounts, authentication and sessions
 - **Key Entity**: `AppUser` (username, BCrypt password hash, linked `persona_id`, `admin`, `enabled`)
 - **Key Classes**: `SecurityConfig` (filter chain, CSRF, 401/403 as ProblemDetail), `AuthController`, `AdminUserController`, `AccountService`, `SessionRevocation`
-- **Startup**: `BootstrapAdminRunner` creates the first admin from `SPECLAB_BOOTSTRAP_ADMIN_*` (non-demo); `DemoAccountSeeder` creates the demo accounts (profile `demo`)
+- **Startup**: `BootstrapAdminRunner` creates the first admin from `SPECLAB_BOOTSTRAP_ADMIN_*` while no account exists
 - **Sessions**: Spring Session JDBC (`SPRING_SESSION` tables), cookie `SESSION`, 30 min timeout
 - **Dependencies**: Persona
 
@@ -268,7 +268,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 
 #### `ai`
 - **Responsibility**: LLM integration and AI operations
-- **Implementations**: `AnthropicLlmGateway`, `ScriptedLlmGateway` (profile `demo` only), `AuditingLlmGateway` (timeout, retry, audit in `llm_call`)
+- **Implementations**: `AnthropicLlmGateway`, `AuditingLlmGateway` (timeout, retry, audit in `llm_call`)
 - **Mode**: `AiStatus` is the single source of truth (provider, model, scripted); production startup fails fast without a valid `ANTHROPIC_API_KEY`
 - **Key Class**: `LlmBackend` (facade for AI operations)
 - **Prompts**: Template-based in `prompts/` directory
@@ -282,7 +282,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
   - `CodeRepository` → GitLab/GitHub
   - `CodeWiki` → Confluence/GitHub Wiki
 - **Operations**: Sync tickets, create/update MRs, publish specifications
-- **Current state**: Only demo implementations (`DemoTicketAdapter`, `DemoRepoAdapter`, `DemoWikiAdapter`) backed by `demo_*` tables; a live Jira Cloud adapter switchable by profile is planned (Stufe 3 Phase D)
+- **Current state**: Only local implementations (`LocalTicketAdapter`, `LocalRepoAdapter`, `LocalWikiAdapter`) backed by `local_*` tables; a live Jira Cloud adapter switchable by profile is planned (Stufe 3 Phase D)
 - **Dependencies**: Feature (interfaces with external systems)
 
 #### `overview`
@@ -293,13 +293,6 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
   - `MyDayController` — Personalized dashboard
 - **Data**: Read-only aggregates of other modules
 - **Dependencies**: Feature, Spec, Review, Release
-
-#### `demo`
-- **Responsibility**: Demo status and demo reset
-- **Operations**: `GET /api/demo/status` (AI mode + recent LLM calls); `POST /api/demo/reset` (`flyway.clean` + `migrate`, recreate demo accounts, end all sessions)
-- **Data**: Demo seeds live in `db/demo/` and are only applied in profile `demo`
-- **Guard**: `DemoResetController` exists only in profile `demo` (404 elsewhere) and requires an admin; `flyway.clean` is disabled outside `demo`
-- **Dependencies**: Identity (demo accounts), AI (status)
 
 ## Data Flow Examples
 
@@ -371,7 +364,6 @@ src/
 │   ├── WorkflowBoardPage.tsx
 │   ├── MyDayPage.tsx
 │   ├── NewFeaturePage.tsx
-│   ├── DemoPage.tsx
 │   └── workitem/
 ├── features/       # Domain feature components
 │   ├── workflow/   # WorkflowTimeline, WorkflowStatus, ApprovalModal, TemplateSelector, WorkflowBoardCard
@@ -414,8 +406,8 @@ src/
 - Testcontainers for test database
 
 ### External Systems
-- **Jira/Azure DevOps**: Bidirectional ticket sync via `TicketSystem` adapter and `WorkflowJiraSyncService` (currently against demo tables)
-- **GitLab/GitHub**: MR/PR creation via `CodeRepository` adapter (currently demo data)
+- **Jira/Azure DevOps**: Bidirectional ticket sync via `TicketSystem` adapter and `WorkflowJiraSyncService` (currently against local tables)
+- **GitLab/GitHub**: MR/PR creation via `CodeRepository` adapter (currently local tables)
 - **Anthropic Claude**: LLM API via Spring AI
 
 ## Deployment Architecture
@@ -423,7 +415,7 @@ src/
 ```
 Local development:
 - docker compose up -d db
-- Backend via ./mvnw spring-boot:run (profile demo optional), frontend via npm run dev (Vite proxy /api → :8080)
+- Backend via ./mvnw spring-boot:run, frontend via npm run dev (Vite proxy /api → :8080)
 
 Docker Compose (docker-compose.yml):
 - db        postgres:17-alpine, named volume postgres_data, healthcheck, port bound to 127.0.0.1
@@ -431,7 +423,6 @@ Docker Compose (docker-compose.yml):
             healthcheck on /actuator/health/readiness
 - frontend  Nginx serving the SPA on host port 8081, proxies /api/ to the backend,
             blocks /actuator/ from outside
-- Mode via SPRING_PROFILES_ACTIVE (empty = production, demo = demo data + scripted AI)
 
 Public deployment (later):
 - HTTPS termination in a reverse proxy in front of the frontend container
@@ -456,7 +447,7 @@ Details: [Operations](./08-operations.md).
 3. **Authorization**: `/api/admin/**` and non-health actuator endpoints require `ROLE_ADMIN`; approval rights follow `Persona.Role` in the workflow templates
 4. **CSRF**: SPA pattern — readable `XSRF-TOKEN` cookie, echoed as `X-XSRF-TOKEN` header
 5. **Passwords**: BCrypt hashes; login failures are indistinguishable (no account enumeration); password change ends other sessions
-6. **Destructive operations**: Demo reset only in profile `demo` and only for admins; `flyway.clean` is disabled elsewhere
+6. **Destructive operations**: `flyway.clean` is disabled
 7. **Secrets**: `ANTHROPIC_API_KEY` and bootstrap admin only via environment variables
 8. **Input Validation / SQL Injection / XSS**: `@Valid` on DTOs, parameterized JPA queries, React escaping
 9. **Open**: inbound Jira sync endpoint is authenticated but not signed (relevant for Phase D webhooks); DB credentials are still fixed in `docker-compose.yml`
@@ -471,13 +462,13 @@ Details: [Operations](./08-operations.md).
 ### Integration Tests
 - Use Testcontainers for real PostgreSQL
 - Test cross-module interactions via events (`WorkflowIntegrationTest`, `ModularityTest`)
-- Full Spring context in the production profile with a scripted AI gateway
-- Security tests: `AuthApiTest`, `AdminUserApiTest`, `WorkflowApprovalSpoofTest`, `DemoResetSecurityTest`
-- Operations tests: `ProductionFlywayMigrationTest`, `DemoFlywayMigrationTest`, `AiConfigFailFastTest`, `ActuatorHealthTest`
+- Full Spring context without a profile, with a scripted test AI gateway
+- Security tests: `AuthApiTest`, `AdminUserApiTest`, `WorkflowApprovalSpoofTest`
+- Operations tests: `ProductionFlywayMigrationTest`, `AiConfigFailFastTest`, `ActuatorHealthTest`
 
 ### E2E Tests
-- Playwright in `frontend/e2e/` (`stufe1.spec.ts`, `stufe2.spec.ts`)
-- Run against a stack in demo mode (default `http://localhost:8081`, override with `SPECLAB_URL`), logging in with demo accounts
+- Playwright in `frontend/e2e/` (`audit.spec.ts`, API-mocked)
+- Run against a running stack (default `http://localhost:8081`, override with `SPECLAB_URL`)
 - Test complete workflows
 - Accessibility checks with axe-core
 

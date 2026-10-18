@@ -34,8 +34,6 @@ answers `401` without a session. The active persona is derived from the logged-i
 - `PATCH /api/admin/users/{id}` — enable or disable an account `{ "enabled": boolean }`
   (disabling ends its sessions; you cannot disable yourself or the last enabled admin, `409`)
 
-`POST /api/demo/reset` exists only in the `demo` profile (`404` elsewhere) and requires an admin.
-
 ## Core Endpoints
 
 Long-running AI calls (spec generation, workshop questions) answer as **Server-Sent Events** (`text/event-stream`): status events while working, then the result.
@@ -51,7 +49,7 @@ Long-running AI calls (spec generation, workshop questions) answer as **Server-S
 
 | Method & Path | Description |
 |---|---|
-| `GET /api/tickets/open?type=&priority=&q=` | Open tickets from the ticket system (currently demo data), filterable |
+| `GET /api/tickets/open?type=&priority=&q=` | Open tickets from the ticket system (currently local tables), filterable |
 | `GET /api/tickets/{key}` | Ticket with an optional wiki hint |
 | `POST /api/tickets` | Create a ticket `{ "title", "type": "Story\|Task\|Bug\|Epic", "priority": "HIGH\|MEDIUM\|LOW", "description" }` → `201` |
 | `GET /api/work-items` | All work items |
@@ -281,14 +279,15 @@ Also available at `POST /api/features/{featureId}/workflow/jira-sync`. Transitio
 
 ---
 
-### Demo API
+### Knowledge Base (`KnowledgeController`)
 
-| Method & Path | Description |
-|---|---|
-| `GET /api/demo/status` | AI mode (`provider`, `model`, `scripted`, `description`) and recent LLM calls |
-| `POST /api/demo/reset` | Only in profile `demo` (`404` elsewhere), admin only. Cleans and re-seeds the database, recreates demo accounts, ends **all** sessions. `204` |
+Markdown-Dokumente aus dem Repository (`README.md`, `CLAUDE.md`, `docs/**/*.md`) in die Wissensbasis übernehmen. Quelle ist das lokale Repository (`SPECLAB_KNOWLEDGE_REPO_ROOT`, sonst automatisch gesucht); ohne Repository ist die Liste leer.
 
----
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/knowledge/documents` | authenticated | Dokumentliste mit Status `NEW`, `CURRENT` oder `OUTDATED` gegenüber der Wissensbasis |
+| GET | `/api/knowledge/documents/content?path=…` | authenticated | Inhalt eines Dokuments (`contentMd`); unbekannte Pfade → 404 |
+| POST | `/api/knowledge/documents/import` | admin | Body `{"paths": ["README.md"]}`: übernimmt die Dokumente, alle oder keines; unbekannter Pfad → 409 |
 
 ### Actuator
 
