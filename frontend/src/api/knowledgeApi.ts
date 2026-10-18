@@ -1,38 +1,76 @@
 import { apiFetch } from './client';
-import { toApiError } from './problem';
+import { ApiError } from './problem';
 
-export type KnowledgeStatus = 'NEW' | 'CURRENT' | 'OUTDATED';
+export type KnowledgeKind = 'FILE' | 'TEXT';
 
-/** Dokument der Repository-Liste ohne Inhalt. */
-export type KnowledgeEntry = {
-  path: string;
+export interface KnowledgeView {
+  id: string;
   title: string;
-  contentHash: string;
-  status: KnowledgeStatus;
-};
-
-/** Vollständiges Dokument aus dem Repository. */
-export type KnowledgeContent = KnowledgeEntry & { contentMd: string };
-
-async function checked(path: string, init?: RequestInit) {
-  const response = await apiFetch(path, init);
-  if (!response.ok) throw toApiError(response, await response.json().catch(() => null));
-  return response;
+  kind: KnowledgeKind;
+  fileName: string | null;
+  sizeChars: number;
+  createdBy: string;
+  createdAt: string;
 }
 
-export async function listKnowledgeDocuments(): Promise<KnowledgeEntry[]> {
-  return (await checked('/api/knowledge/documents')).json();
+export interface KnowledgeDetailView extends KnowledgeView {
+  content: string;
 }
 
-export async function getKnowledgeDocument(path: string): Promise<KnowledgeContent> {
-  const search = new URLSearchParams({ path });
-  return (await checked(`/api/knowledge/documents/content?${search}`)).json();
+async function handleResponse<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let errBody: any;
+    try {
+      errBody = await res.json();
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(
+      res.status,
+      errBody?.title ?? 'API-Fehler',
+      errBody?.detail ?? `Anfrage fehlgeschlagen (${res.status})`,
+      errBody?.code,
+    );
+  }
+  if (res.status === 204) {
+    return undefined as unknown as T;
+  }
+  return res.json() as Promise<T>;
 }
 
-export async function importKnowledgeDocuments(paths: string[]): Promise<KnowledgeEntry[]> {
-  return (await checked('/api/knowledge/documents/import', {
+const base = (projectId: string) => `/api/projects/${projectId}/knowledge`;
+
+export async function listKnowledge(projectId: string): Promise<KnowledgeView[]> {
+  const res = await apiFetch(base(projectId));
+  return handleResponse<KnowledgeView[]>(res);
+}
+
+export async function getKnowledge(projectId: string, id: string): Promise<KnowledgeDetailView> {
+  const res = await apiFetch(`${base(projectId)}/${id}`);
+  return handleResponse<KnowledgeDetailView>(res);
+}
+
+export async function addKnowledgeText(
+  projectId: string,
+  body: { title: string; content: string },
+): Promise<KnowledgeView> {
+  const res = await apiFetch(base(projectId), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paths }),
-  })).json();
+    body: JSON.stringify(body),
+  });
+  return handleResponse<KnowledgeView>(res);
+}
+
+export async function uploadKnowledgeFile(projectId: string, file: File): Promise<KnowledgeView> {
+  const form = new FormData();
+  form.append('file', file);
+  // Kein Content-Type setzen: der Browser ergänzt die multipart-Grenze selbst.
+  const res = await apiFetch(`${base(projectId)}/upload`, { method: 'POST', body: form });
+  return handleResponse<KnowledgeView>(res);
+}
+
+export async function deleteKnowledge(projectId: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base(projectId)}/${id}`, { method: 'DELETE' });
+  return handleResponse<void>(res);
 }

@@ -279,16 +279,6 @@ Also available at `POST /api/features/{featureId}/workflow/jira-sync`. Transitio
 
 ---
 
-### Knowledge Base (`KnowledgeController`)
-
-Markdown-Dokumente aus dem Repository (`README.md`, `CLAUDE.md`, `docs/**/*.md`) in die Wissensbasis übernehmen. Quelle ist das lokale Repository (`SPECLAB_KNOWLEDGE_REPO_ROOT`, sonst automatisch gesucht); ohne Repository ist die Liste leer.
-
-| Method | Path | Access | Purpose |
-|---|---|---|---|
-| GET | `/api/knowledge/documents` | authenticated | Dokumentliste mit Status `NEW`, `CURRENT` oder `OUTDATED` gegenüber der Wissensbasis |
-| GET | `/api/knowledge/documents/content?path=…` | authenticated | Inhalt eines Dokuments (`contentMd`); unbekannte Pfade → 404 |
-| POST | `/api/knowledge/documents/import` | admin | Body `{"paths": ["README.md"]}`: übernimmt die Dokumente, alle oder keines; unbekannter Pfad → 409 |
-
 ### Actuator
 
 | Path | Access |
