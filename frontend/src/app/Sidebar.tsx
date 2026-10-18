@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router';
-import { Home, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen } from 'lucide-react';
+import { Home, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePersona } from './PersonaProvider';
 
@@ -43,6 +43,7 @@ export function Sidebar({ approvals }: { approvals: number }) {
       <NavItem to="/archiv" label="Archiv" icon={Archive} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} />
       {admin && <NavItem to="/admin/users" label="Konten" icon={Users} />}
+      {admin && <NavItem to="/admin/settings" label="Einstellungen" icon={Settings2} />}
       {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} />}
     </nav>
   );

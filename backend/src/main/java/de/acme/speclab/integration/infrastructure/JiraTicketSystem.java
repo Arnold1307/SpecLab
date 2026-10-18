@@ -25,20 +25,18 @@ class JiraTicketSystem implements TicketSystem {
     private final JiraClient jira;
     private final JdbcClient db;
     private final JiraSyncStateRepository syncState;
-    private final String projectKey;
 
     JiraTicketSystem(JiraClient jira, JdbcClient db, JiraProperties props, JiraSyncStateRepository syncState) {
         this.syncState = syncState;
         this.jira = jira;
         this.db = db;
-        this.projectKey = props.projectKey();
     }
 
     @Override
     public List<TicketView> listOpen(String type, String priority, String query) {
         Set<String> linked = linkedKeys();
         String q = query == null || query.isBlank() ? null : query.trim().toLowerCase();
-        return jira.searchByJql("project = " + projectKey + " AND statusCategory != Done ORDER BY priority DESC, key", 50)
+        return jira.searchByJql("project = " + jira.projectKey() + " AND statusCategory != Done ORDER BY priority DESC, key", 50)
             .stream()
             .filter(i -> !linked.contains(i.key()))
             .filter(i -> type == null || type.equalsIgnoreCase(i.issueType()))
