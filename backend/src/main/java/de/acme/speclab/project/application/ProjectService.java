@@ -63,8 +63,7 @@ public class ProjectService implements Projects {
     @Transactional(readOnly = true)
     public List<Project> listProjectsForPersona(String personaId, boolean isOrgAdmin) {
         if (isOrgAdmin) {
-            return projects.findAll().stream()
-                    .filter(p -> !p.isArchived())
+            return projects.findAllByArchivedFalse().stream()
                     .sorted(Comparator.comparing(Project::getName))
                     .toList();
         }
