@@ -68,6 +68,19 @@ class JiraProfileSwitchTest {
             });
     }
 
+    @Test
+    void enabledJiraStartsWithoutAnyRestClientBuilderBean() {
+        // Regression guard: the client must build its own RestClient, or an enabled Jira link cannot start.
+        new ApplicationContextRunner()
+            .withUserConfiguration(JiraIntegrationConfig.class)
+            .withPropertyValues(JIRA_SETTINGS)
+            .withPropertyValues("speclab.jira.enabled=true", "speclab.jira.api-token=test-token")
+            .run(ctx -> {
+                assertThat(ctx).hasNotFailed();
+                assertThat(ctx).hasSingleBean(JiraClient.class);
+            });
+    }
+
     private static Throwable rootCause(Throwable t) {
         while (t.getCause() != null) t = t.getCause();
         return t;

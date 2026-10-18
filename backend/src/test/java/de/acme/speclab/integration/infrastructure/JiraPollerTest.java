@@ -4,6 +4,7 @@ import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.integration.JiraStatusChanged;
 import de.acme.speclab.integration.JiraUnavailableException;
 import de.acme.speclab.integration.TicketSystem;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +23,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // The interval is set high so the scheduler never fires during the test; poll() is called directly.
@@ -43,6 +47,46 @@ class JiraPollerTest {
     @Autowired JiraPoller poller;
     @Autowired ApplicationEvents events;
     @Autowired JdbcClient db;
+    @Autowired JiraSyncStateRepository syncState;
+
+    @BeforeEach
+    void freshSyncState() {
+        db.sql("UPDATE jira_sync_state SET consecutive_failures = 0, next_attempt_at = NULL, last_error = NULL, "
+            + "last_error_at = NULL WHERE id = 1").update();
+    }
+
+    @Test
+    void failedPollBacksOffAndReportsTheErrorWithoutTheToken() {
+        tickets.link("PROJ-403");
+        when(jira.searchByJql(anyString(), anyInt()))
+            .thenThrow(new JiraUnavailableException("Jira ist nicht erreichbar", null));
+
+        poller.poll();
+        poller.poll(); // inside the backoff window: no second request
+
+        verify(jira, times(1)).searchByJql(anyString(), anyInt());
+        JiraSyncStateRepository.State state = syncState.read();
+        assertThat(state.consecutiveFailures()).isEqualTo(1);
+        assertThat(state.lastError()).isEqualTo("Jira ist nicht erreichbar").doesNotContain("test-token");
+        assertThat(state.nextAttemptAt()).isAfter(Instant.now());
+    }
+
+    @Test
+    void successfulPollClearsTheFailureState() {
+        tickets.link("PROJ-404");
+        when(jira.searchByJql(anyString(), anyInt()))
+            .thenThrow(new JiraUnavailableException("Jira ist nicht erreichbar", null));
+        poller.poll();
+        db.sql("UPDATE jira_sync_state SET next_attempt_at = NULL WHERE id = 1").update();
+        doReturn(List.of()).when(jira).searchByJql(anyString(), anyInt());
+
+        poller.poll();
+
+        JiraSyncStateRepository.State state = syncState.read();
+        assertThat(state.consecutiveFailures()).isZero();
+        assertThat(state.lastError()).isNull();
+        assertThat(state.lastSuccessAt()).isNotNull();
+    }
     @MockitoBean JiraClient jira;
 
     @Test

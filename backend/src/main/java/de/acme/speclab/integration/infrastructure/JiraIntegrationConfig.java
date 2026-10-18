@@ -10,9 +10,11 @@ import org.springframework.web.client.RestClient;
 @EnableConfigurationProperties(JiraProperties.class)
 class JiraIntegrationConfig {
 
+    // RestClient.builder() instead of an injected RestClient.Builder: the auto-configured builder is not
+    // available in every context, and an enabled Jira link must start regardless.
     @Bean
     @ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "true")
-    JiraClient jiraClient(JiraProperties props, RestClient.Builder builder) {
-        return new JiraClient(props, builder);
+    JiraClient jiraClient(JiraProperties props) {
+        return new JiraClient(props, RestClient.builder());
     }
 }
