@@ -1,4 +1,4 @@
-package de.acme.speclab.audit.domain;
+package de.acme.speclab.audit;
 
 public enum ActorKind {
     USER,

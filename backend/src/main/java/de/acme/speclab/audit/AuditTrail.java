@@ -1,6 +1,5 @@
 package de.acme.speclab.audit;
 
-import de.acme.speclab.audit.domain.ActorKind;
 import de.acme.speclab.audit.domain.AuditLogEntry;
 
 import java.util.Map;
