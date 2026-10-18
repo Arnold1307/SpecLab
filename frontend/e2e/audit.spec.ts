@@ -15,7 +15,6 @@ async function fixtures(page: Page) {
     else if (path === '/api/personas') body = [{ id: 'auditor', name: 'Revision', role: 'QA', avatarColor: '#333333' }];
     else if (path === '/api/projects') body = [];
     else if (path === '/api/my-day') body = { tasks: [] };
-    else if (path === '/api/demo/status') body = { ai: { scripted: false } };
     else if (path === '/api/integrations/jira/status') body = { enabled: false };
     else if (path === '/api/work-items/PROJ-347') body = item;
     else if (path === '/api/audit/verify') body = { valid: false, totalEntries: 1, firstCorruptedSeq: 7, headHash: null, message: 'Hash stimmt nicht überein.' };

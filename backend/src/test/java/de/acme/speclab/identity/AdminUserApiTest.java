@@ -32,8 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfig.class)
 class AdminUserApiTest {
     static final String ADMIN_PASSWORD = "paul-admin-pw-1";
-    static final String TOM_PASSWORD = "tom-demo-pw-1";
-    static final String SARA_PASSWORD = "sara-demo-pw-1";
+    static final String TOM_PASSWORD = "tom-test-pw-1";
+    static final String SARA_PASSWORD = "sara-test-pw-1";
 
     @Autowired MockMvc mvc;
     @Autowired AccountService accounts;

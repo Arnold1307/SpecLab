@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Only the demo adapter's condition and the JiraProperties checks are testable here. JiraTicketSystem
+// Only the local adapter's condition and the JiraProperties checks are testable here. JiraTicketSystem
 // arrives in Task 3, so the "enabled" side of the switch is asserted there.
 class JiraProfileSwitchTest {
 
@@ -21,27 +21,27 @@ class JiraProfileSwitchTest {
 
     private static ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-            .withUserConfiguration(JiraIntegrationConfig.class, DemoTicketAdapter.class)
+            .withUserConfiguration(JiraIntegrationConfig.class, LocalTicketAdapter.class)
             .withBean(JdbcClient.class, () -> Mockito.mock(JdbcClient.class))
             .withBean(RestClient.Builder.class, RestClient::builder);
     }
 
     @Test
-    void demoAdapterIsActiveWhenJiraIsNotConfigured() {
+    void localAdapterIsActiveWhenJiraIsNotConfigured() {
         runner().run((AssertableApplicationContext ctx) -> {
             assertThat(ctx).hasNotFailed();
-            assertThat(ctx).hasSingleBean(DemoTicketAdapter.class);
+            assertThat(ctx).hasSingleBean(LocalTicketAdapter.class);
         });
     }
 
     @Test
-    void demoAdapterStepsAsideWhenJiraIsEnabled() {
+    void localAdapterStepsAsideWhenJiraIsEnabled() {
         runner()
             .withPropertyValues(JIRA_SETTINGS)
             .withPropertyValues("speclab.jira.enabled=true", "speclab.jira.api-token=test-token")
             .run(ctx -> {
                 assertThat(ctx).hasNotFailed();
-                assertThat(ctx).doesNotHaveBean(DemoTicketAdapter.class);
+                assertThat(ctx).doesNotHaveBean(LocalTicketAdapter.class);
             });
     }
 

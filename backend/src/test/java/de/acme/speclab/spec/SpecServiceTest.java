@@ -43,7 +43,7 @@ class SpecServiceTest {
     @BeforeEach
     void prepare() {
         jdbc.sql("DELETE FROM work_item WHERE key IN ('PROJ-347','PROJ-380')").update();
-        jdbc.sql("UPDATE demo_jira_ticket SET linked = false WHERE key IN ('PROJ-347','PROJ-380')").update();
+        jdbc.sql("UPDATE local_ticket SET linked = false WHERE key IN ('PROJ-347','PROJ-380')").update();
         workItemId = items.createFromTicket("PROJ-347", LENA).id();
         var s = workshop.start("PROJ-347", LENA);
         var q = workshop.nextQuestion(s.id(), LENA).question().id();

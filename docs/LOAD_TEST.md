@@ -8,15 +8,15 @@ This directory contains a K6 load test script for performance and scalability te
 
 1. **K6 installed** — Download from https://k6.io/docs/getting-started/installation/
 
-2. **Backend running in demo mode on port 8080** — the script logs in with a demo account and calls the backend directly
+2. **Backend running on port 8080** — the script logs in with an account from `LOAD_USERNAME` / `LOAD_PASSWORD` and calls the backend directly
    (in the Docker Compose stack the backend port is not published, so run the backend locally):
    ```bash
    docker compose up -d db
-   cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+   cd backend && ./mvnw spring-boot:run
    ```
    Verify backend is available at `http://localhost:8080`
 
-3. **Demo data & accounts** — come from the `demo` profile; the script logs in via `/api/auth/login` (cookie session + CSRF header)
+3. **Account** — create one with the bootstrap admin (`SPECLAB_BOOTSTRAP_ADMIN_*`) and pass it to k6: `k6 run -e LOAD_USERNAME=... -e LOAD_PASSWORD=... load-test.js`. The script logs in via `/api/auth/login` (cookie session + CSRF header)
 
 ## Running the Load Test
 
@@ -110,7 +110,7 @@ Adjust thresholds in `load-test.js` if needed.
 4. **SSE Streaming** — May not scale well if browser connections are slow
    - Monitor: Connection drop rate, incomplete responses
 
-## Running Load Tests with Demo/Mock Mode
+## Running Load Tests with Mock Mode
 
 If AI API calls are rate-limited or timing out:
 
@@ -178,7 +178,6 @@ k6 run --vus 5 --duration 30s --log-output=stdout backend/load-test.js
 
 **High error rates**
 - Check backend logs for exceptions
-- Verify demo data reset succeeded
 - Check database connection pool size
 
 ## Performance Tuning Recommendations

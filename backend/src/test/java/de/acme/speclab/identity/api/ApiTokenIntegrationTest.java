@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfig.class)
 class ApiTokenIntegrationTest {
 
-    static final String PASSWORD = "tom-demo-pw-1";
+    static final String PASSWORD = "tom-test-pw-1";
     static final String TEMPLATE_KEY = "token-test-flow";
     static final String TEMPLATE_JSON = """
             {
