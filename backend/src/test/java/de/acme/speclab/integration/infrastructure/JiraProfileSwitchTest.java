@@ -5,6 +5,7 @@ import org.mockito.Mockito;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,7 +22,8 @@ class JiraProfileSwitchTest {
     private static ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
             .withUserConfiguration(JiraIntegrationConfig.class, DemoTicketAdapter.class)
-            .withBean(JdbcClient.class, () -> Mockito.mock(JdbcClient.class));
+            .withBean(JdbcClient.class, () -> Mockito.mock(JdbcClient.class))
+            .withBean(RestClient.Builder.class, RestClient::builder);
     }
 
     @Test
