@@ -4,19 +4,24 @@ import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.workflow.domain.WorkflowEvent;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.domain.WorkflowInstance;
 import de.acme.speclab.workflow.domain.WorkflowStage;
 import de.acme.speclab.workflow.domain.WorkflowTemplate;
 import de.acme.speclab.workflow.domain.WorkflowTemplateDefinition;
+import de.acme.speclab.workflow.infrastructure.WorkflowEventRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowInstanceRepository;
 import de.acme.speclab.workflow.infrastructure.WorkflowTemplateRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -30,6 +35,10 @@ public class WorkflowJiraSyncService {
     private final WorkflowTemplateRepository templateRepository;
     private final TemplateService templateService;
     private final WorkflowService workflowService;
+    private final WorkflowEventRepository events;
+
+    public static final String EVENT_JIRA_SYNC_FAILED = "JIRA_SYNC_FAILED";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public WorkflowJiraSyncService(
             TicketSystem ticketSystem,
@@ -37,13 +46,15 @@ public class WorkflowJiraSyncService {
             WorkflowInstanceRepository instanceRepository,
             WorkflowTemplateRepository templateRepository,
             TemplateService templateService,
-            WorkflowService workflowService) {
+            WorkflowService workflowService,
+            WorkflowEventRepository events) {
         this.ticketSystem = ticketSystem;
         this.workItems = workItems;
         this.instanceRepository = instanceRepository;
         this.templateRepository = templateRepository;
         this.templateService = templateService;
         this.workflowService = workflowService;
+        this.events = events;
     }
 
     /**
@@ -76,9 +87,16 @@ public class WorkflowJiraSyncService {
                             workItem.key(), stage.getSyncJiraStatus(), toStageId);
                 } catch (Exception e) {
                     log.error("Failed to sync JIRA status for ticket {}: {}", workItem.key(), e.getMessage(), e);
+                    events.save(new WorkflowEvent(null, instance.getId(), EVENT_JIRA_SYNC_FAILED, null, toStageId,
+                        TriggeredBy.EVENT, failureDetails(workItem.key(), stage.getSyncJiraStatus(), e), Instant.now()));
                 }
             }
         }
+    }
+
+    private static String failureDetails(String ticketKey, String targetStatus, Exception e) {
+        String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        return JSON.writeValueAsString(Map.of("ticketKey", ticketKey, "targetStatus", targetStatus, "error", error));
     }
 
     /**
