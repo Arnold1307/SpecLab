@@ -32,6 +32,29 @@ class SettingsApiTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean AiConnectionUpdater aiConnection;
+    @MockitoBean de.acme.speclab.integration.JiraConnectionUpdater jiraConnection;
+
+    @Test
+    void changingJiraProjectKeyAppliesTheConnectionBeforeItIsSaved() throws Exception {
+        mvc.perform(put("/api/admin/settings/jira.project-key").with(AsPersona.as("lena"))
+                .contentType("application/json").content("{\"value\":\"OPS\"}"))
+            .andExpect(status().isNoContent());
+
+        verify(jiraConnection).apply(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.eq("OPS"));
+    }
+
+    @Test
+    void aRejectedJiraConnectionIsNotSaved() throws Exception {
+        doThrow(new IllegalStateException("Jira ist beim Start nicht aktiviert."))
+            .when(jiraConnection).apply(anyString(), anyString(), anyString(), anyString());
+
+        mvc.perform(put("/api/admin/settings/jira.email").with(AsPersona.as("lena"))
+                .contentType("application/json").content("{\"value\":\"bot@example.com\"}"))
+            .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/admin/settings").with(AsPersona.as("lena")))
+            .andExpect(jsonPath("$[?(@.key=='jira.email')].present").value(false));
+    }
 
     @Test
     void changingAiModelRebuildsTheConnectionBeforeItIsSaved() throws Exception {
