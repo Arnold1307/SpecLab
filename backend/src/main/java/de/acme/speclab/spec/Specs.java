@@ -8,4 +8,5 @@ public interface Specs {
     SpecSummary summary(UUID specVersionId);
     Optional<SpecSummary> latestFor(UUID workItemId);
     List<SpecSummary> versionsOf(UUID workItemId);
+    List<SpecProvenance> provenanceOf(UUID workItemId);
 }

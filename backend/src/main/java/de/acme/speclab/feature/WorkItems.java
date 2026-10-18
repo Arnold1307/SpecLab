@@ -5,8 +5,11 @@ import java.util.UUID;
 
 public interface WorkItems {
     WorkItemView get(String key);
+    /** Non-throwing lookup: a missing key is a normal answer for inbound sync, not an exception. */
+    boolean exists(String key);
     WorkItemView getById(UUID id);
     List<WorkItemView> all();
+    List<WorkItemView> findByProjectId(UUID projectId);
     List<TransitionView> transitions(UUID workItemId);
     void updateStageHint(UUID workItemId, String hint);
 }

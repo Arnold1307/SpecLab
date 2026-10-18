@@ -1,7 +1,7 @@
 # Betrieb (Operations)
 
-Dieses Dokument beschreibt den Betrieb von SpecLab mit Docker Compose: die beiden Betriebsarten, die nötigen
-Umgebungsvariablen, Daten und Backups, Health-Probes und den Betrieb hinter einem HTTPS-Proxy.
+Dieses Dokument beschreibt den Betrieb von SpecLab mit Docker Compose: die Betriebsarten, die nötigen
+Umgebungsvariablen, Daten und Backups, Health-Probes, SSO (OIDC), API-Tokens, Multi-Projekt-Betrieb und den Betrieb hinter einem HTTPS-Proxy.
 
 ## Betriebsarten
 
@@ -24,6 +24,7 @@ startet, bekommt beim Start `Detected resolved migration not applied to database
 | `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` | beim ersten Start empfohlen | Legt ein Admin-Konto an, solange kein Konto existiert. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
+| `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` | nein (Standard `true`) | Steuert die lokale Passwort-Anmeldung. Wenn `false`, ist regulären Nutzern nur SSO gestattet; Notfall-Admins können sich weiterhin lokal anmelden. |
 
 Beispiel für den ersten Produktionsstart:
 
@@ -39,6 +40,70 @@ Die Datenbank-Zugangsdaten sind derzeit fest im `docker-compose.yml` hinterlegt 
 echten Betrieb müssen sie geändert werden, bevor der Stack im Netz erreichbar ist.
 
 Der Host-Port der Datenbank (`5432`) ist nur an `127.0.0.1` gebunden.
+
+## Single Sign-On (OIDC / OAuth2)
+
+SpecLab unterstützt Unternehmens-Login via OpenID Connect (z. B. Azure AD / Entra ID, Okta, Keycloak).
+
+### OIDC Konfiguration
+
+Um einen OIDC-Provider zu aktivieren, werden die Standard-Spring-Security-Umgebungsvariablen konfiguriert:
+
+| Variable | Beispiel | Beschreibung |
+|---|---|---|
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_ID` | `speclab-client-id` | Client ID der OAuth2/OIDC App-Registrierung |
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_SECRET` | `secret...` | Client Secret |
+| `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_SCOPE` | `openid,profile,email` | Angeforderte OIDC Scopes |
+| `SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI` | `https://login.microsoftonline.com/{tenant-id}/v2.0` | OIDC Issuer URI für Discovery (`.well-known/openid-configuration`) |
+
+### Just-in-Time (JIT) Provisioning & Gruppen-Mapping
+
+Beim ersten SSO-Login wird automatisch ein `AppUser` und eine verknüpfte `Persona` angelegt.
+Übermittelte IdP-Gruppen (`groups`-Claim im Token) werden automatisch mit den für Projekte konfigurierten `ProjectGroupMapping`-Regeln synchronisiert. Mitglieder erhalten dadurch automatisch Rollen in Projekten, ohne manuelles Hinzufügen.
+
+### Lokale Anmeldung deaktivieren
+
+Für reine SSO-Umgebungen kann die lokale Passwort-Anmeldung für reguläre Nutzer deaktiviert werden:
+
+```bash
+SPECLAB_AUTH_LOCAL_LOGIN_ENABLED=false
+```
+
+Notfall-Administratoren (`admin = true`) können sich bei Bedarf weiterhin lokal anmelden.
+
+---
+
+## API-Tokens
+
+SpecLab unterstützt persönliche und Service-API-Tokens für CI/CD-Pipelines und Agenten (`slk_...`).
+
+### Verwendung
+
+Im HTTP-Request wird der Token als Bearer-Token im `Authorization`-Header übergeben:
+
+```http
+GET /api/work-items HTTP/1.1
+Host: localhost:8080
+Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+### Sicherheitsinvariante: Freigabe-Verbot
+
+> [!CAUTION]
+> **API-Tokens dürfen unter keinen Umständen Freigaben in Gateways erteilen.**
+> Der Endpunkt `/api/workflow/approve` verlangt zwingend eine aktive menschliche Benutzersitzung. Aufrufe mit API-Tokens werden serverseitig mit HTTP `403 Forbidden` / `DomainRuleViolation` abgewiesen.
+
+---
+
+## Multi-Projekt-Betrieb & Rollen
+
+SpecLab trennt Arbeitspakete, Workflows und Freigaben projektbezogen:
+
+- **Projekt-Isolation & Anti-Enumeration:** Benutzer ohne Zugriff auf ein Projekt erhalten bei Abfrage `404 Not Found` (keine Enumeration existierender Projektnamen).
+- **Projekt-Rollen (RBAC):** `PROJECT_ADMIN`, `RE`, `DEV`, `QA`, `PO`, `VIEWER`.
+- **Projektbezogene Freigaben:** Gate-Prüfungen (z. B. Product-Owner-Freigabe für Spezifikationen) prüfen die Rolle des Benutzers **in dem jeweiligen Projekt**. Ein Nutzer mit PO-Rolle in Projekt A kann keine Gateways in Projekt B genehmigen, wenn er dort nur VIEWER oder kein Mitglied ist.
+
+---
 
 ## Daten und Backup
 
@@ -102,3 +167,75 @@ docker compose config -q
 docker build -t speclab-backend:ci backend
 docker build -t speclab-frontend:ci frontend
 ```
+
+## Jira-Anbindung
+
+Standard ist die Demo-Anbindung (Demo-Tickets aus `demo_jira_ticket`). Mit `SPECLAB_JIRA_ENABLED=true` schaltet SpecLab auf
+Jira Cloud um. Die Demo-Tickets sind dann nicht mehr sichtbar.
+
+| Variable | Pflicht bei Jira | Wirkung |
+|---|---|---|
+| `SPECLAB_JIRA_ENABLED` | ja | `true` aktiviert die Jira-Anbindung |
+| `SPECLAB_JIRA_BASE_URL` | ja | z. B. `https://<site>.atlassian.net` |
+| `SPECLAB_JIRA_EMAIL` | ja | Konto, unter dem der Token läuft |
+| `SPECLAB_JIRA_API_TOKEN` | ja | API-Token; nur über die Umgebung, nie im Repository |
+| `SPECLAB_JIRA_PROJECT_KEY` | ja | Projektschlüssel, z. B. `PROJ` |
+| `SPECLAB_JIRA_POLL_INTERVAL` | nein (Standard `60s`) | Abstand zwischen zwei Abfragen |
+
+Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die den Namen der Variable nennt.
+
+**Verhalten:**
+- SpecLab legt keine Tickets in Jira an. Es verknüpft nur bestehende Tickets mit einem Feature.
+- Statuswechsel im Workflow werden als Jira-Übergang gesendet. Ist der Übergang nicht erlaubt oder fehlt er, bleibt der
+  Wechsel aus und das Ticket wird im Audit-Trail als `JIRA_SYNC_FAILED` vermerkt.
+- Abfrage: Jira wird im eingestellten Intervall nach Änderungen an verknüpften Tickets gefragt. Ein Status, der keiner
+  Stufe eindeutig zugeordnet ist, wird als `JIRA_DIVERGENCE` festgehalten. Der Workflow springt dabei nicht.
+- Ist Jira vorübergehend nicht erreichbar, greift ein exponentielles Backoff (bis max. 5 Minuten) für die Abfrage,
+  und der Status wird über `GET /api/integrations/jira/status` bzw. die Header-Statusanzeige im Frontend signalisiert.
+
+**Bekannte Lücken:**
+- Der eingehende Webhook (`/api/workflows/jira/sync`) ist nur mit Session erreichbar. Eine HMAC-Signatur (`SPECLAB_JIRA_WEBHOOK_SECRET`) fehlt noch und ist für Phase E geplant.
+
+**Prüfung im Sandbox-Projekt (mit frischem Token):**
+1. Mit `SPECLAB_JIRA_ENABLED=true` starten, ein Sandbox-Ticket verknüpfen.
+2. Den Stufenwechsel in SpecLab auslösen und im Sandbox-Ticket den neuen Status prüfen (innerhalb des Abfrageintervalls).
+3. Den Status direkt in Jira ändern und in SpecLab prüfen (Stufe oder `JIRA_DIVERGENCE`).
+4. Den Token ungültig machen und prüfen, dass ein Fehlerlog erscheint und der Cursor nicht weiterläuft.
+
+## Audit, Compliance-Export und Retention (Stufe 4, Welle 1)
+
+Die Seite `/audit` bietet die Ereignisliste, Projekt-/Aktions-/Zeitfilter, CSV-Export und die Prüfung der SHA-256-Kette. Die Datumsfilter beziehen sich auf UTC; Ereigniszeiten werden im Browser lokal angezeigt. Admins und Auditoren dürfen diese Funktionen nutzen. Der Reiter „Compliance & Trace“ am Work Item zeigt Workshop-Fragen und Antworten, Entscheidungen, Spec-Versionen, Review-Freigaben, historische Workflow-Gate-Rollen, Stufenwechsel und Release-Nachweise. JSON enthält den Audit-Kopf-Hash und den Erzeugungszeitpunkt; Markdown lässt sich direkt herunterladen.
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /api/audit` | Seitenweise Ereignisse; `projectId`, `action`, `from`, `to`, `page`, `size` (1–100) |
+| `POST /api/audit/verify` | Kette prüfen; bei Manipulation `firstCorruptedSeq` |
+| `GET /api/audit/export/csv` | CSV mit denselben Filtern wie die Ereignisliste |
+| `GET /api/compliance/trace/{key}` | Trace als JSON |
+| `GET /api/compliance/trace/{key}/export` | Trace als Markdown-Anhang |
+
+Alle Endpunkte erfordern `ADMIN` oder `AUDITOR`. Schreibende Session-Anfragen, auch die Kettenprüfung, erfordern den üblichen CSRF-Header. API-Tokens erhalten keinen Audit-Zugriff. Autorisierte Zugriffs- und Exportanfragen werden vor der Verarbeitung als `AUDIT_ACCESS_REQUESTED` aufgezeichnet; das Ereignis bestätigt die Anfrage, nicht den erfolgreichen Download.
+
+Eine separate Auditorrolle wird durch einen Admin mit `PATCH /api/admin/users/{id}/auditor` und `{"auditor":true}` vergeben bzw. mit `false` entfernt. Ein Admin-Konto kann nicht zugleich Auditor sein. Der Rollenwechsel beendet die Sessions; bei Vergabe der Auditorrolle werden bestehende Tokens widerrufen. Nach erneuter Anmeldung sind Audit/Trace lesbar und Kettenprüfungen möglich, gewöhnliche Schreibzugriffe und Freigaben bleiben gesperrt. Auditoren sehen alle aktiven Projekte im Projektfilter.
+
+### Retention konfigurieren
+
+| Eigenschaft / Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `speclab.retention.prompt-days` / `SPECLAB_RETENTION_PROMPT_DAYS` | `90` | Prompt- und Antworttexte älter als diese Anzahl Tage bereinigen |
+| `speclab.retention.pseudonymization-enabled` / `SPECLAB_RETENTION_PSEUDONYMIZATION_ENABLED` | `true` | Pseudonymisierung deaktivierter Konten ausführen |
+| `speclab.retention.pseudonymization-days` / `SPECLAB_RETENTION_PSEUDONYMIZATION_DAYS` | `90` | Wartezeit ab Deaktivierung |
+| `speclab.retention.cron` / `SPECLAB_RETENTION_CRON` | `0 0 3 * * *` | Nächtlicher Lauf; `-` deaktiviert die automatische Ausführung |
+| `speclab.retention.zone` / `SPECLAB_RETENTION_ZONE` | `UTC` | Zeitzone des Zeitplans |
+
+Tagesfristen müssen mindestens 1 sein; ungültige Konfiguration verhindert den Start. Der LLM-Gateway speichert System-/Nutzereingaben als JSON-Array in `llm_call.prompt_text` und die Antwort in `response_text`. Die Retention ersetzt vorhandene alte Inhalte durch `[PURGED BY RETENTION POLICY]`. Modell, Provider, Tokenzahlen, Laufzeit, Zweck, Status und Zeitstempel bleiben erhalten. Bereits bereinigte Einträge werden nicht erneut gezählt. Historische Aufrufe ohne gespeicherte Texte werden übersprungen.
+
+Deaktivierte Konten erhalten `disabled_at`; eine Reaktivierung setzt den Zeitpunkt zurück. Bei bereits deaktivierten Konten beginnt die Wartefrist mit Migration V12. Nach Fristablauf heißt die zugehörige Persona `Ehemalige Person #<12-stelliger Hash>`. Die Persona-ID und Referenzen in Freigaben bleiben bestehen; Namen werden beim Lesen über die Persona aufgelöst. Dies ist eine Pseudonymisierung des Anzeigenamens, keine vollständige Löschung von Kontodaten, Kommentaren oder Freitexten.
+
+Jeder Bereinigungslauf erzeugt `RETENTION_PRUNED_LLM_CALLS` bzw. `RETENTION_PSEUDONYMIZED_PERSONAS` mit Anzahl und Frist, auch bei Anzahl 0. Datenänderung und zugehöriger Audit-Eintrag laufen in derselben Transaktion. Retention ist ein eigenes Modul, damit keine zyklische Abhängigkeit zwischen Audit und Identity entsteht. Sie ändert oder löscht keine Audit-Einträge. Bei mehreren Instanzen können mehrere Laufnachweise entstehen; die Datenoperationen sind idempotent.
+
+### Prüfumfang und Betriebsgrenzen
+
+Die Kette wird durch eine transaktionsweite PostgreSQL-Advisory-Sperre gegen parallele Schreibzugriffe geschützt, auch über mehrere Anwendungsinstanzen. Die Anwendung stellt keine Audit-Änderungs-/Löschendpunkte bereit; JPA behandelt Einträge als unveränderlich. Für produktiven Betrieb sollten Migrationen und Anwendung getrennte Datenbankrollen verwenden und `UPDATE`/`DELETE` auf `audit_log` für die Laufzeitrolle entzogen werden. Die enthaltenen Integrationstests manipulieren die Testdatenbank absichtlich direkt und prüfen die gemeldete Sequenznummer.
+
+Die Prüfung erkennt Änderungen an verketteten Ereignissen und Lücken innerhalb der vorhandenen Kette. Ein extern verankerter Kopf-Hash, Schutz gegen vollständiges Neuschreiben bzw. Abschneiden des Kettenendes, PDF-Berichte, SIEM-Anbindung und ein kompletter personenbezogener Auskunftsexport gehören zum weiterführenden Compliance-Ausbau. Neue KI-generierte Spec-Entwürfe speichern die verantwortliche Persona-ID. Trace-Berichte lösen den aktuellen Anzeigenamen auf, zeigen Inhaltsdiffs zwischen Versionen und berechnen pro Inhalt einen SHA-256-Hash. Bei historischen oder automatisch kopierten Versionen ohne erfassten Autor wird `GAP_SPEC_AUTHOR_UNKNOWN` ausgegeben; Autoren werden nicht rückwirkend geraten. Die Inhaltsdiffs vergleichen die zum Berichtszeitpunkt gespeicherten Versionen, keine einzelnen Bearbeitungsschritte innerhalb eines Entwurfs. Frühere Gate-Ereignisse ohne historische Rollen werden als Nachweislücke angezeigt; fehlende Workshop-, Spec-, Freigabe- und Release-Nachweise werden nicht als vorhanden ausgegeben.
