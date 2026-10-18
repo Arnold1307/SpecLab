@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePersona, ROLE_LABEL } from './PersonaProvider';
 import { ThemeToggle } from './ThemeToggle';
+import { PageInfoButton } from './PageInfoButton';
 import { JiraStatusBadge } from '@/features/integrations/JiraStatusBadge';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 
@@ -45,6 +46,7 @@ export function Header() {
           </p>
         )}
         <JiraStatusBadge />
+        <PageInfoButton />
         <ThemeToggle />
         <span className="text-sm text-muted-foreground">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}
