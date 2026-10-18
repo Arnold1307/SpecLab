@@ -1,5 +1,6 @@
 package de.acme.speclab.settings.api;
 
+import de.acme.speclab.settings.application.AiConnectionSettings;
 import de.acme.speclab.settings.application.SettingsService;
 import de.acme.speclab.settings.application.SettingsService.SettingView;
 import org.springframework.http.HttpStatus;
@@ -33,9 +34,11 @@ public class SettingsController {
         "jira.project-key", false);
 
     private final SettingsService settings;
+    private final AiConnectionSettings ai;
 
-    public SettingsController(SettingsService settings) {
+    public SettingsController(SettingsService settings, AiConnectionSettings ai) {
         this.settings = settings;
+        this.ai = ai;
     }
 
     @GetMapping
@@ -49,6 +52,13 @@ public class SettingsController {
         Boolean secret = KNOWN.get(key);
         if (secret == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unbekannte Einstellung: " + key);
+        }
+        if (key.startsWith("ai.")) {
+            try {
+                ai.applyWith(key, body.value());
+            } catch (IllegalStateException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+            }
         }
         settings.put(key, body.value(), secret);
     }
