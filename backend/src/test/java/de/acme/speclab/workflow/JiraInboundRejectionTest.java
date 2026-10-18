@@ -13,7 +13,7 @@ import org.springframework.test.annotation.DirtiesContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Real transactions, real engine, no test transaction: this is how the poller calls the sync. The demo seed
+// Real transactions, real engine, no test transaction: this is how the poller calls the sync. The test fixture seed
 // puts PROJ-365 in stage "proposal"; Jira "Done" points to "deploy", which skips "approved" and must be refused.
 @SpringBootTest
 @Import(TestcontainersConfig.class)

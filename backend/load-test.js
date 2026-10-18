@@ -15,10 +15,10 @@ export const options = {
 };
 
 const BASE_URL = 'http://localhost:8080';
-// Demo account (backend must run with the demo profile). Sessions are cookie based;
+// Account for the load test (set LOAD_USERNAME / LOAD_PASSWORD). Sessions are cookie based;
 // k6 keeps a cookie jar per VU, state-changing requests also need the CSRF header.
-const USERNAME = 'lena';
-const PASSWORD = 'speclab-demo';
+const USERNAME = __ENV.LOAD_USERNAME || '';
+const PASSWORD = __ENV.LOAD_PASSWORD || '';
 
 let loggedIn = false;
 
@@ -39,13 +39,6 @@ function login() {
   );
   check(res, { 'login ok': (r) => r.status === 200 });
   return res.status === 200;
-}
-
-function resetDemo() {
-  http.post(`${BASE_URL}/api/demo/reset`, null, {
-    headers: { 'X-XSRF-TOKEN': csrfToken() },
-    tags: { name: 'demo_reset' },
-  });
 }
 
 export default function () {

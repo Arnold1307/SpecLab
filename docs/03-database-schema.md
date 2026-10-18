@@ -468,8 +468,8 @@ CREATE TABLE llm_call (
 
 ---
 
-### demo_jira_ticket, demo_wiki_page, demo_merge_request
-Simulated external system records for Jira tickets, documentation wiki pages (with German full-text search index), and merge requests. The tables exist in every environment (schema in `V1`/`V3`); their content comes only from the demo seeds.
+### local_ticket, local_wiki_page, local_merge_request
+Local records for tickets, documentation wiki pages (with German full-text search index), and merge requests, read and written by the `LocalTicketAdapter`, `LocalWikiAdapter` and `LocalRepoAdapter`. The tables were created as `demo_*` in `V1` and renamed in `V13`; they start empty.
 
 ---
 
@@ -492,11 +492,11 @@ CREATE TABLE app_users (
 
 - `password_hash` — BCrypt hash, never the plain password
 - `persona_id` — the persona this account acts as (unique: one account per persona)
-- `admin` — may manage accounts, use the demo reset (profile `demo`) and read admin-only actuator endpoints
+- `admin` — may manage accounts and read admin-only actuator endpoints
 - `enabled` — disabled accounts cannot log in; disabling ends their sessions
 
 ### SPRING_SESSION, SPRING_SESSION_ATTRIBUTES
-Spring Session JDBC tables (verbatim schema from `spring-session-jdbc`). Flyway owns them (`spring.session.jdbc.initialize-schema: never`). A demo reset drops them, which ends all sessions.
+Spring Session JDBC tables (verbatim schema from `spring-session-jdbc`). Flyway owns them (`spring.session.jdbc.initialize-schema: never`). 
 
 ---
 
@@ -517,17 +517,17 @@ Migrations live in two Flyway locations under `backend/src/main/resources/`:
 - `V4__create_workflow_tables.sql` — Workflow engine tables (`workflow_templates`, `workflow_instances`, `workflow_approvals`, `workflow_events`) and performance indexes
 - `V6__identity.sql` — Accounts (`app_users`) and Spring Session JDBC tables
 
-**`db/demo/` — demo seeds, only in profile `demo`** (`application-demo.yml` adds the location)
-- `V2__demo_seed.sql` — Demo personas, work items, tickets, wiki pages, merge requests
-- `V5__demo_workflow_seed.sql` — Demo workflow template rows and workflow instances/approvals/events
+**Test fixtures** (`backend/src/test/resources/db/fixtures/`, not part of the application) — loaded by the test suite only
+- `V2__seed.sql` — Personas, work items, tickets, wiki pages, merge requests
+- `V5__workflow_seed.sql` — Workflow template rows and workflow instances/approvals/events
 
 The built-in workflow templates themselves (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) are loaded at runtime from `classpath:workflows/*.json` by `TemplateService`, so they are available in production too.
 
-A production database therefore has the full schema but no personas or work items; the first persona is provisioned for the bootstrap admin. **Switching a database between profiles is not supported** — Flyway rejects the missing/extra demo versions; recreate the database instead (see [Operations](./08-operations.md)).
+A database therefore has the full schema but no personas or work items; the first persona is provisioned for the bootstrap admin.
 
 **To add a new migration**:
-1. Pick the next free version across **both** locations (currently `V7`)
-2. Schema → `db/migration/V7__description.sql`; demo-only data → `db/demo/V7__description.sql`
+1. Pick the next free version (currently `V14`)
+2. Schema → `db/migration/V14__description.sql`
 3. Migrations run automatically on startup (and in tests via Testcontainers)
 
 ---

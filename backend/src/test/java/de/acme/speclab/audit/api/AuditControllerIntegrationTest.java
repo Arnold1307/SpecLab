@@ -34,7 +34,7 @@ class AuditControllerIntegrationTest {
     @org.springframework.transaction.annotation.Transactional
     void traceExportsRealWorkshopProvenanceAndExplicitMissingEvidence() throws Exception {
         jdbc.update("delete from work_item where key = 'PROJ-347'");
-        jdbc.update("update demo_jira_ticket set linked = false where key = 'PROJ-347'");
+        jdbc.update("update local_ticket set linked = false where key = 'PROJ-347'");
         var persona = personas.find("lena").orElseThrow();
         items.createFromTicket("PROJ-347", persona);
         var session = workshop.start("PROJ-347", persona);

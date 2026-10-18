@@ -9,8 +9,7 @@ npm install
 npm run dev        # http://localhost:5173, proxies /api to http://localhost:8080
 ```
 
-The backend must be running (see the root `README.md`). In profile `demo` you can log in as `lena`, `tom`, `sara`
-or `paul` with the password `speclab-demo`.
+The backend must be running (see the root `README.md`). Log in with the bootstrap admin from `SPECLAB_BOOTSTRAP_ADMIN_*`.
 
 ## Scripts
 
@@ -20,7 +19,7 @@ or `paul` with the password `speclab-demo`.
 | `npm run build` | Type check (`tsc -b`) and production build to `dist/` |
 | `npm run lint` | Oxlint (`.oxlintrc.json`) |
 | `npm run test` | Vitest unit/integration tests incl. axe-core a11y checks |
-| `npm run e2e` | Playwright against a running stack in demo mode (default `http://localhost:8081`, override with `SPECLAB_URL`) |
+| `npm run e2e` | Playwright against a running stack (default `http://localhost:8081`, override with `SPECLAB_URL`) |
 | `npm run api:gen` | Regenerate `src/api/schema.d.ts` from the backend's OpenAPI schema (backend must run on :8080) |
 
 ## Structure
