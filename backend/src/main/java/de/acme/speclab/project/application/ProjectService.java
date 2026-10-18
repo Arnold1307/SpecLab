@@ -1,9 +1,9 @@
 package de.acme.speclab.project.application;
 
+import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectGroupMapping;
 import de.acme.speclab.project.domain.ProjectMembership;
-import de.acme.speclab.project.domain.ProjectRole;
 import de.acme.speclab.project.infrastructure.ProjectGroupMappingRepository;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
@@ -164,8 +164,6 @@ public class ProjectService {
 
             ProjectMembership current = existingByProject.get(projId);
             if (current != null) {
-                // If existing is MANUAL, do we overwrite or keep?
-                // Spec says: "Manuelle Mitgliedschaften bleiben unberührt"
                 if (!"MANUAL".equalsIgnoreCase(current.getSource())) {
                     current.setRoles(newRoles);
                     current.setSource("GROUP");

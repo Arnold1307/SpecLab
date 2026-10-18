@@ -1,5 +1,6 @@
 package de.acme.speclab.project.domain;
 
+import de.acme.speclab.project.ProjectRole;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.Arrays;

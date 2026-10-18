@@ -1,9 +1,9 @@
 package de.acme.speclab.project.application;
 
+import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectGroupMapping;
 import de.acme.speclab.project.domain.ProjectMembership;
-import de.acme.speclab.project.domain.ProjectRole;
 import de.acme.speclab.project.infrastructure.ProjectGroupMappingRepository;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
@@ -113,8 +113,6 @@ class ProjectServiceTest {
         verify(memberships, never()).delete(existingManual);
 
         // New/updated memberships should be saved:
-        // proj1: PO, VIEWER, DEV
-        // proj2: PO
         ArgumentCaptor<ProjectMembership> captor = ArgumentCaptor.forClass(ProjectMembership.class);
         verify(memberships, atLeastOnce()).save(captor.capture());
 
