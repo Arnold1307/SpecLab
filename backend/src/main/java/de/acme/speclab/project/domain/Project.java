@@ -26,6 +26,12 @@ public class Project {
     @Column(name = "default_workflow_template", nullable = false, length = 64)
     private String defaultWorkflowTemplate;
 
+    @Column(name = "repo_path", length = 255)
+    private String repoPath;
+
+    @Column(name = "repo_default_branch", length = 128)
+    private String repoDefaultBranch;
+
     @Column(nullable = false)
     private boolean archived;
 
@@ -84,6 +90,20 @@ public class Project {
 
     public void setDefaultWorkflowTemplate(String defaultWorkflowTemplate) {
         this.defaultWorkflowTemplate = defaultWorkflowTemplate;
+        this.updatedAt = Instant.now();
+    }
+
+    public String getRepoPath() {
+        return repoPath;
+    }
+
+    public String getRepoDefaultBranch() {
+        return repoDefaultBranch;
+    }
+
+    public void linkRepo(String repoPath, String repoDefaultBranch) {
+        this.repoPath = repoPath;
+        this.repoDefaultBranch = repoDefaultBranch;
         this.updatedAt = Instant.now();
     }
 
