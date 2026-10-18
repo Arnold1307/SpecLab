@@ -7,13 +7,14 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { listTokens, createToken, revokeToken } from '@/api/tokenApi';
 import type { ApiTokenView } from '@/api/types';
 
+// Must match ApiTokenService.ALLOWED_SCOPES in the backend — the API rejects anything else.
 const AVAILABLE_SCOPES = [
-  { id: 'work_items:read', label: 'Work Items lesen' },
-  { id: 'work_items:write', label: 'Work Items bearbeiten' },
-  { id: 'specs:read', label: 'Spezifikationen lesen' },
-  { id: 'specs:write', label: 'Spezifikationen bearbeiten' },
-  { id: 'workshop:read', label: 'Werkstatt einsehen' },
-  { id: 'workshop:write', label: 'Werkstatt bearbeiten' },
+  { id: 'workflow:read', label: 'Workflow-Status lesen' },
+  { id: 'workflow:trigger', label: 'Workflow auslösen' },
+  { id: 'spec:read', label: 'Spezifikationen lesen' },
+  { id: 'spec:write', label: 'Spezifikationen bearbeiten' },
+  { id: 'spec:export', label: 'Spezifikationen exportieren' },
+  { id: 'project:read', label: 'Projekte lesen' },
 ];
 
 export default function TokensPage() {
@@ -22,8 +23,8 @@ export default function TokensPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [name, setName] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<string[]>([
-    'work_items:read',
-    'specs:read',
+    'workflow:read',
+    'spec:read',
   ]);
   const [expiresInDays, setExpiresInDays] = useState<number>(30);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
