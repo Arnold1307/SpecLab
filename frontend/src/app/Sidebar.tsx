@@ -42,6 +42,7 @@ export function Sidebar({ approvals }: { approvals: number }) {
       <NavItem to="/archiv" label="Archiv" icon={Archive} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} />
       {admin && <NavItem to="/admin/users" label="Konten" icon={Users} />}
+      {admin && <NavItem to="/admin/settings" label="Einstellungen" icon={Settings2} />}
       {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} />}
       <div className="mt-auto"><NavItem to="/demo" label="Demo & Einstellungen" icon={Settings2} /></div>
     </nav>
