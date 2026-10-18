@@ -10,6 +10,10 @@ import java.util.UUID;
 @Table(name = "work_item")
 public class WorkItem {
     @Id private UUID id = UUID.randomUUID();
+
+    @Column(name = "project_id", nullable = false)
+    private UUID projectId = WorkItemView.DEFAULT_PROJECT_ID;
+
     private String key;
     private String type;
     private String category;
@@ -29,13 +33,21 @@ public class WorkItem {
     protected WorkItem() {}
 
     public static WorkItem fromTicket(String key, String title, String description, String category,
-                                      String priority, String changeName, String createdBy) {
+                                      String priority, String changeName, String createdBy, UUID projectId) {
         WorkItem w = new WorkItem();
         w.key = key; w.type = "FEATURE"; w.category = category; w.priority = priority;
         w.title = title; w.description = description; w.changeName = changeName;
         w.stage = Stage.DRAFT; w.stageHint = "Werkstatt starten"; w.ticketStatus = Stage.DRAFT.jiraStatus();
         w.origin = "JIRA"; w.createdBy = createdBy;
+        if (projectId != null) {
+            w.projectId = projectId;
+        }
         return w;
+    }
+
+    public static WorkItem fromTicket(String key, String title, String description, String category,
+                                      String priority, String changeName, String createdBy) {
+        return fromTicket(key, title, description, category, priority, changeName, createdBy, WorkItemView.DEFAULT_PROJECT_ID);
     }
 
     public void moveTo(Stage to) {
@@ -48,6 +60,13 @@ public class WorkItem {
     public void hint(String hint) { this.stageHint = hint; this.updatedAt = Instant.now(); }
 
     public UUID getId() { return id; }
+    public UUID getProjectId() { return projectId; }
+    public void setProjectId(UUID projectId) {
+        if (projectId != null) {
+            this.projectId = projectId;
+            this.updatedAt = Instant.now();
+        }
+    }
     public String getKey() { return key; }
     public String getCategory() { return category; }
     public String getPriority() { return priority; }
@@ -55,7 +74,7 @@ public class WorkItem {
     public Stage getStage() { return stage; }
 
     public WorkItemView view() {
-        return new WorkItemView(id, key, type, category, priority, title, description, changeName, stage,
+        return new WorkItemView(id, projectId, key, type, category, priority, title, description, changeName, stage,
                 stageHint, ticketStatus, origin, createdBy, createdAt, updatedAt);
     }
 }
