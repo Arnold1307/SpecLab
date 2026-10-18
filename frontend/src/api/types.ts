@@ -32,4 +32,62 @@ export type DemoStatus = S['DemoStatus'];
 export type Stage = NonNullable<S['WorkItemView']['stage']>;
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
 
+export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO';
+
+export type ProjectView = {
+  id: string;
+  key: string;
+  name: string;
+  description?: string;
+  defaultWorkflowTemplate: string;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProjectDetailView = ProjectView & {
+  myRoles: ProjectRole[];
+};
+
+export type ProjectMembershipView = {
+  projectId: string;
+  personaId: string;
+  roles: ProjectRole[];
+  source: 'MANUAL' | 'GROUP';
+};
+
+export type ProjectGroupMappingView = {
+  projectId: string;
+  idpGroup: string;
+  roles: ProjectRole[];
+};
+
+export type ApiTokenView = {
+  id: string;
+  name: string;
+  prefix: string;
+  creatorPersonaId: string;
+  projectId?: string | null;
+  scopes: string[];
+  createdAt: string;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+};
+
+export type CreatedApiTokenView = ApiTokenView & {
+  token: string;
+};
+
+export type SsoProviderView = {
+  id: string;
+  name: string;
+  loginUrl: string;
+};
+
+export type SsoStatusResponse = {
+  localLoginEnabled: boolean;
+  providers: SsoProviderView[];
+};
+
 export * from './workflowTypes';
