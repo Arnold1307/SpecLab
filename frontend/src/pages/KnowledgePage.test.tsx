@@ -16,6 +16,7 @@ describe('KnowledgePage', () => {
 
   it('shows an empty state when the project has no sources', async () => {
     vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
 
     render(<KnowledgePage />);
 
@@ -36,6 +37,7 @@ describe('KnowledgePage', () => {
         createdAt: '2026-10-18T10:00:00Z',
       },
     ]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
 
     render(<KnowledgePage />);
 
@@ -47,6 +49,7 @@ describe('KnowledgePage', () => {
 
   it('saves a text source with trimmed values and only when both fields are filled', async () => {
     vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
     const add = vi.spyOn(knowledgeApi, 'addKnowledgeText').mockResolvedValue({
       id: 'kb-2',
       title: 'Architektur',
@@ -70,6 +73,71 @@ describe('KnowledgePage', () => {
 
     await waitFor(() => {
       expect(add).toHaveBeenCalledWith('proj-1', { title: 'Architektur', content: 'Schichten' });
+    });
+  });
+
+  it('switches to released specs tab and displays merged specs with metadata and preview', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([
+      {
+        id: 'spec-1',
+        title: 'Spec: Warenkorb (v1)',
+        workItemId: 'wi-100',
+        specVersionId: 'sv-100',
+        releaseId: 'rel-100',
+        mergeRequest: '!42',
+        commitSha: 'c0ffee1234567890',
+        createdAt: '2026-10-18T12:00:00Z',
+      },
+      {
+        id: 'spec-2',
+        title: 'Spec: Rabattcode (v2)',
+        workItemId: 'wi-200',
+        specVersionId: 'sv-200',
+        releaseId: null,
+        mergeRequest: '!99',
+        commitSha: 'abcdef1234567890',
+        createdAt: '2026-10-18T14:00:00Z',
+      },
+    ]);
+    const getDetail = vi.spyOn(knowledgeApi, 'getKnowledge').mockResolvedValue({
+      id: 'spec-1',
+      title: 'Spec: Warenkorb (v1)',
+      kind: 'SPEC',
+      fileName: null,
+      sizeChars: 50,
+      createdBy: 'system',
+      createdAt: '2026-10-18T12:00:00Z',
+      content: '### Warenkorb Anforderungen\n\n- Rabatt ab 50 EUR',
+    });
+
+    render(<KnowledgePage />);
+
+    // Check tab header has count
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Freigegebene Specs/ })).toHaveTextContent('Freigegebene Specs (2)');
+    });
+
+    // Click on "Freigegebene Specs" tab
+    fireEvent.click(screen.getByRole('tab', { name: /Freigegebene Specs/ }));
+
+    // Verify both specs are rendered
+    expect(screen.getByText('Spec: Warenkorb (v1)')).toBeInTheDocument();
+    expect(screen.getByText('Veröffentlicht')).toBeInTheDocument();
+    expect(screen.getByText('!42')).toBeInTheDocument();
+    expect(screen.getByText('c0ffee1')).toBeInTheDocument();
+
+    expect(screen.getByText('Spec: Rabattcode (v2)')).toBeInTheDocument();
+    expect(screen.getByText('Gemergt, noch keinem Release zugeordnet')).toBeInTheDocument();
+    expect(screen.getByText('!99')).toBeInTheDocument();
+
+    // Click "Spec anzeigen" for first spec
+    const previewButtons = screen.getAllByRole('button', { name: /Spec anzeigen/ });
+    fireEvent.click(previewButtons[0]);
+
+    await waitFor(() => {
+      expect(getDetail).toHaveBeenCalledWith('proj-1', 'spec-1');
+      expect(screen.getByText(/Rabatt ab 50 EUR/)).toBeInTheDocument();
     });
   });
 });

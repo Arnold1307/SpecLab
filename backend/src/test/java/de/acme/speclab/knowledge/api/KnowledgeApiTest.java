@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.api.SpeclabPrincipal;
+import de.acme.speclab.knowledge.domain.KnowledgeKind;
+import de.acme.speclab.knowledge.domain.KnowledgeSource;
+import de.acme.speclab.knowledge.infrastructure.KnowledgeSourceRepository;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.project.application.ProjectService;
@@ -43,6 +46,7 @@ class KnowledgeApiTest {
     @Autowired MockMvc mvc;
     @Autowired ProjectService projects;
     @Autowired Personas personas;
+    @Autowired KnowledgeSourceRepository sources;
 
     UUID projectId;
     UUID otherProjectId;
@@ -157,6 +161,38 @@ class KnowledgeApiTest {
         String id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
 
         mvc.perform(get("/api/projects/{id}/knowledge/{sid}", projectId, id).with(as("kb-owner")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void releasedSpecsReturnedWithOriginForMembers() throws Exception {
+        UUID workItemId = UUID.randomUUID();
+        UUID specVersionId = UUID.randomUUID();
+        UUID releaseId = UUID.randomUUID();
+
+        KnowledgeSource specSource = new KnowledgeSource(projectId, "Spec: Warenkorb (v1)", KnowledgeKind.SPEC,
+                null, "# Warenkorb Spec Inhalt", "system");
+        specSource.attachOrigin(workItemId, specVersionId, releaseId, "!42", "c0ffee1234");
+        sources.save(specSource);
+
+        KnowledgeSource textSource = new KnowledgeSource(projectId, "Glossar", KnowledgeKind.TEXT,
+                null, "Glossar Text", "kb-re");
+        sources.save(textSource);
+
+        mvc.perform(get("/api/projects/{id}/knowledge/specs", projectId).with(as("kb-dev")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Spec: Warenkorb (v1)"))
+                .andExpect(jsonPath("$[0].workItemId").value(workItemId.toString()))
+                .andExpect(jsonPath("$[0].specVersionId").value(specVersionId.toString()))
+                .andExpect(jsonPath("$[0].releaseId").value(releaseId.toString()))
+                .andExpect(jsonPath("$[0].mergeRequest").value("!42"))
+                .andExpect(jsonPath("$[0].commitSha").value("c0ffee1234"));
+    }
+
+    @Test
+    void releasedSpecsNonMemberSeesNotFound() throws Exception {
+        mvc.perform(get("/api/projects/{id}/knowledge/specs", projectId).with(as("kb-outsider")))
                 .andExpect(status().isNotFound());
     }
 }

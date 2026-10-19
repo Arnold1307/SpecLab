@@ -1,7 +1,7 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
 
-export type KnowledgeKind = 'FILE' | 'TEXT';
+export type KnowledgeKind = 'FILE' | 'TEXT' | 'SPEC';
 
 export interface KnowledgeView {
   id: string;
@@ -10,6 +10,17 @@ export interface KnowledgeView {
   fileName: string | null;
   sizeChars: number;
   createdBy: string;
+  createdAt: string;
+}
+
+export interface ReleasedSpecView {
+  id: string;
+  title: string;
+  workItemId: string | null;
+  specVersionId: string | null;
+  releaseId: string | null;
+  mergeRequest: string | null;
+  commitSha: string | null;
   createdAt: string;
 }
 
@@ -43,6 +54,11 @@ const base = (projectId: string) => `/api/projects/${projectId}/knowledge`;
 export async function listKnowledge(projectId: string): Promise<KnowledgeView[]> {
   const res = await apiFetch(base(projectId));
   return handleResponse<KnowledgeView[]>(res);
+}
+
+export async function listReleasedSpecs(projectId: string): Promise<ReleasedSpecView[]> {
+  const res = await apiFetch(`${base(projectId)}/specs`);
+  return handleResponse<ReleasedSpecView[]>(res);
 }
 
 export async function getKnowledge(projectId: string, id: string): Promise<KnowledgeDetailView> {
