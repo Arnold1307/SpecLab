@@ -9,15 +9,18 @@ export function AnswerBox({
   choices,
   disabled,
   onAnswer,
+  recommendedAnswer,
 }: {
   choices: string[];
   disabled: boolean;
   onAnswer: (text: string) => void;
+  recommendedAnswer?: string | null;
 }) {
   const [text, setText] = useState('');
   const tooLong = text.length > MAX;
   return (
     <div className="space-y-3">
+      {recommendedAnswer && <Button variant="outline" disabled={disabled} onClick={() => setText(recommendedAnswer)}>Empfohlene Antwort übernehmen &amp; prüfen</Button>}
       <div role="group" aria-label="Antwortvorschläge" className="flex flex-wrap gap-2">
         {choices.map((c) => (
           <Button key={c} variant="outline" disabled={disabled} onClick={() => onAnswer(c)}>

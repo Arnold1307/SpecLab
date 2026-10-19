@@ -49,7 +49,7 @@ class AiConfig {
     }
 
     @Bean
-    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls, ModelCatalog catalog) {
-        return new AuditingLlmGateway(backend, calls, catalog);
+    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls, ModelCatalog catalog, de.acme.speclab.ai.ModelChoices choices) {
+        return new AuditingLlmGateway(backend, calls, catalog, choices);
     }
 }

@@ -230,7 +230,7 @@ export default function ProjectsPage() {
                     </Button>
                   </div>
                   <div className="flex items-center gap-3 text-xs pt-1">
-                    {(['DEV', 'PO', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
+                    {(['DEV', 'PO', 'BA', 'RE', 'QA', 'VIEWER', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
                       <label key={r} className="flex items-center gap-1 cursor-pointer">
                         <input
                           type="checkbox"
@@ -308,7 +308,7 @@ export default function ProjectsPage() {
                     </Button>
                   </div>
                   <div className="flex items-center gap-3 text-xs pt-1">
-                    {(['DEV', 'PO', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
+                    {(['DEV', 'PO', 'BA', 'RE', 'QA', 'VIEWER', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
                       <label key={r} className="flex items-center gap-1 cursor-pointer">
                         <input
                           type="checkbox"
@@ -367,7 +367,7 @@ export default function ProjectsPage() {
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Projekte</h1>
               <p className="text-sm text-muted-foreground">
-                Projekte, Rollen (DEV, PO, PROJECT_ADMIN) und SSO-Gruppen-Mappings verwalten.
+                Projekte, Projektrollen und SSO-Gruppen-Mappings verwalten.
               </p>
             </div>
             <Button onClick={() => setShowCreateModal(true)}>

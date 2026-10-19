@@ -1,10 +1,9 @@
 package de.acme.speclab.ai.api;
 
-import de.acme.speclab.ai.ModelCatalog;
+import de.acme.speclab.ai.*;
+import de.acme.speclab.persona.CurrentPersona;
+import org.springframework.web.bind.annotation.*;
 import java.util.List;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /** Freigegebene KI-Modelle für die Auswahl in der Oberfläche. */
 @RestController
@@ -15,14 +14,23 @@ public class AiModelController {
 
     private final ModelCatalog catalog;
 
-    public AiModelController(ModelCatalog catalog) {
-        this.catalog = catalog;
+    private final ModelChoices choices;
+    private final CurrentPersona persona;
+    public AiModelController(ModelCatalog catalog, ModelChoices choices, CurrentPersona persona) {
+        this.catalog = catalog; this.choices = choices; this.persona = persona;
+    }
+    @GetMapping("/selection/{purpose}")
+    public ModelRef selected(@PathVariable LlmPurpose purpose) { return choices.selected(persona.get().id(), purpose); }
+    @PutMapping("/selection/{purpose}")
+    public ModelRef select(@PathVariable LlmPurpose purpose, @RequestBody ModelRef ref) {
+        return choices.choose(persona.get().id(), purpose, ref);
     }
 
     @GetMapping
-    public List<ModelView> list() {
-        var defaultRef = catalog.defaultRef();
-        return catalog.all().stream()
+    public List<ModelView> list(@RequestParam(required = false) LlmPurpose purpose) {
+        var available = purpose == null ? catalog.all() : catalog.forPurpose(purpose);
+        var defaultRef = available.isEmpty() ? null : available.get(0).ref();
+        return available.stream()
                 .map(e -> new ModelView(e.provider(), e.model(), e.label(), e.capabilities(), e.ref().equals(defaultRef)))
                 .toList();
     }

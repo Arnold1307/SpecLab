@@ -60,7 +60,7 @@ class SpecApiTest {
            .andExpect(jsonPath("$[3].path").value("openspec/changes/payment-retry-bei-fehlgeschlagenen/specs/payment/spec.md"));
         mvc.perform(get("/api/specs/" + vid + "/quality").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.checks.length()").value(5));
+           .andExpect(jsonPath("$.checks.length()").value(6));
     }
 
     @Test
@@ -73,7 +73,7 @@ class SpecApiTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}"))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.status").value("IN_REVIEW"))
-           .andExpect(jsonPath("$.mergeRequestRef").value(matchesRegex("^!\\d+$")));
+           .andExpect(jsonPath("$.mergeRequestRef").doesNotExist());
         mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.stage").value("APPROVAL"));
         mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))

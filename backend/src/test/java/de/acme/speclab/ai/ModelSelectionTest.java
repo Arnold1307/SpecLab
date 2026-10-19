@@ -23,14 +23,14 @@ class ModelSelectionTest {
 
     final LlmCallRepository calls = mock(LlmCallRepository.class);
     final ModelCatalog catalog = new ModelCatalog(List.of(
-            new ModelCatalog.Entry("fake", "fake-1", "Fake 1", List.of("text")),
-            new ModelCatalog.Entry("fake", "fake-2", "Fake 2", List.of("text"))));
+            new ModelCatalog.Entry("anthropic", "claude-sonnet-5", "Sonnet 5", List.of("structured_output")),
+            new ModelCatalog.Entry("anthropic", "claude-haiku-5", "Haiku 5", List.of("structured_output"))));
     final AtomicReference<LlmRequest> seen = new AtomicReference<>();
     final LlmBackend backend = new LlmBackend() {
         public <T> LlmResult<T> structured(LlmRequest r, Class<T> type) { throw new UnsupportedOperationException(); }
         public LlmResult<String> complete(LlmRequest r) { seen.set(r); return new LlmResult<>("ok", 1, 2); }
-        public String provider() { return "fake"; }
-        public String model() { return "fake-1"; }
+        public String provider() { return "anthropic"; }
+        public String model() { return "claude-sonnet-5"; }
     };
 
     static LlmRequest request(ModelRef ref) {
@@ -40,9 +40,9 @@ class ModelSelectionTest {
 
     @Test
     void firstEntryIsTheDefault() {
-        assertThat(catalog.defaultRef()).isEqualTo(new ModelRef("fake", "fake-1"));
-        assertThat(catalog.allows(new ModelRef("fake", "fake-2"))).isTrue();
-        assertThat(catalog.allows(new ModelRef("fake", "unbekannt"))).isFalse();
+        assertThat(catalog.defaultRef()).isEqualTo(new ModelRef("anthropic", "claude-sonnet-5"));
+        assertThat(catalog.allows(new ModelRef("anthropic", "claude-haiku-5"))).isTrue();
+        assertThat(catalog.allows(new ModelRef("anthropic", "unbekannt"))).isFalse();
     }
 
     @Test
@@ -54,20 +54,20 @@ class ModelSelectionTest {
     void auditRecordsTheRequestedModel() {
         var gw = new AuditingLlmGateway(backend, calls, catalog);
 
-        gw.complete(request(new ModelRef("fake", "fake-2")));
+        gw.complete(request(new ModelRef("anthropic", "claude-haiku-5")));
 
-        assertThat(seen.get().modelRef()).isEqualTo(new ModelRef("fake", "fake-2"));
+        assertThat(seen.get().modelRef()).isEqualTo(new ModelRef("anthropic", "claude-haiku-5"));
         var captor = ArgumentCaptor.forClass(LlmCall.class);
         verify(calls).save(captor.capture());
-        assertThat(captor.getValue().getModel()).isEqualTo("fake-2");
-        assertThat(captor.getValue().getProvider()).isEqualTo("fake");
+        assertThat(captor.getValue().getModel()).isEqualTo("claude-haiku-5");
+        assertThat(captor.getValue().getProvider()).isEqualTo("anthropic");
     }
 
     @Test
     void unlistedModelIsRejectedBeforeAnyCall() {
         var gw = new AuditingLlmGateway(backend, calls, catalog);
 
-        assertThatThrownBy(() -> gw.complete(request(new ModelRef("fake", "unbekannt"))))
+        assertThatThrownBy(() -> gw.complete(request(new ModelRef("anthropic", "unbekannt"))))
                 .isInstanceOf(DomainRuleViolation.class);
         assertThat(seen.get()).isNull();
         verify(calls, never()).save(org.mockito.ArgumentMatchers.any());
@@ -81,6 +81,6 @@ class ModelSelectionTest {
 
         var captor = ArgumentCaptor.forClass(LlmCall.class);
         verify(calls).save(captor.capture());
-        assertThat(captor.getValue().getModel()).isEqualTo("fake-1");
+        assertThat(captor.getValue().getModel()).isEqualTo("claude-sonnet-5");
     }
 }

@@ -27,6 +27,10 @@ import { SpecDocument } from '@/features/spec/SpecDocument';
 import { ScenarioDialog, type ScenarioForm } from '@/features/spec/ScenarioDialog';
 import { RepoFilesView } from '@/features/spec/RepoFilesView';
 import { SubmitDialog } from '@/features/spec/SubmitDialog';
+import { ModelSelector } from '@/features/ai/ModelSelector';
+import { SpecHandoff } from '@/features/spec/SpecHandoff';
+import { KnowledgeProposalAction } from '@/features/ai/KnowledgeProposalAction';
+import { TicketBreakdown } from '@/features/spec/TicketBreakdown';
 import { useItemContext } from './WorkItemLayout';
 
 const STATUS: Record<string, string> = {
@@ -43,7 +47,8 @@ export default function SpecTab() {
   const latest = useSpec(item.key);
   const [selected, setSelected] = useState<string | undefined>();
   const older = useSpecVersion(selected && selected !== latest.data?.id ? selected : undefined);
-  const spec = older.data ?? latest.data;
+  const historical = !!selected && selected !== latest.data?.id;
+  const spec = historical ? older.data : latest.data;
   const [showFiles, setShowFiles] = useState(false);
   const files = useSpecFiles(spec?.id, showFiles);
   const quality = useQuality(spec?.id);
@@ -58,7 +63,9 @@ export default function SpecTab() {
   const [confirm, setConfirm] = useState(false);
   const [newTask, setNewTask] = useState('');
 
-  if (latest.isLoading) return <p role="status">Spec wird geladen …</p>;
+  if (latest.isLoading || (historical && older.isLoading)) return <p role="status">Spec wird geladen …</p>;
+  if (latest.error && (latest.error as ApiError).status !== 404) return <ErrorNote error={latest.error as ApiError} />;
+  if (historical && older.error) return <ErrorNote error={older.error as ApiError} />;
   if (!spec)
     return (
       <EmptyState
@@ -69,7 +76,7 @@ export default function SpecTab() {
 
   const isLatest = spec.id === latest.data?.id;
   const editable = isLatest && spec.status === 'DRAFT' && item.stage === 'DRAFT';
-  const canToggleTasks = editable || spec.status === 'APPROVED';
+  const canToggleTasks = editable;
   const cleanForSubmit = quality.data?.overall === 'GREEN' && (spec.openPoints?.length ?? 0) === 0;
 
   async function doSubmit(confirmWarnings: boolean) {
@@ -117,7 +124,7 @@ export default function SpecTab() {
           aria-pressed={showFiles}
           onClick={() => setShowFiles(!showFiles)}
         >
-          {showFiles ? 'Als Dokument ansehen' : 'Als Dateien im Repo ansehen'}
+          {showFiles ? 'Als Dokument ansehen' : 'Exportdateien ansehen'}
         </Button>
       </div>
 
@@ -144,12 +151,16 @@ export default function SpecTab() {
           <span aria-live="polite">{regenerate.status}</span>
         </div>
       )}
+      {editable && <ModelSelector purpose="SPEC_GENERATE" disabled={regenerate.running} />}
       <ErrorNote error={regenerate.error} />
 
       {quality.data && <QualityLight report={quality.data} />}
+      {item.projectId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(item.projectId)}&specVersionId=${encodeURIComponent(spec.id!)}`}>/ask · Diese Spec-Version fragen</Link>}
+      {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} />}
+      {spec.status === 'APPROVED' && <TicketBreakdown key={`tickets-${spec.id}`} specId={spec.id!} projectId={item.projectId} requirements={spec.requirements ?? []} available={true} />}
 
       {showFiles ? (
-        <RepoFilesView files={files.data ?? []} />
+        files.isLoading ? <p role="status">Exportdateien werden geladen …</p> : files.error ? <ErrorNote error={files.error as ApiError} /> : <RepoFilesView key={spec.id} files={files.data ?? []} />
       ) : (
         <SpecDocument
           spec={spec}
@@ -201,7 +212,8 @@ export default function SpecTab() {
           }
         >
           <section>
-            <h2 className="text-lg font-semibold">Aufgaben für den Coding-Agenten</h2>
+            <h2 className="text-lg font-semibold">Aufgaben zur lokalen Übergabe</h2>
+            <p className="text-sm text-muted-foreground">Die Umsetzung erfolgt im lokalen Werkzeug des Entwicklers.</p>
             <ul className="mt-2 space-y-1">
               {spec.tasks?.map((t) => (
                 <li key={t.id} className="flex items-center gap-2">
@@ -277,6 +289,7 @@ export default function SpecTab() {
         </p>
       )}
 
+      <KnowledgeProposalAction key={item.key} purpose="RETRO" projectId={item.projectId} endpoint={`/api/work-items/${encodeURIComponent(item.key!)}/retro`} />
       <ScenarioDialog
         key={scenario?.id ?? scenario?.requirementId ?? 'none'}
         initial={scenario}

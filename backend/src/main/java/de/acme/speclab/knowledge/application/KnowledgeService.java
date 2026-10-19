@@ -136,7 +136,7 @@ public class KnowledgeService implements KnowledgeContext {
         StringBuilder body = new StringBuilder(BLOCK_NOTE);
         int bodyStart = body.length();
         for (KnowledgeSource s : all) {
-            String head = "### [" + s.getKind() + "] " + s.getTitle() + "\n";
+            String head = "### [kb:" + s.getId() + "] [" + s.getKind() + "] " + s.getTitle() + "\n";
             String entry = head + s.getContent() + "\n\n";
             int remaining = maxChars - (body.length() - bodyStart);
             if (entry.length() <= remaining) {

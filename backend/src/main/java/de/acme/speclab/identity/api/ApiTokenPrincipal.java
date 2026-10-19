@@ -27,4 +27,8 @@ public record ApiTokenPrincipal(
     public boolean hasScope(String scope) {
         return scopes != null && scopes.contains(scope);
     }
+
+    @Override public boolean apiToken() { return true; }
+    @Override public UUID tokenProjectId() { return projectId; }
+    @Override public Set<String> tokenScopes() { return scopes == null ? Set.of() : scopes; }
 }

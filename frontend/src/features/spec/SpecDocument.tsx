@@ -37,7 +37,7 @@ export function SpecDocument({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-semibold">{r.title}</h3>
-                <p className="text-sm">{r.text}</p>
+                <div className="prose prose-sm max-w-none whitespace-pre-line"><ReactMarkdown>{r.text ?? ''}</ReactMarkdown></div>
               </div>
               {renderRequirementActions?.(r)}
             </div>
@@ -66,7 +66,7 @@ export function SpecDocument({
         ))}
       </section>
       <section>
-        <h2 className="text-lg font-semibold">Technischer Ansatz</h2>
+        <h2 className="text-lg font-semibold">Spec-Kontext, Quellen &amp; Annahmen</h2>
         <div className="prose prose-sm max-w-none">
           <ReactMarkdown>{spec.designMd ?? ''}</ReactMarkdown>
         </div>

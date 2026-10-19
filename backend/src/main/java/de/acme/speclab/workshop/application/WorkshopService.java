@@ -21,6 +21,7 @@ import java.util.*;
 @Service
 public class WorkshopService implements WorkshopDecisions {
     /** Merkt sich in der Sitzung, ob die letzte KI-Frage "bereit für den nächsten Schritt" war. */
+    private final de.acme.speclab.ai.ModelChoices modelChoices;
     private final Map<UUID, Boolean> ready = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final WorkshopSessionRepository sessions;
@@ -34,9 +35,10 @@ public class WorkshopService implements WorkshopDecisions {
 
     public WorkshopService(WorkshopSessionRepository sessions, WorkshopMessageRepository messages,
                            DecisionRepository decisions, WorkItems workItems, Personas personas,
-                           QuestionEngine engine, ApplicationEventPublisher events, TransactionTemplate tx) {
+                           QuestionEngine engine, ApplicationEventPublisher events, TransactionTemplate tx,
+                           de.acme.speclab.ai.ModelChoices modelChoices) {
         this.sessions = sessions; this.messages = messages; this.decisions = decisions; this.workItems = workItems;
-        this.personas = personas; this.engine = engine; this.events = events; this.tx = tx;
+        this.personas = personas; this.engine = engine; this.events = events; this.tx = tx; this.modelChoices = modelChoices;
     }
 
     public SessionView start(String key, PersonaView who) {
@@ -92,7 +94,8 @@ public class WorkshopService implements WorkshopDecisions {
         if (prep.existing() != null) return prep.existing();
 
         // 2) KI außerhalb der Transaktion
-        ValidatedTurn turn = engine.next(prep.ctx());
+        var selected = modelChoices.selected(who.id(), de.acme.speclab.ai.LlmPurpose.GRILL);
+        ValidatedTurn turn = engine.next(prep.ctx(), selected);
 
         // 3) Ergebnis speichern (kurze Transaktion)
         return tx.execute(s -> {
@@ -115,6 +118,7 @@ public class WorkshopService implements WorkshopDecisions {
             int seq = messages.findTopBySessionIdOrderBySeqDesc(sessionId).map(WorkshopMessage::getSeq).orElse(0) + 1;
             WorkshopMessage q = messages.save(WorkshopMessage.ai(sessionId, seq, session.getStep(),
                     turn.question(), turn.choices(), turn.sources()));
+            q.recordAiMetadata(turn.recommendedAnswer(), selected);
             session.countQuestion();
             ready.put(sessionId, turn.readyForNextStep());
             workItems.updateStageHint(session.getWorkItemId(), hint(session, sessionId));
@@ -154,6 +158,10 @@ public class WorkshopService implements WorkshopDecisions {
     }
 
     // ---- WorkshopDecisions ----
+    @Override
+    public String workItemKeyForSession(UUID sessionId) {
+        return tx.execute(s -> workItems.getById(session(sessionId).getWorkItemId()).key());
+    }
     @Override
     public List<DecisionView> decisionsFor(UUID workItemId) {
         return tx.execute(s -> sessions.findByWorkItemId(workItemId).map(x -> decisionViews(x.getId())).orElse(List.of()));
@@ -212,7 +220,7 @@ public class WorkshopService implements WorkshopDecisions {
     private MessageView messageView(WorkshopMessage m) {
         String name = m.getPersonaId() == null ? null : personas.find(m.getPersonaId()).map(PersonaView::name).orElse(null);
         return new MessageView(m.getId(), m.getSeq(), m.getStep().name(), m.getSender(), m.getContent(), m.getChoices(),
-                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt());
+                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt(), m.getRecommendedAnswer(), m.getModelRef());
     }
 
     private TurnResult result(WorkshopSession session, WorkshopMessage q) {

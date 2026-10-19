@@ -27,12 +27,13 @@ public class SpecGenerationService {
     private final SpecService specs;
     private final TransactionTemplate tx;
     private final KnowledgeContext knowledge;
+    private final ModelChoices modelChoices;
     private Duration timeout = Duration.ofSeconds(120);
 
     public SpecGenerationService(WorkItems workItems, WorkshopDecisions decisions, LlmGateway llm,
-                                 SpecService specs, TransactionTemplate tx, KnowledgeContext knowledge) {
+                                 SpecService specs, TransactionTemplate tx, KnowledgeContext knowledge, ModelChoices modelChoices) {
         this.workItems = workItems; this.decisions = decisions; this.llm = llm; this.specs = specs; this.tx = tx;
-        this.knowledge = knowledge;
+        this.knowledge = knowledge; this.modelChoices = modelChoices;
     }
 
     @Value("${speclab.ai.spec-timeout:120s}")
@@ -48,23 +49,24 @@ public class SpecGenerationService {
         status.accept("Anforderungen werden formuliert …");
         String kb = knowledge.forProject(item.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
         String user = (kb.isEmpty() ? "" : kb + "\n")
-                + "<ticket>\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
-                + "<entscheidungen>\n" + decided.stream().map(d -> "- " + d.topic() + ": " + d.text()).collect(Collectors.joining("\n"))
+                + "<ticket source=\"ticket:" + item.key() + "\">\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
+                + "<entscheidungen>\n" + decided.stream().map(d -> "- [decision:" + d.id() + "] " + d.topic() + ": " + d.text()).collect(Collectors.joining("\n"))
                 + "\n</entscheidungen>\n<offene_punkte>\n"
                 + all.stream().filter(d -> "OPEN".equals(d.status())).map(d -> "- " + d.text()).collect(Collectors.joining("\n"))
                 + "\n</offene_punkte>";
         LlmRequest req = new LlmRequest(LlmPurpose.SPEC_GENERATE, PromptTemplates.render("generate-spec", Map.of()), user,
-                item.id(), who.id(), timeout, Map.of("ticketKey", item.key()));
+                item.id(), who.id(), timeout, Map.of("ticketKey", item.key()),
+                modelChoices == null ? null : modelChoices.selected(who.id(), LlmPurpose.SPEC_GENERATE));
         SpecDraft draft = llm.structured(req, SpecDraft.class);
         if (!valid(draft)) {
             status.accept("Die KI formuliert noch einmal …");
             draft = llm.structured(new LlmRequest(req.purpose(), req.system(), user
                     + "\n\nDeine letzte Antwort war unvollständig: Jede Anforderung braucht Titel, Text und mindestens ein Szenario.",
-                    req.workItemId(), req.personaId(), timeout, req.hints()), SpecDraft.class);
+                    req.workItemId(), req.personaId(), timeout, req.hints(), req.modelRef()), SpecDraft.class);
             if (!valid(draft)) throw new AiUnavailableException("Die KI konnte keine vollständige Spec erzeugen. Bitte erneut versuchen.", null);
         }
         status.accept("Szenarien und Aufgaben werden gespeichert …");
-        SpecDraft finalDraft = draft;
+        SpecDraft finalDraft = SpecCitations.cite(draft, kb, item, decided, req.modelRef());
         return tx.execute(s -> specs.applyDraft(item.id(), finalDraft, who.id()));
     }
 

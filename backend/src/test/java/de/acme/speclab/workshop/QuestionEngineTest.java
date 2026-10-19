@@ -3,8 +3,6 @@ package de.acme.speclab.workshop;
 import de.acme.speclab.ai.AiStatus;
 import de.acme.speclab.ai.LlmGateway;
 import de.acme.speclab.ai.LlmRequest;
-import de.acme.speclab.integration.CodeWiki;
-import de.acme.speclab.integration.WikiPage;
 import de.acme.speclab.shared.AiUnavailableException;
 import de.acme.speclab.workshop.application.*;
 import de.acme.speclab.workshop.domain.ChallengeArea;
@@ -25,17 +23,10 @@ class QuestionEngineTest {
         public AiStatus status() { return new AiStatus("fake", "fake", false, "fake"); }
     }
 
-    static class FakeWiki implements CodeWiki {
-        public List<WikiPage> search(String q, String b, int l) {
-            return List.of(new WikiPage("openwiki/payment.md", "dev", "Zahlung", "Circuit Breaker", "a3f9c2", null));
-        }
-        public Optional<WikiPage> get(String p, String b) { return Optional.empty(); }
-        public boolean exists(String ref) { return ref.equals("openwiki/payment.md@a3f9c2"); }
-    }
-
     final FakeGateway gw = new FakeGateway();
-    final QuestionEngine engine = new QuestionEngine(gw, new WikiContextService(new FakeWiki()), new FakeWiki(),
-            (projectId, maxChars) -> "");
+    final String kbId = "kb:" + UUID.randomUUID();
+    final String kb = "### [" + kbId + "] [TEXT] Zahlung\nCircuit Breaker\n";
+    final QuestionEngine engine = new QuestionEngine(gw, (projectId, maxChars) -> kb, null);
 
     static TurnContext ctx(int turn) {
         return new TurnContext(UUID.randomUUID(), "PROJ-347", "Payment-Retry", "Zahlungen wiederholen",
@@ -51,9 +42,9 @@ class QuestionEngineTest {
     @Test
     void removesInventedSourcesAndLimitsChoices() {
         gw.answers.push(turn("Wie viele Versuche?", List.of("1", "2", "3", "4", "5", " ", "2"),
-                List.of("openwiki/payment.md@a3f9c2", "openwiki/erfunden.md@000"), null, null));
+                List.of(kbId, "kb:" + UUID.randomUUID()), null, null));
         ValidatedTurn t = engine.next(ctx(1));
-        assertThat(t.sources()).containsExactly("openwiki/payment.md@a3f9c2");
+        assertThat(t.sources()).containsExactly(kbId);
         assertThat(t.choices()).containsExactly("1", "2", "3", "4");
         assertThat(t.newOpenPoints()).containsExactly("neu");
     }

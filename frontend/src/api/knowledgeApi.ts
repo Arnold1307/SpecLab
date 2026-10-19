@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
+import type { ModelRef } from './aiModels';
 
 export type KnowledgeKind =
   | 'FILE'
@@ -22,6 +23,9 @@ export interface KnowledgeView {
   sizeChars: number;
   createdBy: string;
   createdAt: string;
+  originWorkItemId?: string | null;
+  originSpecVersionId?: string | null;
+  content?: string;
 }
 
 export interface ReleasedSpecView {
@@ -45,6 +49,9 @@ export interface AskResponse {
   sources: string[];
   model: string;
   durationMs: number;
+  modelRef?: ModelRef;
+  assumptions?: string[];
+  warnings?: string[];
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
@@ -150,7 +157,7 @@ export async function askProject(
   body: {
     question: string;
     specVersionId?: string;
-    modelRef?: { provider: string; modelName: string };
+    modelRef?: ModelRef;
   },
 ): Promise<AskResponse> {
   const res = await apiFetch(`/api/projects/${projectId}/ask`, {

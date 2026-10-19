@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Jira Cloud adapter, active only when speclab.jira.enabled=true. Link-only: tickets are never created in Jira. */
+/** Jira Cloud adapter, active only when speclab.jira.enabled=true. */
 @Component
 @ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "true")
 class JiraTicketSystem implements TicketSystem {
@@ -56,7 +56,12 @@ class JiraTicketSystem implements TicketSystem {
 
     @Override
     public TicketView create(TicketDraft draft) {
-        throw new DomainRuleViolation("Tickets werden in SpecLab nur verknüpft, nicht in Jira angelegt.");
+        if (draft == null || draft.title() == null || draft.title().isBlank() || draft.title().length() > 255
+                || draft.type() == null || draft.type().isBlank() || draft.priority() == null || draft.priority().isBlank())
+            throw new DomainRuleViolation("Ungueltiger Jira-Ticketentwurf.");
+        String key = jira.createIssue(draft);
+        return jira.getIssue(key).map(i -> view(i, false))
+                .orElseThrow(() -> new JiraUnavailableException("Das erstellte Jira-Ticket konnte nicht geladen werden."));
     }
 
     @Override
@@ -96,6 +101,10 @@ class JiraTicketSystem implements TicketSystem {
         }
     }
 
+    @Override
+    public void linkBlockedBy(String key, String blockedByKey) {
+        jira.linkBlockedBy(key, blockedByKey);
+    }
     private boolean isLinked(String key) {
         return db.sql("SELECT count(*) FROM jira_link WHERE ticket_key = :k").param("k", key)
             .query(Long.class).single() > 0;
