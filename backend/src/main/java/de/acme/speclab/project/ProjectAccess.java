@@ -81,7 +81,25 @@ public class ProjectAccess {
             return true;
         }
         return memberships.findByProjectIdAndPersonaId(projectId, personaId)
-                .map(m -> m.hasRole(role) || m.hasRole(ProjectRole.PROJECT_ADMIN))
+                .map(m -> m.hasRole(role)
+                        || (role == ProjectRole.RE && m.hasRole(ProjectRole.BA))
+                        || (role == ProjectRole.BA && m.hasRole(ProjectRole.RE))
+                        || m.hasRole(ProjectRole.PROJECT_ADMIN))
+                .orElse(false);
+    }
+
+    public boolean hasAnyRole(UUID projectId, String personaId, Set<ProjectRole> roles, boolean isOrgAdmin) {
+        if (roles == null || roles.isEmpty() || !canAccess(projectId, personaId, isOrgAdmin)) {
+            return false;
+        }
+        if (isOrgAdmin) {
+            return true;
+        }
+        return memberships.findByProjectIdAndPersonaId(projectId, personaId)
+                .map(m -> m.hasRole(ProjectRole.PROJECT_ADMIN) || roles.stream().anyMatch(r ->
+                        m.hasRole(r)
+                                || (r == ProjectRole.RE && m.hasRole(ProjectRole.BA))
+                                || (r == ProjectRole.BA && m.hasRole(ProjectRole.RE))))
                 .orElse(false);
     }
 

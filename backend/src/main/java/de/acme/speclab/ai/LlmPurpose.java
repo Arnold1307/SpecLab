@@ -5,5 +5,10 @@ public enum LlmPurpose {
     WORKSHOP_CHALLENGE,
     SPEC_GENERATE,
     DEMO_SIMULATE,
-    ASK_CODE
+    ASK_CODE,
+    ASK,
+    GRILL,
+    TICKETS,
+    RETRO,
+    KB_PROPOSE
 }

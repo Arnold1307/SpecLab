@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.acme.speclab.knowledge.domain.KnowledgeKind;
 import de.acme.speclab.knowledge.domain.KnowledgeSource;
+import de.acme.speclab.knowledge.domain.KnowledgeStatus;
 import de.acme.speclab.knowledge.infrastructure.KnowledgeSourceRepository;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,37 +70,68 @@ class KnowledgeServiceTest {
         assertThat(saved.getTitle()).isEqualTo("regeln");
         assertThat(saved.getFileName()).isEqualTo("regeln.md");
         assertThat(saved.getContent()).isEqualTo("# Regeln");
+        assertThat(saved.getStatus()).isEqualTo(KnowledgeStatus.ACCEPTED);
+    }
+
+    @Test
+    void proposeCreatesItemWithProposedStatus() {
+        KnowledgeSource p = service.propose(PROJECT, "Standard Java", KnowledgeKind.STANDARD, "var verwenden", "dev-tom");
+        assertThat(p.getStatus()).isEqualTo(KnowledgeStatus.PROPOSED);
+        assertThat(p.getKind()).isEqualTo(KnowledgeKind.STANDARD);
+        assertThat(p.getTitle()).isEqualTo("Standard Java");
+    }
+
+    @Test
+    void acceptProposalChangesStatusToAccepted() {
+        UUID sid = UUID.randomUUID();
+        KnowledgeSource source = new KnowledgeSource(PROJECT, "Alt", KnowledgeKind.GLOSSARY, null, "Text", "dev-tom", KnowledgeStatus.PROPOSED);
+        when(repo.findByIdAndProjectId(sid, PROJECT)).thenReturn(Optional.of(source));
+
+        KnowledgeSource accepted = service.acceptProposal(PROJECT, sid, "Neu", "Neuer Text");
+        assertThat(accepted.getStatus()).isEqualTo(KnowledgeStatus.ACCEPTED);
+        assertThat(accepted.getTitle()).isEqualTo("Neu");
+        assertThat(accepted.getContent()).isEqualTo("Neuer Text");
+    }
+
+    @Test
+    void rejectProposalDeletesSource() {
+        UUID sid = UUID.randomUUID();
+        KnowledgeSource source = new KnowledgeSource(PROJECT, "Alt", KnowledgeKind.DECISION, null, "Text", "dev-tom", KnowledgeStatus.PROPOSED);
+        when(repo.findByIdAndProjectId(sid, PROJECT)).thenReturn(Optional.of(source));
+
+        service.rejectProposal(PROJECT, sid);
+        verify(repo).delete(source);
     }
 
     @Test
     void emptyProjectGivesEmptyContext() {
-        when(repo.findByProjectIdOrderByCreatedAtDesc(PROJECT)).thenReturn(List.of());
+        when(repo.findByProjectIdAndStatusOrderByCreatedAtDesc(PROJECT, KnowledgeStatus.ACCEPTED)).thenReturn(List.of());
 
         assertThat(service.forProject(PROJECT, 40_000)).isEmpty();
     }
 
     @Test
     void contextContainsAllSourcesWhenBudgetAllows() {
-        when(repo.findByProjectIdOrderByCreatedAtDesc(PROJECT)).thenReturn(List.of(
+        when(repo.findByProjectIdAndStatusOrderByCreatedAtDesc(PROJECT, KnowledgeStatus.ACCEPTED)).thenReturn(List.of(
                 new KnowledgeSource(PROJECT, "Glossar", KnowledgeKind.TEXT, null, "Order = Bestellung", "re-lena"),
                 new KnowledgeSource(PROJECT, "Architektur", KnowledgeKind.FILE, "arch.md", "Schichten", "re-lena")));
 
         String ctx = service.forProject(PROJECT, 40_000);
 
         assertThat(ctx).startsWith("<wissensbasis>").endsWith("</wissensbasis>");
-        assertThat(ctx).contains("### Glossar", "Order = Bestellung", "### Architektur", "Schichten");
+        assertThat(ctx).contains("### [TEXT] Glossar", "Order = Bestellung", "### [FILE] Architektur", "Schichten");
         assertThat(ctx).doesNotContain("[gekürzt]");
     }
 
     @Test
     void contextIsTruncatedToBudget() {
         String longText = "x".repeat(500);
-        when(repo.findByProjectIdOrderByCreatedAtDesc(PROJECT)).thenReturn(List.of(
+        when(repo.findByProjectIdAndStatusOrderByCreatedAtDesc(PROJECT, KnowledgeStatus.ACCEPTED)).thenReturn(List.of(
                 new KnowledgeSource(PROJECT, "Lang", KnowledgeKind.TEXT, null, longText, "re-lena")));
 
         String ctx = service.forProject(PROJECT, 120);
 
-        String sources = ctx.substring(ctx.indexOf("### Lang"), ctx.indexOf("</wissensbasis>"));
+        String sources = ctx.substring(ctx.indexOf("### [TEXT] Lang"), ctx.indexOf("</wissensbasis>"));
         assertThat(ctx).contains("[gekürzt]");
         assertThat(sources.length()).isLessThanOrEqualTo(120);
     }

@@ -1,5 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, FileText, Trash2, Upload, GitPullRequest, GitCommit, Rocket, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  BookOpen,
+  FileText,
+  Trash2,
+  Upload,
+  GitPullRequest,
+  GitCommit,
+  Rocket,
+  ChevronDown,
+  ChevronUp,
+  Inbox,
+  Check,
+  X,
+  PlusCircle,
+} from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,12 +25,17 @@ import { useProject } from '@/app/ProjectProvider';
 import {
   listKnowledge,
   listReleasedSpecs,
+  listProposals,
+  createProposal,
+  acceptProposal,
+  rejectProposal,
   getKnowledge,
   addKnowledgeText,
   uploadKnowledgeFile,
   deleteKnowledge,
   type KnowledgeView,
   type ReleasedSpecView,
+  type KnowledgeKind,
 } from '@/api/knowledgeApi';
 import { cn } from '@/lib/utils';
 
@@ -24,16 +43,25 @@ export default function KnowledgePage() {
   const { activeProject } = useProject();
   const projectId = activeProject?.id ?? null;
 
-  const [activeTab, setActiveTab] = useState<'sources' | 'specs'>('sources');
+  const [activeTab, setActiveTab] = useState<'sources' | 'specs' | 'proposals'>('sources');
   const [sources, setSources] = useState<KnowledgeView[]>([]);
+  const [proposals, setProposals] = useState<KnowledgeView[]>([]);
   const [releasedSpecs, setReleasedSpecs] = useState<ReleasedSpecView[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // New text source state
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [textKind, setTextKind] = useState<KnowledgeKind>('TEXT');
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // New proposal form state
+  const [propTitle, setPropTitle] = useState('');
+  const [propKind, setPropKind] = useState<KnowledgeKind>('STANDARD');
+  const [propContent, setPropContent] = useState('');
+  const [savingProp, setSavingProp] = useState(false);
 
   // Cache for spec markdown previews by spec source ID
   const [expandedSpecId, setExpandedSpecId] = useState<string | null>(null);
@@ -44,12 +72,14 @@ export default function KnowledgePage() {
     setLoading(true);
     setError(null);
     try {
-      const [kList, sList] = await Promise.all([
+      const [kList, sList, pList] = await Promise.all([
         listKnowledge(id),
         listReleasedSpecs(id).catch(() => [] as ReleasedSpecView[]),
+        listProposals(id).catch(() => [] as KnowledgeView[]),
       ]);
       setSources(kList);
       setReleasedSpecs(sList);
+      setProposals(pList);
     } catch (err: any) {
       setError(err?.detail || 'Wissensquellen konnten nicht geladen werden.');
     } finally {
@@ -61,6 +91,7 @@ export default function KnowledgePage() {
     if (projectId) {
       setSources([]);
       setReleasedSpecs([]);
+      setProposals([]);
       setExpandedSpecId(null);
       load(projectId);
     }
@@ -72,7 +103,7 @@ export default function KnowledgePage() {
     setSaving(true);
     setError(null);
     try {
-      await addKnowledgeText(projectId, { title: title.trim(), content: content.trim() });
+      await addKnowledgeText(projectId, { title: title.trim(), content: content.trim(), kind: textKind });
       setTitle('');
       setContent('');
       await load(projectId);
@@ -96,6 +127,49 @@ export default function KnowledgePage() {
       setError(err?.detail || 'Die Datei konnte nicht hochgeladen werden.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleCreateProposal(e: FormEvent) {
+    e.preventDefault();
+    if (!projectId) return;
+    setSavingProp(true);
+    setError(null);
+    try {
+      await createProposal(projectId, {
+        title: propTitle.trim(),
+        kind: propKind,
+        content: propContent.trim(),
+      });
+      setPropTitle('');
+      setPropContent('');
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Vorschlag konnte nicht eingereicht werden.');
+    } finally {
+      setSavingProp(false);
+    }
+  }
+
+  async function handleAcceptProposal(id: string) {
+    if (!projectId) return;
+    setError(null);
+    try {
+      await acceptProposal(projectId, id);
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Vorschlag konnte nicht angenommen werden (fehlende Berechtigung).');
+    }
+  }
+
+  async function handleRejectProposal(id: string) {
+    if (!projectId) return;
+    setError(null);
+    try {
+      await rejectProposal(projectId, id);
+      await load(projectId);
+    } catch (err: any) {
+      setError(err?.detail || 'Vorschlag konnte nicht abgelehnt werden.');
     }
   }
 
@@ -141,14 +215,33 @@ export default function KnowledgePage() {
   // Für den "Dokumente & Texte"-Tab zeigen wir manuelle Texte und Datei-Uploads
   const manualSources = sources.filter((s) => s.kind !== 'SPEC');
 
+  const kindBadgeClass = (kind: KnowledgeKind) => {
+    switch (kind) {
+      case 'STANDARD':
+        return 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30';
+      case 'DECISION':
+        return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+      case 'GLOSSARY':
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+      case 'SPEC':
+        return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+      case 'RETRO':
+        return 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30';
+      case 'REPO_DOC':
+        return 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30';
+      default:
+        return 'bg-muted text-muted-foreground';
+    }
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <header className="space-y-1">
         <h1 className="flex items-center gap-2 text-xl font-semibold">
-          <BookOpen className="size-5" aria-hidden /> Wissensbasis
+          <BookOpen className="size-5" aria-hidden /> Wissensbasis 2.0
         </h1>
         <p className="text-sm text-muted-foreground">
-          Texte, Dokumente und freigegebene Specs zu {activeProject?.name}. Die KI nutzt sie bei der Spec-Erstellung und bei Werkstatt-Fragen.
+          Texte, Dokumente, Standards und freigegebene Specs zu {activeProject?.name}. Nur angenommene Quellen fließen in KI-Prompts ein.
         </p>
       </header>
 
@@ -159,7 +252,7 @@ export default function KnowledgePage() {
         </Alert>
       )}
 
-      {/* Tabs zur Navigation zwischen manuellen Quellen und freigegebenen Specs */}
+      {/* Tabs zur Navigation */}
       <div className="flex border-b border-border gap-4" role="tablist" aria-label="Wissensbasis Bereiche">
         <button
           type="button"
@@ -189,23 +282,54 @@ export default function KnowledgePage() {
         >
           Freigegebene Specs ({releasedSpecs.length})
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'proposals'}
+          onClick={() => setActiveTab('proposals')}
+          className={cn(
+            'pb-2 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-1.5',
+            activeTab === 'proposals'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Inbox className="size-4" aria-hidden /> Vorschläge &amp; Eingang ({proposals.length})
+        </button>
       </div>
 
       {activeTab === 'sources' && (
         <>
           <section aria-labelledby="kb-new" className="space-y-4 rounded-lg border border-border bg-card p-4">
-            <h2 id="kb-new" className="text-sm font-semibold">Text hinzufügen</h2>
+            <h2 id="kb-new" className="text-sm font-semibold">Direkt zur Wissensbasis hinzufügen</h2>
             <form onSubmit={handleAddText} className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="kb-title">Titel</Label>
-                <Input id="kb-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 space-y-1">
+                  <Label htmlFor="kb-title">Titel</Label>
+                  <Input id="kb-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="kb-kind">Art</Label>
+                  <select
+                    id="kb-kind"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    value={textKind}
+                    onChange={(e) => setTextKind(e.target.value as KnowledgeKind)}
+                  >
+                    <option value="TEXT">Text</option>
+                    <option value="STANDARD">Standard</option>
+                    <option value="GLOSSARY">Glossar</option>
+                    <option value="DECISION">Entscheidung</option>
+                    <option value="REPO_DOC">Repo-Doku</option>
+                  </select>
+                </div>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="kb-content">Inhalt</Label>
                 <Textarea id="kb-content" rows={6} value={content} onChange={(e) => setContent(e.target.value)} />
               </div>
               <Button type="submit" disabled={saving || !title.trim() || !content.trim()}>
-                Text speichern
+                Wissensquelle speichern
               </Button>
             </form>
 
@@ -226,21 +350,26 @@ export default function KnowledgePage() {
           </section>
 
           <section aria-labelledby="kb-list" className="space-y-2">
-            <h2 id="kb-list" className="text-sm font-semibold">Quellen</h2>
+            <h2 id="kb-list" className="text-sm font-semibold">Aktive Quellen ({manualSources.length})</h2>
             {loading && <p className="text-sm text-muted-foreground">Lädt …</p>}
             {!loading && manualSources.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                Noch keine Quellen. Lege einen Text an oder lade eine Datei hoch.
+                Noch keine aktiven Quellen. Lege einen Text an, lade eine Datei hoch oder nimm Vorschläge an.
               </p>
             )}
             <ul className="divide-y divide-border rounded-lg border border-border bg-card">
               {manualSources.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 px-4 py-3">
                   <FileText className="size-4 text-muted-foreground" aria-hidden />
-                  <div className="flex-1">
-                    <div className="text-sm font-medium">{s.title}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium truncate">{s.title}</span>
+                      <Badge variant="outline" className={cn('text-xs uppercase', kindBadgeClass(s.kind))}>
+                        {s.kind}
+                      </Badge>
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      {s.kind === 'FILE' ? s.fileName : 'Text'} · {s.sizeChars} Zeichen
+                      {s.kind === 'FILE' ? s.fileName : 'Text'} · {s.sizeChars} Zeichen · von {s.createdBy}
                     </div>
                   </div>
                   <Button variant="ghost" size="icon" aria-label={`Löschen: ${s.title}`} onClick={() => handleDelete(s.id)}>
@@ -254,83 +383,80 @@ export default function KnowledgePage() {
       )}
 
       {activeTab === 'specs' && (
-        <section aria-labelledby="specs-list" className="space-y-3">
+        <section aria-labelledby="kb-specs-heading" className="space-y-4">
           <div>
-            <h2 id="specs-list" className="text-sm font-semibold">Freigegebene Specs &amp; Rückfluss</h2>
+            <h2 id="kb-specs-heading" className="text-sm font-semibold">Freigegebene Spezifikationen ({releasedSpecs.length})</h2>
             <p className="text-xs text-muted-foreground">
-              Releases und Merges fließen automatisch als Spec in die Wissensbasis ein und dienen als unveränderlicher Kontext.
+              Rückfluss aus freigegebenen Releases. Diese Specs fließen automatisch als fachliche Referenz in KI-Aktivitäten ein.
             </p>
           </div>
 
-          {loading && <p className="text-sm text-muted-foreground">Lädt …</p>}
-
+          {loading && <p className="text-sm text-muted-foreground">Lädt freigegebene Specs …</p>}
           {!loading && releasedSpecs.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Noch keine freigegebenen Specs. Freigegebene Specs fließen nach dem Release automatisch hier ein.
+            <div className="rounded-lg border border-border bg-card p-6 text-center">
+              <Rocket className="size-8 mx-auto text-muted-foreground/60 mb-2" aria-hidden />
+              <p className="text-sm font-medium">Noch keine freigegebenen Specs vorhanden</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Sobald ein Release mit Spezifikationen freigegeben wird, erscheinen die Versionen hier als Wissensquellen.
+              </p>
             </div>
           )}
 
           <ul className="space-y-3">
-            {releasedSpecs.map((spec) => {
-              const isExpanded = expandedSpecId === spec.id;
+            {releasedSpecs.map((s) => {
+              const isExpanded = expandedSpecId === s.id;
+              const previewContent = specPreviews[s.id];
               return (
-                <li key={spec.id} className="rounded-lg border border-border bg-card p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <li key={s.id} className="rounded-lg border border-border bg-card overflow-hidden">
+                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{spec.title}</span>
-                        {spec.releaseId ? (
-                          <Badge variant="default" className="text-xs">
-                            <Rocket className="mr-1 size-3" aria-hidden /> Veröffentlicht
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-xs text-muted-foreground">
-                            Gemergt, noch keinem Release zugeordnet
-                          </Badge>
-                        )}
+                        <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 text-xs font-semibold">
+                          SPEC
+                        </Badge>
+                        <h3 className="text-sm font-medium">{s.title}</h3>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {spec.mergeRequest && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        {s.mergeRequest && (
                           <span className="flex items-center gap-1 font-mono">
-                            <GitPullRequest className="size-3 text-primary" aria-hidden />
-                            {spec.mergeRequest}
+                            <GitPullRequest className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                            {s.mergeRequest}
                           </span>
                         )}
-                        {spec.commitSha && (
+                        {s.commitSha && (
                           <span className="flex items-center gap-1 font-mono">
                             <GitCommit className="size-3 text-muted-foreground" aria-hidden />
-                            {spec.commitSha.length > 7 ? spec.commitSha.substring(0, 7) : spec.commitSha}
+                            {s.commitSha.substring(0, 8)}
                           </span>
                         )}
-                        <span>· {new Date(spec.createdAt).toLocaleString('de-DE')}</span>
+                        <span>Freigegeben am {new Date(s.createdAt).toLocaleDateString('de-DE')}</span>
                       </div>
                     </div>
-
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => toggleSpecPreview(spec.id)}
-                      className="text-xs"
+                      onClick={() => toggleSpecPreview(s.id)}
+                      className="self-start sm:self-auto gap-1 text-xs"
                     >
                       {isExpanded ? (
                         <>
-                          <ChevronUp className="mr-1 size-3" aria-hidden /> Schließen
+                          <ChevronUp className="size-3.5" aria-hidden /> Zuklappen
                         </>
                       ) : (
                         <>
-                          <ChevronDown className="mr-1 size-3" aria-hidden /> Spec anzeigen
+                          <ChevronDown className="size-3.5" aria-hidden /> Version ansehen
                         </>
                       )}
                     </Button>
                   </div>
 
                   {isExpanded && (
-                    <div className="border-t border-border pt-3 mt-2">
-                      {loadingPreview && !specPreviews[spec.id] ? (
+                    <div className="border-t border-border bg-muted/30 p-4">
+                      {loadingPreview && !previewContent ? (
                         <p className="text-xs text-muted-foreground">Lade Spec-Inhalt …</p>
                       ) : (
-                        <div className="rounded border border-border/60 bg-muted/30 p-3 text-xs">
-                          <ReactMarkdown>{specPreviews[spec.id] ?? ''}</ReactMarkdown>
+                        <div className="prose prose-sm dark:prose-invert max-w-none max-h-96 overflow-y-auto text-xs">
+                          <ReactMarkdown>{previewContent || '*Kein Inhalt vorhanden*'}</ReactMarkdown>
                         </div>
                       )}
                     </div>
@@ -340,6 +466,100 @@ export default function KnowledgePage() {
             })}
           </ul>
         </section>
+      )}
+
+      {activeTab === 'proposals' && (
+        <div className="space-y-6">
+          <section aria-labelledby="kb-prop-new" className="space-y-4 rounded-lg border border-border bg-card p-4">
+            <h2 id="kb-prop-new" className="text-sm font-semibold flex items-center gap-2">
+              <PlusCircle className="size-4 text-primary" aria-hidden /> Neuen Vorschlag einreichen
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Alle Projektmitglieder (inkl. Devs) können Standards, Entscheidungen und Glossarbegriffe vorschlagen.
+              Kuratoren (PO, BA, RE, Admins) bzw. Devs für Standards/Entscheidungen prüfen und nehmen diese an.
+            </p>
+            <form onSubmit={handleCreateProposal} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 space-y-1">
+                  <Label htmlFor="prop-title">Titel des Vorschlags</Label>
+                  <Input id="prop-title" value={propTitle} onChange={(e) => setPropTitle(e.target.value)} maxLength={200} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="prop-kind">Art</Label>
+                  <select
+                    id="prop-kind"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    value={propKind}
+                    onChange={(e) => setPropKind(e.target.value as KnowledgeKind)}
+                  >
+                    <option value="STANDARD">Standard (Devs &amp; Kuratoren)</option>
+                    <option value="DECISION">Entscheidung (Devs &amp; Kuratoren)</option>
+                    <option value="GLOSSARY">Glossar (Kuratoren)</option>
+                    <option value="REPO_DOC">Repo-Doku (Kuratoren)</option>
+                    <option value="TEXT">Text (Kuratoren)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="prop-content">Inhalt / Begründung</Label>
+                <Textarea id="prop-content" rows={4} value={propContent} onChange={(e) => setPropContent(e.target.value)} />
+              </div>
+              <Button type="submit" disabled={savingProp || !propTitle.trim() || !propContent.trim()}>
+                Vorschlag einreichen
+              </Button>
+            </form>
+          </section>
+
+          <section aria-labelledby="kb-prop-list" className="space-y-2">
+            <h2 id="kb-prop-list" className="text-sm font-semibold">Offene Vorschläge ({proposals.length})</h2>
+            {loading && <p className="text-sm text-muted-foreground">Lädt Vorschläge …</p>}
+            {!loading && proposals.length === 0 && (
+              <div className="rounded-lg border border-border bg-card p-6 text-center">
+                <Inbox className="size-8 mx-auto text-muted-foreground/60 mb-2" aria-hidden />
+                <p className="text-sm font-medium">Keine offenen Vorschläge</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Alle Vorschläge wurden bereits angenommen oder abgelehnt.
+                </p>
+              </div>
+            )}
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+              {proposals.map((p) => (
+                <li key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 flex-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className={cn('text-xs uppercase', kindBadgeClass(p.kind))}>
+                        {p.kind}
+                      </Badge>
+                      <span className="text-sm font-medium">{p.title}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      Eingereicht von <span className="font-medium text-foreground">{p.createdBy}</span> am{' '}
+                      {new Date(p.createdAt).toLocaleDateString('de-DE')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      className="gap-1 text-xs"
+                      onClick={() => handleAcceptProposal(p.id)}
+                    >
+                      <Check className="size-3.5" aria-hidden /> Annehmen
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1 text-xs text-destructive hover:bg-destructive/10"
+                      onClick={() => handleRejectProposal(p.id)}
+                    >
+                      <X className="size-3.5" aria-hidden /> Ablehnen
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       )}
     </div>
   );

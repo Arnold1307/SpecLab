@@ -26,6 +26,10 @@ public class KnowledgeSource {
     @Column(nullable = false, length = 16)
     private KnowledgeKind kind;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private KnowledgeStatus status = KnowledgeStatus.ACCEPTED;
+
     @Column(name = "file_name", length = 255)
     private String fileName;
 
@@ -60,6 +64,11 @@ public class KnowledgeSource {
 
     public KnowledgeSource(UUID projectId, String title, KnowledgeKind kind, String fileName,
                            String content, String createdBy) {
+        this(projectId, title, kind, fileName, content, createdBy, KnowledgeStatus.ACCEPTED);
+    }
+
+    public KnowledgeSource(UUID projectId, String title, KnowledgeKind kind, String fileName,
+                           String content, String createdBy, KnowledgeStatus status) {
         this.id = UUID.randomUUID();
         this.projectId = projectId;
         this.title = title;
@@ -68,6 +77,7 @@ public class KnowledgeSource {
         this.content = content;
         this.sizeChars = content.length();
         this.createdBy = createdBy;
+        this.status = status != null ? status : KnowledgeStatus.ACCEPTED;
         this.createdAt = Instant.now();
     }
 
@@ -75,13 +85,28 @@ public class KnowledgeSource {
     public UUID getProjectId() { return projectId; }
     public String getTitle() { return title; }
     public KnowledgeKind getKind() { return kind; }
+    public KnowledgeStatus getStatus() { return status; }
     public String getFileName() { return fileName; }
     public String getContent() { return content; }
     public int getSizeChars() { return sizeChars; }
     public String getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Herkunft einer gemergten Spec: Ticket, Spec-Version, Release, Merge Request und Commit. */
+    public void accept() {
+        this.status = KnowledgeStatus.ACCEPTED;
+    }
+
+    public void updateContent(String title, String content) {
+        if (title != null && !title.isBlank()) {
+            this.title = title.trim();
+        }
+        if (content != null) {
+            this.content = content.trim();
+            this.sizeChars = this.content.length();
+        }
+    }
+
+    /** Herkunft einer gemergten Spec oder eines Vorschlags: Ticket, Spec-Version, Release, Merge Request und Commit. */
     public void attachOrigin(UUID workItemId, UUID specVersionId, UUID releaseId,
                              String mergeRequest, String commitSha) {
         this.originWorkItemId = workItemId;
