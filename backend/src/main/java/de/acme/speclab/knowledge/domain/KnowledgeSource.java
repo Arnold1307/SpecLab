@@ -41,6 +41,21 @@ public class KnowledgeSource {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "origin_work_item_id")
+    private UUID originWorkItemId;
+
+    @Column(name = "origin_spec_version_id")
+    private UUID originSpecVersionId;
+
+    @Column(name = "origin_release_id")
+    private UUID originReleaseId;
+
+    @Column(name = "origin_merge_request", length = 1000)
+    private String originMergeRequest;
+
+    @Column(name = "origin_commit_sha", length = 64)
+    private String originCommitSha;
+
     protected KnowledgeSource() {}
 
     public KnowledgeSource(UUID projectId, String title, KnowledgeKind kind, String fileName,
@@ -65,4 +80,20 @@ public class KnowledgeSource {
     public int getSizeChars() { return sizeChars; }
     public String getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
+
+    /** Herkunft einer gemergten Spec: Ticket, Spec-Version, Release, Merge Request und Commit. */
+    public void attachOrigin(UUID workItemId, UUID specVersionId, UUID releaseId,
+                             String mergeRequest, String commitSha) {
+        this.originWorkItemId = workItemId;
+        this.originSpecVersionId = specVersionId;
+        this.originReleaseId = releaseId;
+        this.originMergeRequest = mergeRequest;
+        this.originCommitSha = commitSha;
+    }
+
+    public UUID getOriginWorkItemId() { return originWorkItemId; }
+    public UUID getOriginSpecVersionId() { return originSpecVersionId; }
+    public UUID getOriginReleaseId() { return originReleaseId; }
+    public String getOriginMergeRequest() { return originMergeRequest; }
+    public String getOriginCommitSha() { return originCommitSha; }
 }

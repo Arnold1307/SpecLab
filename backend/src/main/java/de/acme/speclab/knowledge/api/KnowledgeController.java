@@ -62,6 +62,21 @@ public class KnowledgeController {
         return knowledge.list(projectId).stream().map(KnowledgeView::of).toList();
     }
 
+    /** Versionssicht für PO und BA: gemergte Specs mit Ticket, Release, Merge Request und Commit. */
+    @GetMapping("/specs")
+    public List<ReleasedSpecView> releasedSpecs(@PathVariable UUID projectId, Authentication auth) {
+        requireRead(projectId, auth);
+        return knowledge.releasedSpecs(projectId).stream().map(ReleasedSpecView::of).toList();
+    }
+
+    public record ReleasedSpecView(UUID id, String title, UUID workItemId, UUID specVersionId, UUID releaseId,
+                                   String mergeRequest, String commitSha, Instant createdAt) {
+        public static ReleasedSpecView of(KnowledgeSource s) {
+            return new ReleasedSpecView(s.getId(), s.getTitle(), s.getOriginWorkItemId(), s.getOriginSpecVersionId(),
+                    s.getOriginReleaseId(), s.getOriginMergeRequest(), s.getOriginCommitSha(), s.getCreatedAt());
+        }
+    }
+
     @GetMapping("/{id}")
     public KnowledgeDetailView get(@PathVariable UUID projectId, @PathVariable UUID id, Authentication auth) {
         requireRead(projectId, auth);
