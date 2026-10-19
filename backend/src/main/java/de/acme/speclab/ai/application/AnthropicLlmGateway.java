@@ -1,6 +1,7 @@
 package de.acme.speclab.ai.application;
 
 import de.acme.speclab.ai.LlmRequest;
+import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -16,14 +17,23 @@ public class AnthropicLlmGateway implements LlmBackend {
 
     @Override
     public <T> LlmResult<T> structured(LlmRequest r, Class<T> type) {
-        var entity = client.prompt().system(r.system()).user(r.user()).call().responseEntity(type);
+        var entity = prompt(r).call().responseEntity(type);
         return new LlmResult<>(entity.entity(), in(entity.response()), out(entity.response()));
     }
 
     @Override
     public LlmResult<String> complete(LlmRequest r) {
-        ChatResponse resp = client.prompt().system(r.system()).user(r.user()).call().chatResponse();
+        ChatResponse resp = prompt(r).call().chatResponse();
         return new LlmResult<>(resp.getResult().getOutput().getText(), in(resp), out(resp));
+    }
+
+    /** Ohne modelRef gilt das Standardmodell der Konfiguration, mit modelRef das angefragte Modell. */
+    private ChatClient.ChatClientRequestSpec prompt(LlmRequest r) {
+        var spec = client.prompt().system(r.system()).user(r.user());
+        if (r.modelRef() != null) {
+            spec.options(AnthropicChatOptions.builder().model(r.modelRef().model()));
+        }
+        return spec;
     }
 
     private static Integer in(ChatResponse r) {

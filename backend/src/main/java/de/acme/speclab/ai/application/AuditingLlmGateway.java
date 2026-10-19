@@ -3,9 +3,12 @@ package de.acme.speclab.ai.application;
 import de.acme.speclab.ai.AiStatus;
 import de.acme.speclab.ai.LlmGateway;
 import de.acme.speclab.ai.LlmRequest;
+import de.acme.speclab.ai.ModelCatalog;
+import de.acme.speclab.ai.ModelRef;
 import de.acme.speclab.ai.domain.LlmCall;
 import de.acme.speclab.ai.infrastructure.LlmCallRepository;
 import de.acme.speclab.shared.AiUnavailableException;
+import de.acme.speclab.shared.DomainRuleViolation;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
 
@@ -13,21 +16,36 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
     static final String FRIENDLY = "Der KI-Partner antwortet gerade nicht. Deine Antworten sind gespeichert.";
     private final LlmBackend backend;
     private final LlmCallRepository calls;
+    private final ModelCatalog catalog;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public AuditingLlmGateway(LlmBackend backend, LlmCallRepository calls) {
+        this(backend, calls, null);
+    }
+
+    /** Mit Katalog werden nur freigegebene Modelle angenommen; ohne Katalog gilt jedes Modell. */
+    public AuditingLlmGateway(LlmBackend backend, LlmCallRepository calls, ModelCatalog catalog) {
         this.backend = backend;
         this.calls = calls;
+        this.catalog = catalog;
     }
 
     @Override
     public String complete(LlmRequest r) {
+        requireAllowed(r);
         return run(r, () -> backend.complete(r));
     }
 
     @Override
     public <T> T structured(LlmRequest r, Class<T> type) {
+        requireAllowed(r);
         return run(r, () -> backend.structured(r, type));
+    }
+
+    private void requireAllowed(LlmRequest r) {
+        if (catalog != null && r.modelRef() != null && !catalog.allows(r.modelRef())) {
+            throw new DomainRuleViolation("Das Modell " + r.modelRef().model() + " ist nicht freigegeben.");
+        }
     }
 
     @Override
@@ -74,7 +92,10 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         String prompt = json.writeValueAsString(java.util.Arrays.asList(r.system(), r.user()));
         String answer = response == null ? null : response instanceof String s ? s : json.writeValueAsString(response);
+        ModelRef used = r.modelRef();
+        String provider = used != null ? used.provider() : backend.provider();
+        String model = used != null ? used.model() : backend.model();
         calls.save(new LlmCall(r.workItemId(), r.personaId(), r.purpose().name(),
-                backend.provider(), backend.model(), in, out, ms, status, prompt, answer));
+                provider, model, in, out, ms, status, prompt, answer));
     }
 }

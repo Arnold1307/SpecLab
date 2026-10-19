@@ -38,6 +38,12 @@ speclab:
     api-key-present: ${ANTHROPIC_API_KEY:}
     question-timeout: 30s
     spec-timeout: 120s
+    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Welle 1: nur Anbieter anthropic.
+    models:
+      - provider: anthropic
+        model: claude-sonnet-5
+        label: Claude Sonnet 5
+        capabilities: [text, structured_output, tool_use]
   jira:
     # Jira Cloud adapter (Phase D). Off by default; the local ticket adapter serves tickets until enabled.
     enabled: ${SPECLAB_JIRA_ENABLED:false}
