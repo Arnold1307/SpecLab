@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, History, Play, Rocket } from 'lucide-react';
+import { Archive, History, Play, Rocket, BookOpen, GitPullRequest, GitCommit } from 'lucide-react';
 import {
   useArchiveSpec,
   useBoard,
@@ -18,9 +18,24 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/shared/EmptyState';
+import { useProjectOptional } from '@/app/ProjectProvider';
+import { listReleasedSpecs, type ReleasedSpecView } from '@/api/knowledgeApi';
 
 export default function VersionsPage() {
+  const projectCtx = useProjectOptional();
+  const activeProject = projectCtx?.activeProject ?? null;
+  const [projectSpecs, setProjectSpecs] = useState<ReleasedSpecView[]>([]);
+
+  useEffect(() => {
+    if (activeProject?.id) {
+      listReleasedSpecs(activeProject.id)
+        .then(setProjectSpecs)
+        .catch(() => setProjectSpecs([]));
+    }
+  }, [activeProject?.id]);
+
   const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL');
   const allCards =
     board?.columns.flatMap((col) => col.cards.map((c) => ({ ...c, stage: col.stage }))) ?? [];
@@ -219,6 +234,64 @@ export default function VersionsPage() {
               text={`Für Feature ${activeKey} wurde noch keine Spec erstellt.`}
             />
           )}
+
+          {/* Projekt-Freigaben & gemergte Specs (Rückfluss) */}
+          <section aria-labelledby="versions-specs-title" className="space-y-3 pt-6 border-t border-border">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 id="versions-specs-title" className="flex items-center gap-2 text-lg font-semibold">
+                  <BookOpen className="size-5 text-primary" aria-hidden />
+                  Freigegebene Specs im Projekt ({projectSpecs.length})
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Specs fließen nach Freigabe und Merge automatisch in die Wissensbasis zurück.
+                </p>
+              </div>
+              <Link to="/wissen" className="text-xs text-primary underline">
+                Zur Wissensbasis →
+              </Link>
+            </div>
+
+            {projectSpecs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Noch keine freigegebenen Specs für dieses Projekt vorhanden.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {projectSpecs.map((s) => (
+                  <Card key={s.id} className="p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-medium">{s.title}</span>
+                      {s.releaseId ? (
+                        <Badge variant="default" className="text-xs">
+                          <Rocket className="mr-1 size-3" aria-hidden /> Veröffentlicht
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-muted-foreground">
+                          Gemergt
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      {s.mergeRequest && (
+                        <span className="flex items-center gap-1 font-mono">
+                          <GitPullRequest className="size-3 text-primary" aria-hidden />
+                          {s.mergeRequest}
+                        </span>
+                      )}
+                      {s.commitSha && (
+                        <span className="flex items-center gap-1 font-mono">
+                          <GitCommit className="size-3 text-muted-foreground" aria-hidden />
+                          {s.commitSha.length > 7 ? s.commitSha.substring(0, 7) : s.commitSha}
+                        </span>
+                      )}
+                      <span>· {new Date(s.createdAt).toLocaleDateString('de-DE')}</span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>
