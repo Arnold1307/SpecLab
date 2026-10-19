@@ -1,14 +1,17 @@
 package de.acme.speclab.ai.application;
 
 import de.acme.speclab.ai.LlmGateway;
+import de.acme.speclab.ai.ModelCatalog;
 import de.acme.speclab.ai.infrastructure.LlmCallRepository;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@EnableConfigurationProperties(AiModelsProperties.class)
 class AiConfig {
     private static final String MISSING_KEY = "missing";
 
@@ -32,8 +35,21 @@ class AiConfig {
         return new SwitchableLlmBackend(new AnthropicLlmGateway(builder, model));
     }
 
+    // Welle 1: der Katalog darf nur Modelle des angebundenen Anbieters enthalten.
     @Bean
-    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls) {
-        return new AuditingLlmGateway(backend, calls);
+    ModelCatalog modelCatalog(AiModelsProperties props) {
+        ModelCatalog catalog = new ModelCatalog(props.models());
+        catalog.all().forEach(e -> {
+            if (!"anthropic".equalsIgnoreCase(e.provider())) {
+                throw new IllegalStateException("KI-Modell '" + e.model() + "': Anbieter '" + e.provider()
+                        + "' ist noch nicht angebunden. Erlaubt: 'anthropic'.");
+            }
+        });
+        return catalog;
+    }
+
+    @Bean
+    LlmGateway llmGateway(SwitchableLlmBackend backend, LlmCallRepository calls, ModelCatalog catalog) {
+        return new AuditingLlmGateway(backend, calls, catalog);
     }
 }
