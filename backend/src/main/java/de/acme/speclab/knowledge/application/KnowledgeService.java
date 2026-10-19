@@ -37,6 +37,12 @@ public class KnowledgeService implements KnowledgeContext {
         return sources.findByProjectIdOrderByCreatedAtDesc(projectId);
     }
 
+    /** Versionssicht: freigegebene Specs des Projekts, neueste zuerst. */
+    @Transactional(readOnly = true)
+    public List<KnowledgeSource> releasedSpecs(UUID projectId) {
+        return sources.findByProjectIdAndKindOrderByCreatedAtDesc(projectId, KnowledgeKind.SPEC);
+    }
+
     @Transactional(readOnly = true)
     public KnowledgeSource get(UUID projectId, UUID id) {
         return sources.findByIdAndProjectId(id, projectId)
