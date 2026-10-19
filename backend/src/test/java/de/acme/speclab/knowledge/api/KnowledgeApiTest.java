@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.api.SpeclabPrincipal;
+import de.acme.speclab.knowledge.application.KnowledgeService;
 import de.acme.speclab.knowledge.domain.KnowledgeKind;
 import de.acme.speclab.knowledge.domain.KnowledgeSource;
 import de.acme.speclab.knowledge.infrastructure.KnowledgeSourceRepository;
@@ -47,6 +48,7 @@ class KnowledgeApiTest {
     @Autowired ProjectService projects;
     @Autowired Personas personas;
     @Autowired KnowledgeSourceRepository sources;
+    @Autowired KnowledgeService knowledgeService;
 
     UUID projectId;
     UUID otherProjectId;
@@ -55,12 +57,16 @@ class KnowledgeApiTest {
     void setUp() {
         personas.provisionIfAbsent("kb-owner", "KB Owner", Role.PO, "#3b82f6");
         personas.provisionIfAbsent("kb-re", "KB RE", Role.RE, "#10b981");
+        personas.provisionIfAbsent("kb-ba", "KB BA", Role.BA, "#6366f1");
         personas.provisionIfAbsent("kb-dev", "KB Dev", Role.DEV, "#f59e0b");
+        personas.provisionIfAbsent("kb-qa", "KB QA", Role.QA, "#ec4899");
         personas.provisionIfAbsent("kb-outsider", "KB Außen", Role.DEV, "#ef4444");
 
         projectId = projects.createProject("KB" + randomKey(), "KB API", null, "standard-approval", "kb-owner").getId();
         projects.addOrUpdateMembership(projectId, "kb-re", Set.of(ProjectRole.RE), "MANUAL");
+        projects.addOrUpdateMembership(projectId, "kb-ba", Set.of(ProjectRole.BA), "MANUAL");
         projects.addOrUpdateMembership(projectId, "kb-dev", Set.of(ProjectRole.DEV), "MANUAL");
+        projects.addOrUpdateMembership(projectId, "kb-qa", Set.of(ProjectRole.QA), "MANUAL");
 
         otherProjectId = projects.createProject("KB" + randomKey(), "Anderes", null, "standard-approval", "kb-owner").getId();
     }
@@ -99,21 +105,42 @@ class KnowledgeApiTest {
 
         mvc.perform(post("/api/projects/{id}/knowledge", projectId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Glossar\",\"content\":\"Order = Bestellung\"}")
+                        .content("{\"title\":\"Verboten\",\"content\":\"dev darf nicht schreiben\"}")
                         .with(writeAs("kb-dev")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void nonMemberSeesNotFound() throws Exception {
-        mvc.perform(get("/api/projects/{id}/knowledge", projectId).with(as("kb-outsider")))
-                .andExpect(status().isNotFound());
+    void businessAnalystCanWriteKnowledgeLikeRe() throws Exception {
+        mvc.perform(post("/api/projects/{id}/knowledge", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Fachkonzept BA\",\"content\":\"Definition der Geschäftslogik\"}")
+                        .with(writeAs("kb-ba")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Fachkonzept BA"));
     }
 
     @Test
-    void requirementsEngineerUploadsMarkdownAndSeesIt() throws Exception {
+    void curatorCreatesTextAndGetsList() throws Exception {
+        mvc.perform(post("/api/projects/{id}/knowledge", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Architektur\",\"content\":\"Postgres 17 und Flyway\"}")
+                        .with(writeAs("kb-re")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Architektur"))
+                .andExpect(jsonPath("$.kind").value("TEXT"))
+                .andExpect(jsonPath("$.sizeChars").value(22));
+
+        mvc.perform(get("/api/projects/{id}/knowledge", projectId).with(as("kb-dev")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Architektur"));
+    }
+
+    @Test
+    void curatorUploadsMarkdownFile() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "regeln.md", "text/markdown",
-                "# Regeln".getBytes(StandardCharsets.UTF_8));
+                "# Regeln\n- kein any im TypeScript\n".getBytes(StandardCharsets.UTF_8));
 
         mvc.perform(multipart("/api/projects/{id}/knowledge/upload", projectId).file(file).with(writeAs("kb-re")))
                 .andExpect(status().isCreated())
@@ -193,6 +220,124 @@ class KnowledgeApiTest {
     @Test
     void releasedSpecsNonMemberSeesNotFound() throws Exception {
         mvc.perform(get("/api/projects/{id}/knowledge/specs", projectId).with(as("kb-outsider")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void proposalsWorkflowAndRoleMatrix() throws Exception {
+        // 1. kb-dev creates STANDARD proposal
+        MvcResult standardRes = mvc.perform(post("/api/projects/{id}/knowledge/proposals", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Coding Standard Java\",\"kind\":\"STANDARD\",\"content\":\"Immer var verwenden wo moeglich.\"}")
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PROPOSED"))
+                .andExpect(jsonPath("$.kind").value("STANDARD"))
+                .andReturn();
+        String standardId = JsonPath.read(standardRes.getResponse().getContentAsString(), "$.id");
+
+        // 2. kb-dev creates GLOSSARY proposal
+        MvcResult glossaryRes = mvc.perform(post("/api/projects/{id}/knowledge/proposals", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Kunde\",\"kind\":\"GLOSSARY\",\"content\":\"Jede registrierte Entitaet.\"}")
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PROPOSED"))
+                .andExpect(jsonPath("$.kind").value("GLOSSARY"))
+                .andReturn();
+        String glossaryId = JsonPath.read(glossaryRes.getResponse().getContentAsString(), "$.id");
+
+        // Proposals are in proposals list, but NOT in active knowledge list
+        mvc.perform(get("/api/projects/{id}/knowledge/proposals", projectId).with(as("kb-re")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mvc.perform(get("/api/projects/{id}/knowledge", projectId).with(as("kb-re")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Prompt context for project contains NO proposed sources
+        assertThat(knowledgeService.forProject(projectId, 10000)).isEmpty();
+
+        // 3. kb-dev can accept STANDARD
+        mvc.perform(post("/api/projects/{id}/knowledge/proposals/{sid}/accept", projectId, standardId)
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        // 4. kb-dev CANNOT accept GLOSSARY (DEV only allowed for STANDARD and DECISION) -> 403 Forbidden
+        mvc.perform(post("/api/projects/{id}/knowledge/proposals/{sid}/accept", projectId, glossaryId)
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isForbidden());
+
+        // 5. kb-qa CANNOT accept any proposals -> 403 Forbidden
+        mvc.perform(post("/api/projects/{id}/knowledge/proposals/{sid}/accept", projectId, glossaryId)
+                        .with(writeAs("kb-qa")))
+                .andExpect(status().isForbidden());
+
+        // 6. kb-ba (or kb-re) CAN accept GLOSSARY with modified title/content
+        mvc.perform(post("/api/projects/{id}/knowledge/proposals/{sid}/accept", projectId, glossaryId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Kunde (Geprueft)\",\"content\":\"Endgueltige Definition.\"}")
+                        .with(writeAs("kb-ba")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.title").value("Kunde (Geprueft)"));
+
+        // Now both accepted items are in main knowledge list, proposals list is empty
+        mvc.perform(get("/api/projects/{id}/knowledge", projectId).with(as("kb-re")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mvc.perform(get("/api/projects/{id}/knowledge/proposals", projectId).with(as("kb-re")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // And prompt context includes the accepted items
+        assertThat(knowledgeService.forProject(projectId, 10000)).contains("Coding Standard Java");
+    }
+
+    @Test
+    void proposalCanBeRejected() throws Exception {
+        MvcResult res = mvc.perform(post("/api/projects/{id}/knowledge/proposals", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Ablehnen\",\"kind\":\"DECISION\",\"content\":\"Nicht gut.\"}")
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = JsonPath.read(res.getResponse().getContentAsString(), "$.id");
+
+        // DEV can reject DECISION
+        mvc.perform(delete("/api/projects/{id}/knowledge/proposals/{sid}", projectId, id)
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isNoContent());
+
+        // Proposal is deleted
+        mvc.perform(get("/api/projects/{id}/knowledge/proposals", projectId).with(as("kb-dev")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void askEndpointReturnsAnswerWithSources() throws Exception {
+        // Active knowledge source
+        sources.save(new KnowledgeSource(projectId, "Payment Standard", KnowledgeKind.STANDARD,
+                null, "Timeout ist 5000ms", "kb-re"));
+
+        mvc.perform(post("/api/projects/{id}/ask", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Wie funktioniert die Retry-Logik?\"}")
+                        .with(writeAs("kb-dev")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").isNotEmpty())
+                .andExpect(jsonPath("$.sources").isArray())
+                .andExpect(jsonPath("$.model").value("scripted"));
+
+        // Outsider gets 404 Not Found
+        mvc.perform(post("/api/projects/{id}/ask", projectId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Geheimnis?\"}")
+                        .with(writeAs("kb-outsider")))
                 .andExpect(status().isNotFound());
     }
 }

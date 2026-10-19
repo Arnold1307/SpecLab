@@ -1,12 +1,23 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
 
-export type KnowledgeKind = 'FILE' | 'TEXT' | 'SPEC';
+export type KnowledgeKind =
+  | 'FILE'
+  | 'TEXT'
+  | 'SPEC'
+  | 'REPO_DOC'
+  | 'GLOSSARY'
+  | 'DECISION'
+  | 'STANDARD'
+  | 'RETRO';
+
+export type KnowledgeStatus = 'PROPOSED' | 'ACCEPTED';
 
 export interface KnowledgeView {
   id: string;
   title: string;
   kind: KnowledgeKind;
+  status?: KnowledgeStatus;
   fileName: string | null;
   sizeChars: number;
   createdBy: string;
@@ -26,6 +37,14 @@ export interface ReleasedSpecView {
 
 export interface KnowledgeDetailView extends KnowledgeView {
   content: string;
+}
+
+export interface AskResponse {
+  question: string;
+  answer: string;
+  sources: string[];
+  model: string;
+  durationMs: number;
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
@@ -56,6 +75,41 @@ export async function listKnowledge(projectId: string): Promise<KnowledgeView[]>
   return handleResponse<KnowledgeView[]>(res);
 }
 
+export async function listProposals(projectId: string): Promise<KnowledgeView[]> {
+  const res = await apiFetch(`${base(projectId)}/proposals`);
+  return handleResponse<KnowledgeView[]>(res);
+}
+
+export async function createProposal(
+  projectId: string,
+  body: { title: string; kind?: KnowledgeKind; content: string },
+): Promise<KnowledgeView> {
+  const res = await apiFetch(`${base(projectId)}/proposals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return handleResponse<KnowledgeView>(res);
+}
+
+export async function acceptProposal(
+  projectId: string,
+  id: string,
+  body?: { title?: string; content?: string },
+): Promise<KnowledgeView> {
+  const res = await apiFetch(`${base(projectId)}/proposals/${id}/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return handleResponse<KnowledgeView>(res);
+}
+
+export async function rejectProposal(projectId: string, id: string): Promise<void> {
+  const res = await apiFetch(`${base(projectId)}/proposals/${id}`, { method: 'DELETE' });
+  return handleResponse<void>(res);
+}
+
 export async function listReleasedSpecs(projectId: string): Promise<ReleasedSpecView[]> {
   const res = await apiFetch(`${base(projectId)}/specs`);
   return handleResponse<ReleasedSpecView[]>(res);
@@ -68,7 +122,7 @@ export async function getKnowledge(projectId: string, id: string): Promise<Knowl
 
 export async function addKnowledgeText(
   projectId: string,
-  body: { title: string; content: string },
+  body: { title: string; content: string; kind?: KnowledgeKind },
 ): Promise<KnowledgeView> {
   const res = await apiFetch(base(projectId), {
     method: 'POST',
@@ -89,4 +143,20 @@ export async function uploadKnowledgeFile(projectId: string, file: File): Promis
 export async function deleteKnowledge(projectId: string, id: string): Promise<void> {
   const res = await apiFetch(`${base(projectId)}/${id}`, { method: 'DELETE' });
   return handleResponse<void>(res);
+}
+
+export async function askProject(
+  projectId: string,
+  body: {
+    question: string;
+    specVersionId?: string;
+    modelRef?: { provider: string; modelName: string };
+  },
+): Promise<AskResponse> {
+  const res = await apiFetch(`/api/projects/${projectId}/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return handleResponse<AskResponse>(res);
 }
