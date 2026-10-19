@@ -49,6 +49,10 @@ public class SpecService implements Specs {
     @Transactional(readOnly = true)
     public SpecView get(UUID vid) { return view(entity(vid)); }
 
+    @Override
+    @Transactional(readOnly = true)
+    public String renderedMarkdown(UUID vid) { return SpecMarkdown.render(get(vid)); }
+
     // ---- Erzeugen (von SpecGenerationService) ----
     SpecView applyDraft(UUID workItemId, SpecDraft draft, String authorPersonaId) {
         Optional<SpecVersion> latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(workItemId);
