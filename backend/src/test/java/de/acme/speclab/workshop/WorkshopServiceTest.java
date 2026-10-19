@@ -47,7 +47,7 @@ class WorkshopServiceTest {
         SessionView s = workshop.start("PROJ-347", LENA);
         TurnResult first = workshop.nextQuestion(s.id(), LENA);
         assertThat(first.question().content()).contains("Zahlungsanbieter");
-        assertThat(first.question().sources()).containsExactly("openwiki/payment.md@a3f9c2");
+        assertThat(first.question().sources()).isEmpty();
         TurnResult again = workshop.nextQuestion(s.id(), LENA);
         assertThat(again.question().id()).isEqualTo(first.question().id());
         assertThat(workshop.view(s.id()).messages()).hasSize(1);

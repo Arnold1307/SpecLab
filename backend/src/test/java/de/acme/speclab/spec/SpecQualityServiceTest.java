@@ -27,10 +27,10 @@ class SpecQualityServiceTest {
 
     @Test
     void allGreen() {
-        var s = spec(List.of(new RequirementView(UUID.randomUUID(), "p", "R", "Das System SHALL x.", List.of(sc("y", "A")))));
+        var s = spec(List.of(new RequirementView(UUID.randomUUID(), "p", "R", "Das System SHALL x. Quellen: [decision:123]", List.of(sc("y", "A")))));
         QualityReport r = quality.assess(s, List.of(decided("A")), 6);
         assertThat(r.overall()).isEqualTo("GREEN");
-        assertThat(r.checks()).hasSize(5);
+        assertThat(r.checks()).hasSize(6);
     }
 
     @Test

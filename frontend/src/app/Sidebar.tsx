@@ -38,7 +38,7 @@ export function Sidebar({ approvals }: { approvals: number }) {
       <NavItem to="/wissen" label="Wissensbasis" icon={BookOpen} />
       <NavItem to="/projects" label="Projekte" icon={FolderKanban} />
       <NavItem to="/tokens" label="API-Tokens" icon={Key} />
-      <NavItem to="/code" label="Frag den Code" icon={MessageSquareCode} />
+      <NavItem to="/ask" label="Fragen /ask" icon={MessageSquareCode} />
       <NavItem to="/versionen" label="Versionen" icon={Rocket} />
       <NavItem to="/archiv" label="Archiv" icon={Archive} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} />

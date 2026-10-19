@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -76,9 +77,14 @@ class JiraTicketSystemTest {
     }
 
     @Test
-    void creatingTicketsIsRejectedBecauseTheScopeIsLinkOnly() {
-        assertThatThrownBy(() -> tickets.create(new TicketDraft("Neu", "Story", "High", "x")))
-            .isInstanceOf(DomainRuleViolation.class);
+    void createsTicketInJiraAndReturnsTheCreatedIssue() {
+        when(jira.createIssue(any(TicketDraft.class))).thenReturn("PROJ-306");
+        when(jira.getIssue("PROJ-306")).thenReturn(Optional.of(
+                issue("PROJ-306", "Neu")));
+
+        assertThat(tickets.create(new TicketDraft("Neu", "Story", "High", "x")).key()).isEqualTo("PROJ-306");
+
+        verify(jira).createIssue(any(TicketDraft.class));
     }
 
     @Test

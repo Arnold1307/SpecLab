@@ -1,201 +1,87 @@
-import { useState } from 'react';
-import { BookOpen, Code2, Send, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
-import { useAskTheCode, useBoard, useSpec, type AskCodeResponse } from '@/api/hooks';
-import { askProject } from '@/api/knowledgeApi';
-import type { ApiError } from '@/api/problem';
+﻿import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { askProject, listReleasedSpecs, type AskResponse } from '@/api/knowledgeApi';
+import { useProjectOptional } from '@/app/ProjectProvider';
+import { ModelSelector } from '@/features/ai/ModelSelector';
+import { useModelSelectionPending } from '@/api/aiModels';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { EmptyState } from '@/shared/EmptyState';
-import { useProjectOptional } from '@/app/ProjectProvider';
-
-const SUGGESTIONS = [
-  'Wie funktioniert die Payment Retry-Logik?',
-  'Wie läuft das Login im AuthService?',
-  'Welche Architektur- und Code-Standards gelten im Projekt?',
-];
 
 export default function AskCodePage() {
-  const projectCtx = useProjectOptional();
-  const activeProject = projectCtx?.activeProject;
-  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL');
-  const allCards = board?.columns.flatMap((c) => c.cards) ?? [];
-  const [selectedKey, setSelectedKey] = useState<string>('');
-  const activeKey = selectedKey || allCards[0]?.key || '';
+  const projectId = useProjectOptional()?.activeProject?.id;
+  return <ProjectAsk key={projectId ?? 'none'} projectId={projectId} />;
+}
 
-  const { data: spec } = useSpec(activeKey);
-  const askMutation = useAskTheCode(spec?.id ?? '');
+function ProjectAsk({ projectId }: { projectId?: string }) {
+  const [params, setParams] = useSearchParams();
+  const requestedProject = params.get('projectId');
+  const projectMatches = !requestedProject || requestedProject === projectId;
+  const specVersionId = projectMatches ? params.get('specVersionId') ?? '' : '';
   const [question, setQuestion] = useState('');
-  const [history, setHistory] = useState<AskCodeResponse[]>([]);
-  const [isAsking, setIsAsking] = useState(false);
-
-  const pending = isAsking || askMutation.isPending;
-
-  async function handleAsk(q: string) {
-    const trimmed = q.trim();
-    if (!trimmed) return;
-    if (!spec?.id && !activeProject?.id) {
-      toast.error('Für dieses Feature existiert noch keine Spec-Version.');
-      return;
-    }
-    setIsAsking(true);
-    try {
-      let res: AskCodeResponse;
-      if (activeProject?.id) {
-        try {
-          res = await askProject(activeProject.id, { question: trimmed, specVersionId: spec?.id });
-        } catch {
-          res = await askMutation.mutateAsync(trimmed);
-        }
-      } else {
-        res = await askMutation.mutateAsync(trimmed);
-      }
-      setHistory((prev) => [res, ...prev]);
-      setQuestion('');
-    } catch (e) {
-      toast.error((e as ApiError).message ?? 'Fehler bei der Anfrage');
-    } finally {
-      setIsAsking(false);
-    }
-  }
-
+  const [history, setHistory] = useState<(AskResponse & { context: string })[]>([]);
+  const modelSaving = useModelSelectionPending();
+  const specs = useQuery({ queryKey: ['released-specs', projectId], enabled: !!projectId,
+    queryFn: () => listReleasedSpecs(projectId!),
+  });
+  const selected = specs.data?.find((spec) => spec.specVersionId === specVersionId);
+  const ask = useMutation({
+    mutationFn: async () => {
+      const context = selected?.title ?? (specVersionId ? `Spec-Version ${specVersionId}` : 'Aktueller Projektkontext');
+      const answer = await askProject(projectId!, { question: question.trim(), specVersionId: specVersionId || undefined });
+      return { ...answer, context };
+    },
+    onSuccess: (answer) => { setHistory((previous) => [answer, ...previous]); setQuestion(''); },
+  });
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">Frag den Code &amp; die Wissensbasis</h1>
-        <p className="text-sm text-muted-foreground">
-          Stelle Fragen an die Codebasis und Wissensbasis im Kontext eines Features oder Projekts – inklusive Quellverweisen.
-        </p>
+        <h1 className="text-2xl font-semibold">/ask · Code &amp; Wissensbasis</h1>
+        <p className="text-sm text-muted-foreground">Fragen zum ausgewählten Projekt, mit Quellen und ausdrücklich gewähltem Versionskontext.</p>
       </header>
-
-      {isBoardError && (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Fehler beim Laden des Boards: {(boardError as ApiError)?.message ?? 'Unbekannter Fehler'}
-        </div>
-      )}
-
-      {isBoardLoading ? (
-        <p role="status" className="text-sm text-muted-foreground">Lade Features …</p>
-      ) : allCards.length === 0 ? (
-        <EmptyState
-          title="Keine Features"
-          text="Keine Features auf dem Board gefunden."
-        />
-      ) : (
-        <>
-          <Card>
-            <CardContent className="space-y-4 pt-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <Label htmlFor="feature-select" className="text-sm font-medium">
-                  Kontext-Feature
-                </Label>
-                <Select
-                  value={activeKey}
-                  onValueChange={(val: string | null) => {
-                    if (val) setSelectedKey(val);
-                  }}
-                >
-                  <SelectTrigger id="feature-select" className="w-72">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allCards.map((c) => (
-                      <SelectItem key={c.key} value={c.key}>
-                        {c.key} · {c.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <form
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleAsk(question);
-                }}
-              >
-                <Label htmlFor="code-question" className="sr-only">
-                  Frage an den Code
-                </Label>
-                <Input
-                  id="code-question"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="z. B. Wie funktioniert die Payment Retry-Logik?"
-                  disabled={pending}
-                />
-                <Button type="submit" disabled={pending || !question.trim()}>
-                  <Send className="mr-1.5 size-4" aria-hidden />
-                  Fragen
-                </Button>
-              </form>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">Beispiele:</span>
-                {SUGGESTIONS.map((s) => (
-                  <Button
-                    key={s}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="text-xs"
-                    disabled={pending}
-                    onClick={() => handleAsk(s)}
-                  >
-                    <Sparkles className="mr-1 size-3" aria-hidden />
-                    {s}
-                  </Button>
-                ))}
-              </div>
+      {!projectId ? <p>Bitte wähle ein Projekt aus.</p> : <>
+        {!projectMatches && <p role="alert" className="text-sm text-destructive">Der Versionslink gehört zu einem anderen Projekt. Wähle das passende Projekt aus.</p>}
+        <Card><CardContent className="space-y-4 pt-6">
+          <ModelSelector purpose="ASK" disabled={ask.isPending} />
+          <div className="space-y-1">
+            <Label htmlFor="ask-context">Versionskontext</Label>
+            <select id="ask-context" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={specVersionId} disabled={ask.isPending} onChange={(event) => {
+                setParams(event.target.value ? { projectId, specVersionId: event.target.value } : {});
+              }}>
+              <option value="">Aktueller Projektkontext</option>
+              {specVersionId && !selected && <option value={specVersionId}>Spec-Version {specVersionId}</option>}
+              {specs.data?.filter((spec) => spec.specVersionId).map((spec) => <option key={spec.id} value={spec.specVersionId!}>{spec.title}</option>)}
+            </select>
+          </div>
+          {specs.error && <p role="alert" className="text-sm text-destructive">Versionskontext konnte nicht geladen werden: {specs.error.message}</p>}
+          {specVersionId && !selected?.commitSha && <p role="note" className="text-sm text-muted-foreground">Kein eindeutiger historischer Code-Stand belegt. Die Antwort muss fehlenden Versionskontext ausweisen.</p>}
+          {selected?.commitSha && <p className="break-all text-xs text-muted-foreground">Referenzierter Commit: {selected.commitSha}</p>}
+          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (question.trim() && projectMatches && !ask.isPending && !modelSaving) ask.mutate(); }}>
+            <Label htmlFor="project-question" className="sr-only">Frage zum Projekt</Label>
+            <Input id="project-question" value={question} onChange={(event) => setQuestion(event.target.value)} disabled={ask.isPending} placeholder="Welche Entscheidungen gelten für diese Spec?" maxLength={4000} />
+            <Button type="submit" disabled={!question.trim() || ask.isPending || !projectMatches || modelSaving}>{ask.isPending ? 'Antwort wird erstellt …' : 'Fragen'}</Button>
+          </form>
+          {ask.error && <p role="alert" className="text-sm text-destructive">{ask.error.message}</p>}
+        </CardContent></Card>
+        <section aria-label="Antworten" className="space-y-4" aria-live="polite">
+          {history.map((item, index) => <Card key={index}>
+            <CardHeader><CardTitle className="text-base">{item.question}</CardTitle>
+              <p className="text-xs text-muted-foreground">{item.context} · {item.modelRef ? `${item.modelRef.provider} / ${item.modelRef.model}` : item.model} · {item.durationMs} ms</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!!item.warnings?.length && <div role="note" className="rounded bg-muted p-3 text-sm"><h3 className="font-semibold">Kontextgrenzen</h3><ul className="list-disc pl-5">{item.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></div>}
+              <p className="whitespace-pre-line text-sm">{item.answer}</p>
+              <h3 className="text-sm font-semibold">Quellen</h3>
+              {item.sources.length ? <ul className="space-y-1 text-xs">{item.sources.map((source, i) => <li className="break-all rounded bg-muted p-2" key={i}>{source}</li>)}</ul>
+                : <p className="text-sm text-muted-foreground">Keine prüfbaren Quellen geliefert. Antwort als unbelegt behandeln.</p>}
+              {!!item.assumptions?.length && <div><h3 className="text-sm font-semibold">Annahmen</h3><ul className="list-disc pl-5 text-sm">{item.assumptions.map((assumption, i) => <li key={i}>{assumption}</li>)}</ul></div>}
             </CardContent>
-          </Card>
-
-          <section aria-label="Antworten" className="space-y-4">
-            {history.map((item, idx) => (
-              <Card key={idx}>
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center justify-between text-base">
-                    <span>{item.question}</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {item.model} · {item.durationMs} ms
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="whitespace-pre-line text-sm">{item.answer}</p>
-                  {item.sources.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                        Quellen:
-                      </span>
-                      {item.sources.map((src) => {
-                        const isKb = src.startsWith('[KB]') || src.startsWith('[Spec]');
-                        return (
-                          <span
-                            key={src}
-                            className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs font-mono"
-                          >
-                            {isKb ? (
-                              <BookOpen className="size-3 text-primary" aria-hidden />
-                            ) : (
-                              <Code2 className="size-3 text-muted-foreground" aria-hidden />
-                            )}
-                            {src}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </section>
-        </>
-      )}
+          </Card>)}
+        </section>
+      </>}
     </div>
   );
 }

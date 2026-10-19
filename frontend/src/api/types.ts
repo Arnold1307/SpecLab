@@ -29,14 +29,17 @@ export type ComplianceTrace = {
   auditHeadHash: string; generatedAt: string;
 };
 export type TicketDetail = S['TicketDetail'];
-export type WorkItemView = S['WorkItemView'];
+export type WorkItemView = S['WorkItemView'] & { projectId?: string };
 export type BoardView = S['BoardView'];
 export type CardView = S['CardView'];
 export type MyDayView = S['MyDayView'];
 export type MyTask = S['MyTask'];
 export type TimelineEntry = S['TimelineEntry'];
-export type SessionView = S['SessionView'];
-export type MessageView = S['MessageView'];
+export type SessionView = Omit<S['SessionView'], 'messages'> & { messages?: MessageView[] };
+export type MessageView = S['MessageView'] & {
+  recommendedAnswer?: string | null;
+  modelRef?: import('./aiModels').ModelRef | null;
+};
 export type DecisionView = S['DecisionView'];
 export type TurnResult = {
   question: MessageView | null;
@@ -57,7 +60,7 @@ export type CommentView = S['CommentView'];
 export type Stage = NonNullable<S['WorkItemView']['stage']>;
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
 
-export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO';
+export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO' | 'BA' | 'RE' | 'QA' | 'VIEWER';
 
 export type ProjectView = {
   id: string;

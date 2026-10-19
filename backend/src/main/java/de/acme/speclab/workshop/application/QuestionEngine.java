@@ -1,9 +1,7 @@
 package de.acme.speclab.workshop.application;
 
 import de.acme.speclab.ai.*;
-import de.acme.speclab.integration.CodeWiki;
 import de.acme.speclab.shared.KnowledgeContext;
-import de.acme.speclab.integration.WikiPage;
 import de.acme.speclab.shared.AiUnavailableException;
 import de.acme.speclab.workshop.DecisionView;
 import de.acme.speclab.workshop.domain.ChallengeArea;
@@ -17,49 +15,56 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionEngine {
     private final LlmGateway llm;
-    private final WikiContextService wikiContext;
-    private final CodeWiki wiki;
     private final KnowledgeContext knowledge;
+    private final ModelChoices modelChoices;
     private Duration timeout = Duration.ofSeconds(30);
 
-    public QuestionEngine(LlmGateway llm, WikiContextService wikiContext, CodeWiki wiki, KnowledgeContext knowledge) {
-        this.llm = llm; this.wikiContext = wikiContext; this.wiki = wiki; this.knowledge = knowledge;
+    public QuestionEngine(LlmGateway llm, KnowledgeContext knowledge, ModelChoices modelChoices) {
+        this.llm = llm; this.knowledge = knowledge; this.modelChoices = modelChoices;
     }
 
     @Value("${speclab.ai.question-timeout:30s}")
     void setTimeout(Duration timeout) { this.timeout = timeout; }
 
     public ValidatedTurn next(TurnContext ctx) {
-        List<WikiPage> pages = wikiContext.pagesFor(ctx.title(), ctx.lastAnswer());
+        return next(ctx, modelChoices == null ? null : modelChoices.selected(ctx.personaId(), LlmPurpose.GRILL));
+    }
+    public ValidatedTurn next(TurnContext ctx, ModelRef selected) {
+        // The legacy wiki search has no project scope. Do not send another project's documents.
         String system = ctx.step() == Step.CHALLENGE
                 ? PromptTemplates.render("challenge", Map.of("areasDone", areasText(ctx.areasDone())))
                 : PromptTemplates.render("understand", Map.of());
         String kb = knowledge.forProject(ctx.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
-        String user = (kb.isEmpty() ? "" : kb + "\n") + userPrompt(ctx, pages);
+        String user = (kb.isEmpty() ? "" : kb + "\n") + userPrompt(ctx)
+            + "\nProjektbezogener Code-/Wiki-Kontext ist nicht verfuegbar. Keine Code-Belege erfinden.";
         LlmPurpose purpose = ctx.step() == Step.CHALLENGE ? LlmPurpose.WORKSHOP_CHALLENGE : LlmPurpose.WORKSHOP_UNDERSTAND;
         Map<String, String> hints = Map.of("ticketKey", ctx.ticketKey(), "step", ctx.step().name(),
                 "turnIndex", String.valueOf(ctx.turnIndex()), "lastAnswer", nz(ctx.lastAnswer()));
 
-        QuestionTurn raw = llm.structured(new LlmRequest(purpose, system, user, ctx.workItemId(), ctx.personaId(), timeout, hints), QuestionTurn.class);
-        Optional<ValidatedTurn> ok = validate(raw, ctx);
+        QuestionTurn raw = llm.structured(new LlmRequest(purpose, system, user, ctx.workItemId(), ctx.personaId(), timeout, hints, selected), QuestionTurn.class);
+        Optional<ValidatedTurn> ok = validate(raw, ctx, kb);
         if (ok.isPresent()) return ok.get();
 
         String retryUser = user + "\n\nDeine letzte Antwort war ungültig: Sie enthielt keine Frage. "
                 + "Antworte erneut als JSON mit genau einer Frage im Feld \"question\".";
-        raw = llm.structured(new LlmRequest(purpose, system, retryUser, ctx.workItemId(), ctx.personaId(), timeout, hints), QuestionTurn.class);
-        return validate(raw, ctx).orElseThrow(() -> new AiUnavailableException(
+        raw = llm.structured(new LlmRequest(purpose, system, retryUser, ctx.workItemId(), ctx.personaId(), timeout, hints, selected), QuestionTurn.class);
+        return validate(raw, ctx, kb).orElseThrow(() -> new AiUnavailableException(
                 "Der KI-Partner hat keine verwertbare Frage geliefert. Deine Antworten sind gespeichert.", null));
     }
 
     Optional<ValidatedTurn> validate(QuestionTurn t, TurnContext ctx) {
+        return validate(t, ctx, "");
+    }
+    private Optional<ValidatedTurn> validate(QuestionTurn t, TurnContext ctx, String suppliedKnowledge) {
         if (t == null || t.question() == null || t.question().isBlank()) return Optional.empty();
         List<String> choices = clean(t.choices(), 4);
-        List<String> sources = clean(t.sources(), 5).stream().filter(wiki::exists).toList();
+        List<String> sources = clean(t.sources(), 5).stream()
+                .filter(source -> source.matches("kb:[0-9a-fA-F-]{36}") && suppliedKnowledge.contains("[" + source + "]")).toList();
         List<String> openPoints = clean(t.newOpenPoints(), 3);
         QuestionTurn.DecisionDraft decision = ctx.turnIndex() == 0 || t.decision() == null
                 || blank(t.decision().topic()) || blank(t.decision().text()) ? null : t.decision();
         return Optional.of(new ValidatedTurn(decision, resolveOpenPoint(t.resolvesOpenPointId(), ctx.decisions()),
-                openPoints, area(t.challengeAreaDone()), t.question().trim(), choices, sources, t.readyForNextStep()));
+                openPoints, area(t.challengeAreaDone()), t.question().trim(), choices, sources, t.readyForNextStep(), blank(t.recommendedAnswer()) ? null : t.recommendedAnswer().trim().substring(0, Math.min(t.recommendedAnswer().trim().length(), 2000))));
     }
 
     private static UUID resolveOpenPoint(String id, List<DecisionView> decisions) {
@@ -80,16 +85,13 @@ public class QuestionEngine {
                 .distinct().limit(max).toList();
     }
 
-    private static String userPrompt(TurnContext ctx, List<WikiPage> pages) {
-        String wikiText = pages.stream().map(p -> "[" + p.ref() + "] " + p.title() + "\n"
-                + (p.contentMd().length() > 1500 ? p.contentMd().substring(0, 1500) : p.contentMd()))
-                .collect(Collectors.joining("\n\n"));
+    private static String userPrompt(TurnContext ctx) {
         String decisions = ctx.decisions().stream().map(d -> "OPEN".equals(d.status())
                         ? "- [OFFEN id=" + d.id() + "] " + d.text()
                         : "- [ENTSCHIEDEN] " + d.topic() + ": " + d.text())
                 .collect(Collectors.joining("\n"));
         return "<ticket>\n" + ctx.ticketKey() + ": " + ctx.title() + "\n" + nz(ctx.description()) + "\n</ticket>\n"
-                + "<wiki>\n" + wikiText + "\n</wiki>\n"
+                + "<wiki>\nCode- und Wiki-Kontext nicht verfuegbar.\n</wiki>\n"
                 + "<entscheidungen>\n" + decisions + "\n</entscheidungen>\n"
                 + "Letzte Frage: " + nz(ctx.lastQuestion()) + "\n"
                 + "Letzte Antwort: " + nz(ctx.lastAnswer()) + "\n"

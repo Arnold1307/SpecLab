@@ -21,7 +21,7 @@ class AiAuditService implements AiAudit {
     @Override
     public List<AuditEntry> recent() {
         return calls.findTop10ByOrderByCreatedAtDesc().stream()
-                .map(c -> new AuditEntry(c.getPurpose(), c.getStatus(), c.getLatencyMs(), c.getCreatedAt())).toList();
+                .map(c -> new AuditEntry(c.getPurpose(), c.getStatus(), c.getLatencyMs(), c.getCreatedAt(), c.getProvider(), c.getModel())).toList();
     }
 
     @Override

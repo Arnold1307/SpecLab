@@ -123,16 +123,16 @@ const ENTRIES: Entry[] = [
     },
   },
   {
-    pattern: /^\/(code|ask-code)$/,
+    pattern: /^\/(code|ask-code|ask)$/,
     info: {
-      title: 'Frag den Code',
-      purpose: 'Stellt Fragen an die bestehende Codebasis, im Kontext eines Features. Die Antworten nennen Quellen.',
+      title: 'Fragen /ask',
+      purpose: 'Stellt Fragen zur Wissensbasis des ausgewählten Projekts. Antworten nennen Quellen und fehlenden Kontext.',
       steps: [
-        'Oben das Kontext-Feature auswählen.',
+        'Ein Projekt und optional eine Spec-Version als Kontext auswählen.',
         'Eine Frage eingeben, z. B. „Wo wird die Freigabe geprüft?“.',
         'Die Antwort mit ihren Quellverweisen lesen und prüfen.',
       ],
-      notes: ['Die KI antwortet nur auf Basis des Codes. Verlass dich bei Entscheidungen nicht ungeprüft darauf.'],
+      notes: ['Historischer Code-Kontext wird nur bei belegtem Versionsstand verwendet. Antworten und Quellen fachlich prüfen.'],
     },
   },
   {
@@ -208,11 +208,11 @@ const ENTRIES: Entry[] = [
     pattern: /^\/items\/[^/]+\/spec\/?$/,
     info: {
       title: 'Spec',
-      purpose: 'Die Spezifikation des Features: Anforderungen, Szenarien und Aufgaben für den Coding-Agenten.',
+      purpose: 'Die Spezifikation des Features: Anforderungen, Szenarien, Quellen und Annahmen für die lokale Übergabe.',
       steps: [
         'Den Inhalt der Spec prüfen und bearbeiten.',
         'Szenarien hinzufügen oder anpassen.',
-        'Unter „Aufgaben für den Coding-Agenten“ die abgeleiteten Aufgaben ansehen.',
+        'Die freigegebene Version als Markdown-Paket für das lokale Entwicklungswerkzeug exportieren.',
       ],
       notes: ['Jede Änderung erzeugt eine neue Spec-Version. Freigegebene Versionen bleiben unverändert.'],
     },

@@ -7,4 +7,7 @@ package de.acme.speclab.persona;
  */
 public interface PersonaPrincipal {
     String personaId();
+    default boolean apiToken() { return false; }
+    default java.util.UUID tokenProjectId() { return null; }
+    default java.util.Set<String> tokenScopes() { return java.util.Set.of(); }
 }

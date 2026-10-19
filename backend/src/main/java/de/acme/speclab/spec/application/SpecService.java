@@ -24,17 +24,15 @@ public class SpecService implements Specs {
     private final WorkshopDecisions decisions;
     private final OpenSpecRenderer renderer;
     private final SpecQualityService qualityService;
-    private final de.acme.speclab.integration.CodeRepository repository;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final de.acme.speclab.persona.Personas personas;
 
     public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
                        OpenSpecRenderer renderer, SpecQualityService qualityService,
-                       de.acme.speclab.integration.CodeRepository repository,
                        org.springframework.context.ApplicationEventPublisher events,
                        de.acme.speclab.persona.Personas personas) {
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
-        this.renderer = renderer; this.qualityService = qualityService; this.repository = repository; this.events = events;
+        this.renderer = renderer; this.qualityService = qualityService; this.events = events;
         this.personas = personas;
     }
 
@@ -128,8 +126,8 @@ public class SpecService implements Specs {
         SpecVersion v = entity(vid);
         SpecTask t = v.getTasks().stream().filter(x -> x.getId().equals(tid)).findFirst()
                 .orElseThrow(() -> new NotFoundException("Diese Aufgabe gibt es nicht."));
-        if (v.getStatus() == SpecStatus.APPROVED && text.equals(t.getText())) t.setDone(done);
-        else { v.requireEditable(); t.update(text, done); }
+        v.requireEditable();
+        t.update(text, done);
         return view(repo.save(v));
     }
 
@@ -178,8 +176,9 @@ public class SpecService implements Specs {
         if (!"GREEN".equals(quality(vid).overall()) && !confirmWarnings)
             throw new DomainRuleViolation("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest.");
         WorkItemView item = workItems.getById(v.getWorkItemId());
-        var mr = repository.openMergeRequest(item.changeName(), "Spec: " + item.title() + " (v" + v.getVersionNo() + ")", files(vid));
-        v.submit(mr.label());
+        // Submitting a spec advances the approval workflow; publishing files or opening a repository MR
+        // is deliberately left to the developer's local workflow.
+        v.submit(null);
         repo.save(v);
         events.publishEvent(new de.acme.speclab.shared.events.SpecSubmitted(v.getWorkItemId(), v.getId()));
         return view(v);

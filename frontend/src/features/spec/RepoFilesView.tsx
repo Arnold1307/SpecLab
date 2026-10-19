@@ -7,7 +7,7 @@ export function RepoFilesView({ files }: { files: RepoFile[] }) {
   if (files.length === 0) return null;
   return (
     <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[18rem_1fr]">
-      <ul aria-label="Dateien im Repository" className="space-y-1 text-sm">
+      <ul aria-label="Dateien im Spec-Export" className="space-y-1 text-sm">
         {files.map((f, i) => (
           <li key={f.path}>
             <button

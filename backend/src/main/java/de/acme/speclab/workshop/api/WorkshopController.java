@@ -13,12 +13,15 @@ import java.util.UUID;
 
 @RestController
 class WorkshopController {
+    public record ModelRequest(de.acme.speclab.ai.ModelRef modelRef) {}
+    private final de.acme.speclab.ai.ModelChoices modelChoices;
     private final WorkshopService workshop;
     private final CurrentPersona persona;
     private final SseSupport sse;
 
-    WorkshopController(WorkshopService workshop, CurrentPersona persona, SseSupport sse) {
-        this.workshop = workshop; this.persona = persona; this.sse = sse;
+    WorkshopController(WorkshopService workshop, CurrentPersona persona, SseSupport sse,
+            de.acme.speclab.ai.ModelChoices modelChoices) {
+        this.workshop = workshop; this.persona = persona; this.sse = sse; this.modelChoices = modelChoices;
     }
 
     @PostMapping("/api/work-items/{key}/workshop")
@@ -28,8 +31,10 @@ class WorkshopController {
     SessionView view(@PathVariable UUID id) { return workshop.view(id); }
 
     @PostMapping("/api/workshops/{id}/next")
-    SseEmitter next(@PathVariable UUID id) {
+    SseEmitter next(@PathVariable UUID id, @RequestBody(required = false) ModelRequest request) {
         PersonaView who = persona.get();
+        if (request != null && request.modelRef() != null)
+            modelChoices.choose(who.id(), de.acme.speclab.ai.LlmPurpose.GRILL, request.modelRef());
         return sse.run(status -> {
             status.accept("liest Ticket und Code-Wissen …");
             return workshop.nextQuestion(id, who);
@@ -39,6 +44,7 @@ class WorkshopController {
     @PostMapping("/api/workshops/{id}/answers")
     SseEmitter answer(@PathVariable UUID id, @Valid @RequestBody Dtos.AnswerRequest r) {
         PersonaView who = persona.get();
+        if (r.modelRef() != null) modelChoices.choose(who.id(), de.acme.speclab.ai.LlmPurpose.GRILL, r.modelRef());
         workshop.recordAnswer(id, r.questionId(), r.text(), who);   // 400/409 als JSON, bevor der Stream startet
         return sse.run(status -> {
             status.accept("Antwort gespeichert – KI denkt nach …");

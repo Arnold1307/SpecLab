@@ -54,4 +54,10 @@ class LocalTicketAdapter implements TicketSystem {
     public void link(String key) {
         jdbc.sql("UPDATE local_ticket SET linked = true WHERE key = :k").param("k", key).update();
     }
+
+    @Override
+    public void linkBlockedBy(String key, String blockedByKey) {
+        jdbc.sql("INSERT INTO local_ticket_link(ticket_key, blocked_by_ticket_key) VALUES (:k, :b) ON CONFLICT DO NOTHING")
+                .param("k", key).param("b", blockedByKey).update();
+    }
 }

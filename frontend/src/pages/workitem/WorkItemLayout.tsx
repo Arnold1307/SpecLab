@@ -45,7 +45,7 @@ export default function WorkItemLayout() {
           </NavLink>
         ))}
       </nav>
-      <Outlet context={{ item }} />
+      <Outlet key={item.id ?? item.key} context={{ item }} />
     </div>
   );
 }

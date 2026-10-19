@@ -31,6 +31,8 @@ public class AnthropicLlmGateway implements LlmBackend {
     private ChatClient.ChatClientRequestSpec prompt(LlmRequest r) {
         var spec = client.prompt().system(r.system()).user(r.user());
         if (r.modelRef() != null) {
+            if (!"anthropic".equals(r.modelRef().provider()))
+                throw new IllegalArgumentException("Der gewaehlte Anbieter ist nicht angebunden.");
             spec.options(AnthropicChatOptions.builder().model(r.modelRef().model()));
         }
         return spec;

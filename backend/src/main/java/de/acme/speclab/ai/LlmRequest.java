@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
-/** modelRef == null bedeutet: Standardmodell des Katalogs. */
+/** modelRef == null: gespeicherte Wahl pro Person und Phase, sonst erstes passendes Katalogmodell. */
 public record LlmRequest(
         LlmPurpose purpose,
         String system,

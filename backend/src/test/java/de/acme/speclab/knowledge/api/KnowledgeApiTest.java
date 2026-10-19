@@ -331,7 +331,7 @@ class KnowledgeApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").isNotEmpty())
                 .andExpect(jsonPath("$.sources").isArray())
-                .andExpect(jsonPath("$.model").value("scripted"));
+                .andExpect(jsonPath("$.model").value("claude-sonnet-5"));
 
         // Outsider gets 404 Not Found
         mvc.perform(post("/api/projects/{id}/ask", projectId)

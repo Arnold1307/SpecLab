@@ -15,7 +15,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LocalAdaptersTest {
     @Autowired TicketSystem tickets;
     @Autowired CodeWiki wiki;
-    @Autowired CodeRepository repo;
 
     @Test
     void listsOpenUnlinkedTicketsFilteredAndSearched() {
@@ -49,12 +48,4 @@ class LocalAdaptersTest {
         assertThat(wiki.search("   ", "dev", 3)).isEmpty();
     }
 
-    @Test
-    void opensAndMergesMergeRequests() {
-        MergeRequestRef mr = repo.openMergeRequest("add-payment-retry", "Spec: Payment-Retry",
-                List.of(new RepoFile("openspec/changes/add-payment-retry/proposal.md", "# x")));
-        assertThat(mr.label()).isEqualTo("!482");
-        repo.merge(mr.iid());
-        assertThat(repo.listBranches()).contains("main", "dev");
-    }
 }

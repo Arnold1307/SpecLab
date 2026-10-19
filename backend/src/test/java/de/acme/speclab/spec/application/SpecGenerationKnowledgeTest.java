@@ -52,7 +52,7 @@ class SpecGenerationKnowledgeTest {
             return knowledgeBlock;
         };
         return new SpecGenerationService(workItems, decisions, llm, mock(SpecService.class),
-                mock(TransactionTemplate.class), knowledge);
+                mock(TransactionTemplate.class), knowledge, null);
     }
 
     String generateAndCaptureUserPrompt(String knowledgeBlock) {
@@ -67,7 +67,7 @@ class SpecGenerationKnowledgeTest {
         String user = generateAndCaptureUserPrompt("<wissensbasis>\nGLOSSAR\n</wissensbasis>\n");
 
         assertThat(user).contains("GLOSSAR");
-        assertThat(user.indexOf("GLOSSAR")).isLessThan(user.indexOf("<ticket>"));
+        assertThat(user.indexOf("GLOSSAR")).isLessThan(user.indexOf("<ticket source=\"ticket:PROJ-1\">"));
         assertThat(askedProjects).containsExactly(PROJECT);
     }
 
@@ -75,6 +75,6 @@ class SpecGenerationKnowledgeTest {
     void promptWithoutKnowledgeStartsWithTheTicket() {
         String user = generateAndCaptureUserPrompt("");
 
-        assertThat(user).startsWith("<ticket>");
+        assertThat(user).startsWith("<ticket source=\"ticket:PROJ-1\">");
     }
 }
