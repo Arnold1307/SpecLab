@@ -14,12 +14,19 @@ public class SpecQualityService {
 
     public QualityReport assess(SpecView spec, List<DecisionView> decisions, int areasDone) {
         List<QualityReport.Check> checks = List.of(testability(spec), clarity(spec), coverage(spec, decisions),
-                openPoints(decisions), edgeCases(areasDone));
+                openPoints(decisions), edgeCases(areasDone), sources(spec));
         String overall = checks.stream().map(QualityReport.Check::level)
                 .max(Comparator.comparingInt(l -> List.of("GREEN", "YELLOW", "RED").indexOf(l))).orElse("GREEN");
         return new QualityReport(overall, checks);
     }
 
+    private QualityReport.Check sources(SpecView spec) {
+        long cited = spec.requirements().stream().filter(r -> r.text() != null && r.text().contains("Quellen: ")).count();
+        int total = spec.requirements().size();
+        int percent = total == 0 ? 0 : (int) (100 * cited / total);
+        return check("SOURCES", "Quellenbezug", percent >= 80 ? "GREEN" : "YELLOW",
+            cited + " von " + total + " Anforderungen mit Quellen (" + percent + " %). Annahmen fachlich pruefen.", null);
+    }
     private QualityReport.Check testability(SpecView spec) {
         for (var r : spec.requirements()) {
             if (r.scenarios().isEmpty())

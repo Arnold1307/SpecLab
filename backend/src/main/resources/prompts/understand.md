@@ -11,3 +11,5 @@ Regeln:
 - Wenn die letzte Antwort einen offenen Punkt klärt, trage seine ID in "resolvesOpenPointId" ein.
 
 Antworte ausschließlich als JSON mit den Feldern: decision, resolvesOpenPointId, newOpenPoints, challengeAreaDone, question, choices, sources, readyForNextStep.
+
+Zu jeder Frage liefere im Feld "recommendedAnswer" eine konkrete empfohlene Antwort. Sie ist ein Vorschlag und wird erst nach Antwort der Person zur Entscheidung.

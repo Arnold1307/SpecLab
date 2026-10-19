@@ -38,12 +38,32 @@ import {
   type KnowledgeKind,
 } from '@/api/knowledgeApi';
 import { cn } from '@/lib/utils';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getProject } from '@/api/projectApi';
+import { usePersona } from '@/app/PersonaProvider';
+import { useSearchParams } from 'react-router';
 
 export default function KnowledgePage() {
   const { activeProject } = useProject();
-  const projectId = activeProject?.id ?? null;
+  const [params] = useSearchParams();
+  if (params.get('projectId') && params.get('projectId') !== activeProject?.id) return <p role="alert">Dieser Wissenslink gehört zu einem anderen Projekt. Wähle das passende Projekt aus.</p>;
+  return <ProjectKnowledge key={activeProject?.id ?? 'none'} />;
+}
 
-  const [activeTab, setActiveTab] = useState<'sources' | 'specs' | 'proposals'>('sources');
+function ProjectKnowledge() {
+  const { activeProject } = useProject();
+  const [params] = useSearchParams();
+  const queryClient = useQueryClient();
+  const projectId = activeProject?.id ?? null;
+  const { admin } = usePersona();
+  const membership = useQuery({ queryKey: ['project-detail', projectId], enabled: !!projectId,
+    queryFn: () => getProject(projectId!),
+  });
+  const roles = membership.data?.myRoles ?? [];
+  const canCurate = admin || roles.some((role) => ['PROJECT_ADMIN', 'PO', 'BA', 'RE'].includes(role));
+  const canReview = (kind: KnowledgeKind) => canCurate || (roles.includes('DEV') && ['STANDARD', 'DECISION'].includes(kind));
+
+  const [activeTab, setActiveTab] = useState<'sources' | 'specs' | 'proposals'>(params.get('tab') === 'proposals' ? 'proposals' : 'sources');
   const [sources, setSources] = useState<KnowledgeView[]>([]);
   const [proposals, setProposals] = useState<KnowledgeView[]>([]);
   const [releasedSpecs, setReleasedSpecs] = useState<ReleasedSpecView[]>([]);
@@ -53,7 +73,6 @@ export default function KnowledgePage() {
   // New text source state
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [textKind, setTextKind] = useState<KnowledgeKind>('TEXT');
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -62,6 +81,8 @@ export default function KnowledgePage() {
   const [propKind, setPropKind] = useState<KnowledgeKind>('STANDARD');
   const [propContent, setPropContent] = useState('');
   const [savingProp, setSavingProp] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [proposalEdits, setProposalEdits] = useState<Record<string, { title: string; content: string }>>({});
 
   // Cache for spec markdown previews by spec source ID
   const [expandedSpecId, setExpandedSpecId] = useState<string | null>(null);
@@ -74,8 +95,8 @@ export default function KnowledgePage() {
     try {
       const [kList, sList, pList] = await Promise.all([
         listKnowledge(id),
-        listReleasedSpecs(id).catch(() => [] as ReleasedSpecView[]),
-        listProposals(id).catch(() => [] as KnowledgeView[]),
+        listReleasedSpecs(id),
+        listProposals(id),
       ]);
       setSources(kList);
       setReleasedSpecs(sList);
@@ -89,10 +110,6 @@ export default function KnowledgePage() {
 
   useEffect(() => {
     if (projectId) {
-      setSources([]);
-      setReleasedSpecs([]);
-      setProposals([]);
-      setExpandedSpecId(null);
       load(projectId);
     }
   }, [projectId]);
@@ -103,7 +120,7 @@ export default function KnowledgePage() {
     setSaving(true);
     setError(null);
     try {
-      await addKnowledgeText(projectId, { title: title.trim(), content: content.trim(), kind: textKind });
+      await addKnowledgeText(projectId, { title: title.trim(), content: content.trim() });
       setTitle('');
       setContent('');
       await load(projectId);
@@ -151,25 +168,33 @@ export default function KnowledgePage() {
     }
   }
 
-  async function handleAcceptProposal(id: string) {
-    if (!projectId) return;
+  async function handleAcceptProposal(id: string, body?: { title: string; content: string }) {
+    if (!projectId || reviewing) return;
+    setReviewing(true);
     setError(null);
     try {
-      await acceptProposal(projectId, id);
+      await acceptProposal(projectId, id, body);
+      await queryClient.invalidateQueries({ queryKey: ['knowledge-detail', projectId, id] });
       await load(projectId);
     } catch (err: any) {
       setError(err?.detail || 'Vorschlag konnte nicht angenommen werden (fehlende Berechtigung).');
+    } finally {
+      setReviewing(false);
     }
   }
 
   async function handleRejectProposal(id: string) {
-    if (!projectId) return;
+    if (!projectId || reviewing) return;
+    setReviewing(true);
     setError(null);
     try {
       await rejectProposal(projectId, id);
+      queryClient.removeQueries({ queryKey: ['knowledge-detail', projectId, id] });
       await load(projectId);
     } catch (err: any) {
       setError(err?.detail || 'Vorschlag konnte nicht abgelehnt werden.');
+    } finally {
+      setReviewing(false);
     }
   }
 
@@ -213,7 +238,7 @@ export default function KnowledgePage() {
   }
 
   // Für den "Dokumente & Texte"-Tab zeigen wir manuelle Texte und Datei-Uploads
-  const manualSources = sources.filter((s) => s.kind !== 'SPEC');
+  const manualSources = sources.filter((s) => s.kind !== 'SPEC' && s.status !== 'PROPOSED');
 
   const kindBadgeClass = (kind: KnowledgeKind) => {
     switch (kind) {
@@ -300,7 +325,7 @@ export default function KnowledgePage() {
 
       {activeTab === 'sources' && (
         <>
-          <section aria-labelledby="kb-new" className="space-y-4 rounded-lg border border-border bg-card p-4">
+          {canCurate && <section aria-labelledby="kb-new" className="space-y-4 rounded-lg border border-border bg-card p-4">
             <h2 id="kb-new" className="text-sm font-semibold">Direkt zur Wissensbasis hinzufügen</h2>
             <form onSubmit={handleAddText} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -310,17 +335,12 @@ export default function KnowledgePage() {
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="kb-kind">Art</Label>
-                  <select
+                  <select disabled
                     id="kb-kind"
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    value={textKind}
-                    onChange={(e) => setTextKind(e.target.value as KnowledgeKind)}
+                    value="TEXT"
                   >
                     <option value="TEXT">Text</option>
-                    <option value="STANDARD">Standard</option>
-                    <option value="GLOSSARY">Glossar</option>
-                    <option value="DECISION">Entscheidung</option>
-                    <option value="REPO_DOC">Repo-Doku</option>
                   </select>
                 </div>
               </div>
@@ -347,7 +367,7 @@ export default function KnowledgePage() {
                 <Upload className="size-4" aria-hidden /> Hochladen
               </Button>
             </form>
-          </section>
+          </section>}
 
           <section aria-labelledby="kb-list" className="space-y-2">
             <h2 id="kb-list" className="text-sm font-semibold">Aktive Quellen ({manualSources.length})</h2>
@@ -364,6 +384,7 @@ export default function KnowledgePage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium truncate">{s.title}</span>
+                      <Badge variant="secondary">Angenommen</Badge>
                       <Badge variant="outline" className={cn('text-xs uppercase', kindBadgeClass(s.kind))}>
                         {s.kind}
                       </Badge>
@@ -371,10 +392,11 @@ export default function KnowledgePage() {
                     <div className="text-xs text-muted-foreground">
                       {s.kind === 'FILE' ? s.fileName : 'Text'} · {s.sizeChars} Zeichen · von {s.createdBy}
                     </div>
+                    <KnowledgeContent projectId={projectId} id={s.id} />
                   </div>
-                  <Button variant="ghost" size="icon" aria-label={`Löschen: ${s.title}`} onClick={() => handleDelete(s.id)}>
+                  {canCurate && <Button variant="ghost" size="icon" aria-label={`Löschen: ${s.title}`} onClick={() => handleDelete(s.id)}>
                     <Trash2 className="size-4" aria-hidden />
-                  </Button>
+                  </Button>}
                 </li>
               ))}
             </ul>
@@ -536,13 +558,29 @@ export default function KnowledgePage() {
                       Eingereicht von <span className="font-medium text-foreground">{p.createdBy}</span> am{' '}
                       {new Date(p.createdAt).toLocaleDateString('de-DE')}
                     </p>
+                    <Badge variant="outline">Vorschlag · noch kein KI-Kontext</Badge>
+                    {p.originWorkItemId && <p className="break-all text-xs text-muted-foreground">Herkunft: Work Item {p.originWorkItemId}</p>}
+                    {p.originSpecVersionId && <p className="break-all text-xs text-muted-foreground">Spec-Version: {p.originSpecVersionId}</p>}
+                    <KnowledgeContent projectId={projectId} id={p.id} content={p.content} />
+                    {canReview(p.kind) && p.content !== undefined && <details className="text-sm">
+                      <summary className="cursor-pointer text-primary">Vor Annahme bearbeiten</summary>
+                      <div className="mt-2 space-y-2">
+                        <Label htmlFor={`proposal-title-${p.id}`}>Titel</Label>
+                        <Input id={`proposal-title-${p.id}`} disabled={reviewing} value={proposalEdits[p.id]?.title ?? p.title}
+                          onChange={(event) => setProposalEdits((prev) => ({ ...prev, [p.id]: { title: event.target.value, content: prev[p.id]?.content ?? p.content! } }))} />
+                        <Label htmlFor={`proposal-content-${p.id}`}>Inhalt</Label>
+                        <Textarea id={`proposal-content-${p.id}`} disabled={reviewing} value={proposalEdits[p.id]?.content ?? p.content}
+                          onChange={(event) => setProposalEdits((prev) => ({ ...prev, [p.id]: { title: prev[p.id]?.title ?? p.title, content: event.target.value } }))} />
+                      </div>
+                    </details>}
                   </div>
-                  <div className="flex items-center gap-2 self-end sm:self-center">
+                  {canReview(p.kind) && <div className="flex items-center gap-2 self-end sm:self-center">
                     <Button
                       size="sm"
                       variant="default"
                       className="gap-1 text-xs"
-                      onClick={() => handleAcceptProposal(p.id)}
+                      disabled={reviewing || (proposalEdits[p.id] && (!proposalEdits[p.id].title.trim() || !proposalEdits[p.id].content.trim()))}
+                      onClick={() => handleAcceptProposal(p.id, proposalEdits[p.id])}
                     >
                       <Check className="size-3.5" aria-hidden /> Annehmen
                     </Button>
@@ -551,10 +589,11 @@ export default function KnowledgePage() {
                       variant="outline"
                       className="gap-1 text-xs text-destructive hover:bg-destructive/10"
                       onClick={() => handleRejectProposal(p.id)}
+                      disabled={reviewing}
                     >
                       <X className="size-3.5" aria-hidden /> Ablehnen
                     </Button>
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>
@@ -563,4 +602,18 @@ export default function KnowledgePage() {
       )}
     </div>
   );
+}
+
+function KnowledgeContent({ projectId, id, content }: { projectId: string; id: string; content?: string }) {
+  const [open, setOpen] = useState(false);
+  const detail = useQuery({ queryKey: ['knowledge-detail', projectId, id], enabled: open && content === undefined,
+    queryFn: () => getKnowledge(projectId, id),
+  });
+  return <div className="mt-2 space-y-2">
+    <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Inhalt schließen' : 'Inhalt prüfen'}</Button>
+    {open && <div className="prose prose-sm max-h-96 max-w-none overflow-auto rounded bg-muted p-3 text-sm">
+      {detail.isFetching ? <p role="status">Inhalt wird geladen …</p> : detail.error ? <p role="alert">{detail.error.message}</p>
+        : <ReactMarkdown>{content ?? detail.data?.content ?? ''}</ReactMarkdown>}
+    </div>}
+  </div>;
 }

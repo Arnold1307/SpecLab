@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Archive, History, Play, Rocket, BookOpen, GitPullRequest, GitCommit } from 'lucide-react';
@@ -21,21 +21,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/shared/EmptyState';
 import { useProjectOptional } from '@/app/ProjectProvider';
-import { listReleasedSpecs, type ReleasedSpecView } from '@/api/knowledgeApi';
+import { listReleasedSpecs } from '@/api/knowledgeApi';
+import { useQuery } from '@tanstack/react-query';
 
 export default function VersionsPage() {
   const projectCtx = useProjectOptional();
   const activeProject = projectCtx?.activeProject ?? null;
-  const [projectSpecs, setProjectSpecs] = useState<ReleasedSpecView[]>([]);
-
-  useEffect(() => {
-    if (activeProject?.id) {
-      listReleasedSpecs(activeProject.id)
-        .then(setProjectSpecs)
-        .catch(() => setProjectSpecs([]));
-    }
-  }, [activeProject?.id]);
-
   const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL');
   const allCards =
     board?.columns.flatMap((col) => col.cards.map((c) => ({ ...c, stage: col.stage }))) ?? [];
@@ -91,6 +82,7 @@ export default function VersionsPage() {
         </p>
       </header>
 
+      <ProjectReleasedSpecs projectId={activeProject?.id} />
       {isBoardError && (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
           Fehler beim Laden des Boards: {(boardError as ApiError)?.message ?? 'Unbekannter Fehler'}
@@ -235,65 +227,34 @@ export default function VersionsPage() {
             />
           )}
 
-          {/* Projekt-Freigaben & gemergte Specs (Rückfluss) */}
-          <section aria-labelledby="versions-specs-title" className="space-y-3 pt-6 border-t border-border">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 id="versions-specs-title" className="flex items-center gap-2 text-lg font-semibold">
-                  <BookOpen className="size-5 text-primary" aria-hidden />
-                  Freigegebene Specs im Projekt ({projectSpecs.length})
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Specs fließen nach Freigabe und Merge automatisch in die Wissensbasis zurück.
-                </p>
-              </div>
-              <Link to="/wissen" className="text-xs text-primary underline">
-                Zur Wissensbasis →
-              </Link>
-            </div>
-
-            {projectSpecs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Noch keine freigegebenen Specs für dieses Projekt vorhanden.
-              </p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {projectSpecs.map((s) => (
-                  <Card key={s.id} className="p-3 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-medium">{s.title}</span>
-                      {s.releaseId ? (
-                        <Badge variant="default" className="text-xs">
-                          <Rocket className="mr-1 size-3" aria-hidden /> Veröffentlicht
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-xs text-muted-foreground">
-                          Gemergt
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {s.mergeRequest && (
-                        <span className="flex items-center gap-1 font-mono">
-                          <GitPullRequest className="size-3 text-primary" aria-hidden />
-                          {s.mergeRequest}
-                        </span>
-                      )}
-                      {s.commitSha && (
-                        <span className="flex items-center gap-1 font-mono">
-                          <GitCommit className="size-3 text-muted-foreground" aria-hidden />
-                          {s.commitSha.length > 7 ? s.commitSha.substring(0, 7) : s.commitSha}
-                        </span>
-                      )}
-                      <span>· {new Date(s.createdAt).toLocaleDateString('de-DE')}</span>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </section>
         </>
       )}
     </div>
   );
+}
+
+function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
+  const specs = useQuery({ queryKey: ['released-specs', projectId], enabled: !!projectId,
+    queryFn: () => listReleasedSpecs(projectId!),
+  });
+  return <section aria-labelledby="versions-specs-title" className="space-y-3 rounded-xl border border-border p-4">
+    <h2 id="versions-specs-title" className="flex items-center gap-2 text-lg font-semibold"><BookOpen className="size-5" aria-hidden /> Specs &amp; Versionsnachweise</h2>
+    <p className="text-sm text-muted-foreground">Merge und Veröffentlichung sind getrennte Nachweise. Eine Release-ID ist keine Produktversion.</p>
+    {!projectId ? <p>Bitte wähle ein Projekt aus.</p> : specs.isPending ? <p role="status">Versionsnachweise werden geladen …</p>
+      : specs.error ? <p role="alert" className="text-destructive">{specs.error.message}</p>
+        : !specs.data?.length ? <p className="text-sm text-muted-foreground">Noch keine Specs mit Versionsnachweisen vorhanden.</p>
+          : <div className="grid gap-3 sm:grid-cols-2">{specs.data.map((spec) => <Card key={spec.id}><CardContent className="space-y-2 pt-4">
+            <h3 className="font-medium">{spec.title}</h3>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">{spec.mergeRequest && spec.commitSha ? 'Merge belegt' : 'Merge-Nachweis unvollständig'}</Badge>
+              <Badge variant="secondary">{spec.releaseId ? 'Release zugeordnet' : 'Noch keinem Release zugeordnet'}</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">Produktversion: nicht zugeordnet</p>
+            {spec.mergeRequest && <p className="flex items-center gap-1 break-all text-xs"><GitPullRequest className="size-3 shrink-0" aria-hidden />{spec.mergeRequest}</p>}
+            {spec.commitSha ? <p className="flex items-center gap-1 break-all font-mono text-xs"><GitCommit className="size-3 shrink-0" aria-hidden />{spec.commitSha}</p>
+              : <p className="text-xs text-muted-foreground">Historischer Code-Stand fehlt.</p>}
+            {spec.specVersionId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(projectId)}&specVersionId=${encodeURIComponent(spec.specVersionId)}`}>/ask · Diese Spec-Version fragen</Link>}
+          </CardContent></Card>)}</div>}
+    <Link className="text-sm text-primary underline" to="/wissen">Zur Wissensbasis</Link>
+  </section>;
 }

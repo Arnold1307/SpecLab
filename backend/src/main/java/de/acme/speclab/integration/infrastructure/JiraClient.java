@@ -1,6 +1,7 @@
 package de.acme.speclab.integration.infrastructure;
 
 import de.acme.speclab.integration.JiraUnavailableException;
+import de.acme.speclab.integration.TicketDraft;
 import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -99,6 +100,32 @@ class JiraClient {
             .contentType(MediaType.APPLICATION_JSON)
             .body("{\"transition\":{\"id\":\"" + transitionId + "\"}}")
             .retrieve().toBodilessEntity());
+    }
+
+    String createIssue(TicketDraft draft) {
+        String description = "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":"
+                + json(draft.description()) + "}]}]}";
+        String body = "{\"fields\":{\"project\":{\"key\":" + json(projectKey) + "},\"summary\":" + json(draft.title())
+                + ",\"issuetype\":{\"name\":" + json(draft.type()) + "},\"priority\":{\"name\":" + json(draft.priority())
+                + "},\"description\":" + description + "}}";
+        JsonNode created = call(() -> rest.post().uri("/rest/api/3/issue").contentType(MediaType.APPLICATION_JSON)
+                .body(body).retrieve().body(JsonNode.class));
+        String key = created == null ? null : created.path("key").asString(null);
+        if (key == null || key.isBlank()) throw new JiraUnavailableException("Jira-Erstellung bestaetigt kein Ticket; Ergebnis vor erneutem Versuch pruefen.");
+        return key;
+    }
+
+    void linkBlockedBy(String key, String blockedByKey) {
+        String body = "{\"type\":{\"name\":\"Blocks\"},\"inwardIssue\":{\"key\":" + json(key)
+                + "},\"outwardIssue\":{\"key\":" + json(blockedByKey) + "}}";
+        call(() -> rest.post().uri("/rest/api/3/issueLink").contentType(MediaType.APPLICATION_JSON)
+                .body(body).retrieve().toBodilessEntity());
+    }
+
+    private static String json(String value) {
+        if (value == null) return "null";
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t") + "\"";
     }
 
     private static java.net.URI searchUri(UriBuilder uri, String jql, int maxResults, String pageToken) {

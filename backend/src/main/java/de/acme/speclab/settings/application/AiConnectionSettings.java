@@ -42,17 +42,13 @@ public class AiConnectionSettings {
         updater.apply(baseUrl, apiKey, model);
     }
 
-    /** Restores stored AI overrides after startup; a failure is logged, the environment connection stays active. */
+    /** Restores stored AI overrides after startup; invalid stored settings fail visibly instead of reverting to another connection. */
     @EventListener(ApplicationReadyEvent.class)
     void applyStoredOverrides() {
         boolean stored = settings.value("ai.base-url").isPresent() || settings.value("ai.api-key").isPresent()
             || settings.value("ai.model").isPresent();
         if (!stored) return;
-        try {
-            applyWith(null, null);
-        } catch (RuntimeException e) {
-            log.warn("Gespeicherte KI-Einstellungen konnten nicht angewendet werden, Umgebungswerte bleiben aktiv: {}", e.getMessage());
-        }
+        applyWith(null, null);
     }
 
     private String pick(String settingKey, String changedKey, String candidate, String fallback) {

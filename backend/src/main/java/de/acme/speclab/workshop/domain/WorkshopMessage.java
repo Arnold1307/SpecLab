@@ -22,6 +22,17 @@ public class WorkshopMessage {
     @Column(columnDefinition = "jsonb") private List<String> choices = new ArrayList<>();
     @Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")
     @Column(columnDefinition = "jsonb") private List<String> sources = new ArrayList<>();
+    @Column(name = "recommended_answer") private String recommendedAnswer;
+    @Column(name = "model_provider") private String modelProvider;
+    @Column(name = "model_name") private String modelName;
+    public void recordAiMetadata(String recommendation, de.acme.speclab.ai.ModelRef model) {
+        recommendedAnswer = recommendation;
+        modelProvider = model.provider(); modelName = model.model();
+    }
+    public String getRecommendedAnswer() { return recommendedAnswer; }
+    public de.acme.speclab.ai.ModelRef getModelRef() {
+        return modelProvider == null ? null : new de.acme.speclab.ai.ModelRef(modelProvider, modelName);
+    }
     private boolean answered;
     @Column(name = "created_at") private Instant createdAt = Instant.now();
 

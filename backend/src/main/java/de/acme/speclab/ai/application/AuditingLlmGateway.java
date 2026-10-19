@@ -17,6 +17,7 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
     private final LlmBackend backend;
     private final LlmCallRepository calls;
     private final ModelCatalog catalog;
+    private final de.acme.speclab.ai.ModelChoices choices;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public AuditingLlmGateway(LlmBackend backend, LlmCallRepository calls) {
@@ -25,6 +26,11 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
 
     /** Mit Katalog werden nur freigegebene Modelle angenommen; ohne Katalog gilt jedes Modell. */
     public AuditingLlmGateway(LlmBackend backend, LlmCallRepository calls, ModelCatalog catalog) {
+        this(backend, calls, catalog, null);
+    }
+    public AuditingLlmGateway(LlmBackend backend, LlmCallRepository calls, ModelCatalog catalog,
+                              de.acme.speclab.ai.ModelChoices choices) {
+        this.choices = choices;
         this.backend = backend;
         this.calls = calls;
         this.catalog = catalog;
@@ -32,20 +38,20 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
 
     @Override
     public String complete(LlmRequest r) {
-        requireAllowed(r);
-        return run(r, () -> backend.complete(r));
+        LlmRequest selected = resolve(r);
+        return run(selected, () -> backend.complete(selected));
     }
 
     @Override
     public <T> T structured(LlmRequest r, Class<T> type) {
-        requireAllowed(r);
-        return run(r, () -> backend.structured(r, type));
+        LlmRequest selected = resolve(r);
+        return run(selected, () -> backend.structured(selected, type));
     }
 
-    private void requireAllowed(LlmRequest r) {
-        if (catalog != null && r.modelRef() != null && !catalog.allows(r.modelRef())) {
-            throw new DomainRuleViolation("Das Modell " + r.modelRef().model() + " ist nicht freigegeben.");
-        }
+    private LlmRequest resolve(LlmRequest r) {
+        if (choices != null) return choices.resolve(r);
+        if (catalog != null && r.modelRef() != null) catalog.requireAllowed(r.modelRef(), r.purpose());
+        return r;
     }
 
     @Override
@@ -84,7 +90,7 @@ public class AuditingLlmGateway implements LlmGateway, AutoCloseable {
             }
         }
         audit(r, null, null, start, "ERROR", null);
-        throw new AiUnavailableException(FRIENDLY, last);
+        throw new AiUnavailableException(FRIENDLY + (r.modelRef() == null ? "" : " Modell: " + r.modelRef().provider() + " / " + r.modelRef().model() + "."), last);
     }
 
     private void audit(LlmRequest r, Integer in, Integer out, long start, String status, Object response) {

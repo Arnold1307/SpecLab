@@ -9,4 +9,6 @@ public interface TicketSystem {
     TicketView create(TicketDraft draft);
     void updateStatus(String key, String status);
     void link(String key);
+    /** Records that the first issue cannot start until the second issue is complete. */
+    void linkBlockedBy(String key, String blockedByKey);
 }

@@ -52,6 +52,7 @@ export const router = createBrowserRouter([
       { path: '/projects', element: <ProjectsPage /> },
       { path: '/tokens', element: <TokensPage /> },
       { path: '/code', element: <AskCodePage /> },
+      { path: '/ask', element: <AskCodePage /> },
       { path: '/ask-code', element: <AskCodePage /> },
       { path: '/versionen', element: <VersionsPage /> },
       { path: '/versions', element: <VersionsPage /> },
