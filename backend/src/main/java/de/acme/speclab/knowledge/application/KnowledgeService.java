@@ -3,6 +3,7 @@ package de.acme.speclab.knowledge.application;
 import de.acme.speclab.shared.KnowledgeContext;
 import de.acme.speclab.knowledge.domain.KnowledgeKind;
 import de.acme.speclab.knowledge.domain.KnowledgeSource;
+import de.acme.speclab.knowledge.domain.KnowledgeStatus;
 import de.acme.speclab.knowledge.infrastructure.KnowledgeSourceRepository;
 import de.acme.speclab.shared.NotFoundException;
 import java.nio.ByteBuffer;
@@ -32,9 +33,16 @@ public class KnowledgeService implements KnowledgeContext {
         this.sources = sources;
     }
 
+    /** Gibt nur angenommene (ACCEPTED) Quellen zurueck. */
     @Transactional(readOnly = true)
     public List<KnowledgeSource> list(UUID projectId) {
-        return sources.findByProjectIdOrderByCreatedAtDesc(projectId);
+        return sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.ACCEPTED);
+    }
+
+    /** Gibt offene Vorschlaege (PROPOSED) zurueck. */
+    @Transactional(readOnly = true)
+    public List<KnowledgeSource> listProposals(UUID projectId) {
+        return sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.PROPOSED);
     }
 
     /** Versionssicht: freigegebene Specs des Projekts, neueste zuerst. */
@@ -52,7 +60,8 @@ public class KnowledgeService implements KnowledgeContext {
     public KnowledgeSource addText(UUID projectId, String title, String content, String personaId) {
         String cleanTitle = checkTitle(title);
         String cleanContent = checkContent(content);
-        return sources.save(new KnowledgeSource(projectId, cleanTitle, KnowledgeKind.TEXT, null, cleanContent, personaId));
+        return sources.save(new KnowledgeSource(projectId, cleanTitle, KnowledgeKind.TEXT, null,
+                cleanContent, personaId, KnowledgeStatus.ACCEPTED));
     }
 
     public KnowledgeSource addFile(UUID projectId, String fileName, byte[] bytes, String personaId) {
@@ -70,7 +79,46 @@ public class KnowledgeService implements KnowledgeContext {
         String content = decodeUtf8(bytes);
         String title = name.substring(0, name.lastIndexOf('.'));
         return sources.save(new KnowledgeSource(projectId, checkTitle(title), KnowledgeKind.FILE, name,
-                checkContent(content), personaId));
+                checkContent(content), personaId, KnowledgeStatus.ACCEPTED));
+    }
+
+    /** Vorschlag (z. B. aus Werkstatt, Retro oder KI) in die Eingangsliste einstellen. */
+    public KnowledgeSource propose(UUID projectId, String title, KnowledgeKind kind, String content,
+                                  String personaId) {
+        return propose(projectId, title, kind, content, personaId, null, null);
+    }
+
+    /** Vorschlag mit Herkunft in die Eingangsliste einstellen. */
+    public KnowledgeSource propose(UUID projectId, String title, KnowledgeKind kind, String content,
+                                  String personaId, UUID originWorkItemId, UUID originSpecVersionId) {
+        String cleanTitle = checkTitle(title);
+        String cleanContent = checkContent(content);
+        KnowledgeKind validKind = kind != null ? kind : KnowledgeKind.TEXT;
+        KnowledgeSource proposal = new KnowledgeSource(projectId, cleanTitle, validKind, null,
+                cleanContent, personaId, KnowledgeStatus.PROPOSED);
+        if (originWorkItemId != null || originSpecVersionId != null) {
+            proposal.attachOrigin(originWorkItemId, originSpecVersionId, null, null, null);
+        }
+        return sources.save(proposal);
+    }
+
+    /** Vorschlag annehmen und optional Text anpassen. */
+    public KnowledgeSource acceptProposal(UUID projectId, UUID proposalId, String newTitle, String newContent) {
+        KnowledgeSource proposal = get(projectId, proposalId);
+        if (newTitle != null && !newTitle.isBlank()) {
+            proposal.updateContent(checkTitle(newTitle), proposal.getContent());
+        }
+        if (newContent != null && !newContent.isBlank()) {
+            proposal.updateContent(proposal.getTitle(), checkContent(newContent));
+        }
+        proposal.accept();
+        return sources.save(proposal);
+    }
+
+    /** Vorschlag ablehnen (wird verworfen). */
+    public void rejectProposal(UUID projectId, UUID proposalId) {
+        KnowledgeSource proposal = get(projectId, proposalId);
+        sources.delete(proposal);
     }
 
     public void delete(UUID projectId, UUID id) {
@@ -80,14 +128,15 @@ public class KnowledgeService implements KnowledgeContext {
     @Override
     @Transactional(readOnly = true)
     public String forProject(UUID projectId, int maxChars) {
-        List<KnowledgeSource> all = sources.findByProjectIdOrderByCreatedAtDesc(projectId);
+        // Nur angenommene Quellen duerfen in Prompts einfliessen (Abschnitt 6.2)
+        List<KnowledgeSource> all = sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.ACCEPTED);
         if (all.isEmpty()) {
             return "";
         }
         StringBuilder body = new StringBuilder(BLOCK_NOTE);
         int bodyStart = body.length();
         for (KnowledgeSource s : all) {
-            String head = "### " + s.getTitle() + "\n";
+            String head = "### [" + s.getKind() + "] " + s.getTitle() + "\n";
             String entry = head + s.getContent() + "\n\n";
             int remaining = maxChars - (body.length() - bodyStart);
             if (entry.length() <= remaining) {

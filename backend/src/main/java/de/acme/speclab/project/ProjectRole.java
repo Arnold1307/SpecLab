@@ -2,6 +2,7 @@ package de.acme.speclab.project;
 
 public enum ProjectRole {
     RE,
+    BA,
     DEV,
     QA,
     PO,
