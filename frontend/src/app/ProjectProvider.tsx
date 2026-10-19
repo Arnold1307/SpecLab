@@ -79,6 +79,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useProjectOptional() {
+  return useContext(ProjectContext);
+}
+
 export function useProject() {
   const ctx = useContext(ProjectContext);
   if (!ctx) {
