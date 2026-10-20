@@ -69,6 +69,17 @@ class QuestionEngineTest {
     }
 
     @Test
+    void dropsProposalsThatWouldExceedKnowledgeLimits() {
+        String longTitle = "T".repeat(201);
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Frage?", List.of("a", "b"), List.of(), false, null,
+                List.of(new QuestionTurn.KbProposal("GLOSSARY", longTitle, "zu langer Titel"),
+                        new QuestionTurn.KbProposal("GLOSSARY", "Retry", "x".repeat(10_001)),
+                        new QuestionTurn.KbProposal("DECISION", "Timeout", "30 s"))));
+        assertThat(engine.next(ctx(1)).kbProposals()).extracting(QuestionTurn.KbProposal::title)
+                .containsExactly("Timeout");
+    }
+
+    @Test
     void blankRecommendedAnswerBecomesNull() {
         gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Wie viele Versuche?", List.of("1", "2"),
                 List.of(), false, "   "));
