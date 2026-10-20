@@ -1,16 +1,16 @@
 package de.acme.speclab.spec.application;
 
 import de.acme.speclab.feature.WorkItems;
-import de.acme.speclab.shared.ApiClientContext;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.persona.Personas;
+import de.acme.speclab.shared.ApiClientContext;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.ProjectMemberships;
 import de.acme.speclab.shared.Role;
 import de.acme.speclab.spec.domain.SpecStatus;
 import de.acme.speclab.spec.domain.SpecVersion;
 import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -21,15 +21,15 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class SpecExportAccess {
-    private static final Set<SpecStatus> EXPORTABLE = Set.of(SpecStatus.APPROVED, SpecStatus.SUPERSEDED);
     private static final String NOT_FOUND = "Diese Spec-Version gibt es nicht.";
 
     private final SpecVersionRepository versions;
     private final WorkItems workItems;
     private final Personas personas;
+    private final ProjectMemberships memberships;
 
-    public SpecExportAccess(SpecVersionRepository versions, WorkItems workItems, Personas personas) {
-        this.versions = versions; this.workItems = workItems; this.personas = personas;
+    public SpecExportAccess(SpecVersionRepository versions, WorkItems workItems, Personas personas, ProjectMemberships memberships) {
+        this.versions = versions; this.workItems = workItems; this.personas = personas; this.memberships = memberships;
     }
 
     public SpecVersion check(UUID specVersionId, ApiClientContext client) {
@@ -40,7 +40,7 @@ public class SpecExportAccess {
         if (!client.projectId().equals(workItems.getById(v.getWorkItemId()).projectId())) {
             throw new NotFoundException(NOT_FOUND);
         }
-        if (!EXPORTABLE.contains(v.getStatus())) {
+        if (!exportable(v)) {
             throw new NotFoundException(NOT_FOUND);
         }
         if (!exportingRole(client)) {
@@ -56,15 +56,25 @@ public class SpecExportAccess {
         }
         return workItems.findByProjectId(client.projectId()).stream()
                 .flatMap(w -> versions.findByWorkItemIdOrderByVersionNoAsc(w.id()).stream())
-                .filter(v -> EXPORTABLE.contains(v.getStatus()))
+                .filter(SpecExportAccess::exportable)
                 .toList();
     }
 
-    /** Die Rolle gilt bei jedem Zugriff: verliert der Ersteller DEV oder QA, verliert das Token den Zugriff. */
+    /** Freigegebene Versionen und Überarbeitungen ohne Ablehnung. Entwürfe, Prüfungen und abgelehnte Fassungen nie. */
+    private static boolean exportable(SpecVersion v) {
+        return v.getStatus() == SpecStatus.APPROVED
+                || (v.getStatus() == SpecStatus.SUPERSEDED && !v.isChangesRequested());
+    }
+
+    /**
+     * Die Rolle gilt bei jedem Zugriff: der Ersteller braucht die globale Rolle DEV oder QA und eine
+     * Mitgliedschaft im Token-Projekt mit DEV- oder QA-Rolle. Verliert er eines davon, verliert das Token den Zugriff.
+     */
     private boolean exportingRole(ApiClientContext client) {
-        return personas.find(client.creatorPersonaId())
+        boolean globalRole = personas.find(client.creatorPersonaId())
                 .map(PersonaView::role)
                 .filter(r -> r == Role.DEV || r == Role.QA)
                 .isPresent();
+        return globalRole && memberships.canExportSpecs(client.projectId(), client.creatorPersonaId());
     }
 }

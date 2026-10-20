@@ -88,6 +88,8 @@ public class SpecVersion {
     public void submit() { this.status = SpecStatus.IN_REVIEW; }
     public void approve() { this.status = SpecStatus.APPROVED; }
     public void archive() { this.status = SpecStatus.ARCHIVED; }
+    /** Ersetzt die Version ohne Ablehnung durch eine Überarbeitung (keine Ablehnung, bleibt exportierbar). */
+    public void supersede() { this.status = SpecStatus.SUPERSEDED; }
     public void supersedeAfterChanges() { this.status = SpecStatus.SUPERSEDED; this.changesRequested = true; }
     public void markOutdated(boolean v) { this.outdated = v; }
 

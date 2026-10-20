@@ -113,6 +113,16 @@ class TicketCreationServiceTest {
                 .isEqualTo("Done");
     }
 
+    @Test
+    void updatedTicketNamesNewVersion() {
+        creation.confirm(approved, true);
+        jdbc.sql("UPDATE requirement SET text = 'Geänderter Text.' WHERE requirement_key = :k").param("k", keyLogin).update();
+        creation.confirm(approved, true);
+        String description = jdbc.sql("SELECT description FROM local_ticket WHERE description LIKE :m")
+                .param("m", "%speclab:" + keyLogin + "%").query(String.class).single();
+        assertThat(description).contains("Geänderter Text.").contains("Aktualisiert mit Spec v2");
+    }
+
     private int speclabTickets() {
         return jdbc.sql("SELECT count(*) FROM local_ticket WHERE description LIKE '%speclab:%'").query(Integer.class).single();
     }
