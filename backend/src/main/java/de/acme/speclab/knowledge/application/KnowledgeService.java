@@ -12,6 +12,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -102,6 +103,16 @@ public class KnowledgeService implements KnowledgeContext {
             proposal.attachOrigin(originWorkItemId, originSpecVersionId, null, null, null);
         }
         return sources.save(proposal);
+    }
+
+    /** Vorschlag mit Herkunft, aber nur wenn zu diesem Ticket noch kein offener gleichen Titels existiert. */
+    public Optional<KnowledgeSource> proposeOnce(UUID projectId, String title, KnowledgeKind kind, String content,
+                                                 String personaId, UUID originWorkItemId) {
+        if (sources.existsByProjectIdAndStatusAndTitleAndOriginWorkItemId(projectId, KnowledgeStatus.PROPOSED,
+                title, originWorkItemId)) {
+            return Optional.empty();
+        }
+        return Optional.of(propose(projectId, title, kind, content, personaId, originWorkItemId, null));
     }
 
     /** Vorschlag annehmen und optional Text anpassen. */
