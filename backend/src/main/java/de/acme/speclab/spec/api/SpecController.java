@@ -18,13 +18,22 @@ class SpecController {
     private final CurrentPersona persona;
     private final SseSupport sse;
     private final TicketPlanService tickets;
+    private final TicketCreationService ticketCreation;
 
     SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
-                   TicketPlanService tickets) {
+                   TicketPlanService tickets, TicketCreationService ticketCreation) {
         this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.tickets = tickets;
+        this.ticketCreation = ticketCreation;
     }
 
+    record TicketConfirmRequest(boolean confirm) {}
+
     @GetMapping("/api/specs/{vid}/ticket-plan") TicketPlan ticketPlan(@PathVariable UUID vid) { return tickets.preview(vid); }
+
+    @PostMapping("/api/specs/{vid}/tickets")
+    List<PlanItem> createTickets(@PathVariable UUID vid, @RequestBody TicketConfirmRequest r) {
+        return ticketCreation.confirm(vid, r.confirm());
+    }
 
     @PostMapping("/api/work-items/{key}/spec")
     SseEmitter generate(@PathVariable String key) {
