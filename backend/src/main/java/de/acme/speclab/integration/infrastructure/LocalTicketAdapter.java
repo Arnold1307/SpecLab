@@ -4,7 +4,6 @@ import de.acme.speclab.integration.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +12,8 @@ import java.util.Optional;
 class LocalTicketAdapter implements TicketSystem {
     private static final String COLS = "key, title, type, priority, status, description, linked, module_hint";
     private final JdbcClient jdbc;
-    LocalTicketAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
+    private final LocalTickets store;
+    LocalTicketAdapter(JdbcClient jdbc, LocalTickets store) { this.jdbc = jdbc; this.store = store; }
 
     @Override
     public List<TicketView> listOpen(String type, String priority, String query) {
@@ -34,15 +34,8 @@ class LocalTicketAdapter implements TicketSystem {
     }
 
     @Override
-    @Transactional
     public TicketView create(TicketDraft d) {
-        long n = jdbc.sql("SELECT nextval('local_ticket_seq')").query(Long.class).single();
-        String key = "PROJ-" + n;
-        jdbc.sql("INSERT INTO local_ticket(key, title, type, priority, status, description) "
-                        + "VALUES (:k, :t, :ty, :p, 'To Do', :d)")
-                .param("k", key).param("t", d.title()).param("ty", d.type())
-                .param("p", d.priority()).param("d", d.description()).update();
-        return get(key).orElseThrow();
+        return store.create(d);
     }
 
     @Override
@@ -57,15 +50,11 @@ class LocalTicketAdapter implements TicketSystem {
 
     @Override
     public Optional<TicketView> findByMarker(String marker) {
-        return jdbc.sql("SELECT " + COLS + " FROM local_ticket WHERE description LIKE :m ORDER BY key LIMIT 1")
-                .param("m", "%" + marker + "%").query(TicketView.class).optional();
+        return store.findByMarker(marker);
     }
 
     @Override
-    @Transactional
     public TicketView update(String key, TicketDraft d) {
-        jdbc.sql("UPDATE local_ticket SET title = :t, description = :d WHERE key = :k")
-                .param("t", d.title()).param("d", d.description()).param("k", key).update();
-        return get(key).orElseThrow();
+        return store.update(key, d);
     }
 }

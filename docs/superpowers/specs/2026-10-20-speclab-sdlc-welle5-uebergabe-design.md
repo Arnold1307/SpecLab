@@ -1,6 +1,6 @@
 # SDLC-Workflow Welle 5 – Ticket-Ableitung und Spec-Übergabe (Welle-Design)
 
-**Datum:** 2026-10-20 · **Status:** Entwurf, wartet auf Freigabe
+**Datum:** 2026-10-20 · **Status:** umgesetzt (Plan: docs/superpowers/plans/2026-10-20-speclab-sdlc-welle5-uebergabe.md)
 **Übergeordnet:** [KI-gestützte Spezifikationsarbeit](2026-10-18-speclab-ki-sdlc-workflow-design.md), Abschnitt 8, Punkt 5
 **Baut auf:** Welle 4 (`3ad252c`), Quellen und Annahmen je Anforderung
 
