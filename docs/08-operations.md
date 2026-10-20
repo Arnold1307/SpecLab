@@ -165,6 +165,11 @@ docker build -t speclab-backend:ci backend
 docker build -t speclab-frontend:ci frontend
 ```
 
+## Repository-Anbindung
+
+SpecLab liest nur aus dem Code-Repository (Branches, Codesuche). Es öffnet und merged keine Merge-Requests und schreibt nicht ins Repository.
+Das Dienstkonto der Repository-Anbindung braucht daher nur Leserechte.
+
 ## Jira-Anbindung
 
 Standard ist die lokale Ticket-Anbindung (`LocalTicketAdapter`, Tabelle `local_ticket`, zunächst leer). Mit `SPECLAB_JIRA_ENABLED=true` schaltet SpecLab auf
