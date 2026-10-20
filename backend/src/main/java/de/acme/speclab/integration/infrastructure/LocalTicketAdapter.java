@@ -54,4 +54,18 @@ class LocalTicketAdapter implements TicketSystem {
     public void link(String key) {
         jdbc.sql("UPDATE local_ticket SET linked = true WHERE key = :k").param("k", key).update();
     }
+
+    @Override
+    public Optional<TicketView> findByMarker(String marker) {
+        return jdbc.sql("SELECT " + COLS + " FROM local_ticket WHERE description LIKE :m ORDER BY key LIMIT 1")
+                .param("m", "%" + marker + "%").query(TicketView.class).optional();
+    }
+
+    @Override
+    @Transactional
+    public TicketView update(String key, TicketDraft d) {
+        jdbc.sql("UPDATE local_ticket SET title = :t, description = :d WHERE key = :k")
+                .param("t", d.title()).param("d", d.description()).param("k", key).update();
+        return get(key).orElseThrow();
+    }
 }

@@ -36,4 +36,18 @@ public class RequirementTicket {
     public String getContentHash() { return contentHash; }
     public String getTitle() { return title; }
     public UUID getLastSpecVersionId() { return lastSpecVersionId; }
+
+    public void markCreated(String ticketKey, String hash, String title, UUID versionId) {
+        this.ticketKey = ticketKey; this.state = CREATED; update(hash, title, versionId);
+    }
+
+    public void update(String hash, String title, UUID versionId) {
+        this.contentHash = hash; this.title = title; this.lastSpecVersionId = versionId; this.updatedAt = Instant.now();
+    }
+
+    public void markClosed(UUID versionId) {
+        this.state = CLOSED; this.lastSpecVersionId = versionId; this.updatedAt = Instant.now();
+    }
+
+    public void touch(UUID versionId) { this.lastSpecVersionId = versionId; this.updatedAt = Instant.now(); }
 }

@@ -57,7 +57,7 @@ public class TicketPlanService {
             List<String> scenarios = scenarioTitles(r);
             List<String> blockedBy = dependencies(r).stream().map(d -> byKey.get(d).getTitle()).toList();
             RequirementTicket m = existing.get(r.getRequirementKey());
-            String hash = contentHash(r.getTitle(), r.getText(), scenarios);
+            String hash = hashOf(r);
             if (m == null || RequirementTicket.PENDING.equals(m.getState())) {
                 items.add(new PlanItem(r.getRequirementKey().toString(), r.getTitle(), scenarios, blockedBy, TicketAction.CREATE, null));
             } else if (hash.equals(m.getContentHash()) && RequirementTicket.CREATED.equals(m.getState())) {
@@ -73,6 +73,10 @@ public class TicketPlanService {
             }
         }
         return new TicketPlan(vid, items);
+    }
+
+    public static String hashOf(Requirement r) {
+        return contentHash(r.getTitle(), r.getText(), scenarioTitles(r));
     }
 
     /** Hash über Titel, Text und Szenario-Titel. Ändert sich einer davon, bekommt das Ticket ein Update. */
