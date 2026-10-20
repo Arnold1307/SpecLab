@@ -85,7 +85,7 @@ public class SpecVersion {
         return next;
     }
 
-    public void submit(String mrRef) { this.status = SpecStatus.IN_REVIEW; this.mergeRequestRef = mrRef; }
+    public void submit() { this.status = SpecStatus.IN_REVIEW; }
     public void approve() { this.status = SpecStatus.APPROVED; }
     public void archive() { this.status = SpecStatus.ARCHIVED; }
     public void supersedeAfterChanges() { this.status = SpecStatus.SUPERSEDED; this.changesRequested = true; }
