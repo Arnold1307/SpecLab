@@ -8,10 +8,12 @@ const MAX = 2000;
 export function AnswerBox({
   choices,
   disabled,
+  recommendation,
   onAnswer,
 }: {
   choices: string[];
   disabled: boolean;
+  recommendation?: string | null;
   onAnswer: (text: string) => void;
 }) {
   const [text, setText] = useState('');
@@ -25,6 +27,16 @@ export function AnswerBox({
           </Button>
         ))}
       </div>
+      {recommendation && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-sm">
+          <span>
+            <span className="font-semibold">KI-Empfehlung:</span> {recommendation}
+          </span>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={() => setText(recommendation)}>
+            Empfehlung übernehmen
+          </Button>
+        </div>
+      )}
       <div>
         <Label htmlFor="own">Eigene Antwort</Label>
         <Textarea

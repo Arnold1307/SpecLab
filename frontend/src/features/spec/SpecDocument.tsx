@@ -41,6 +41,9 @@ export function SpecDocument({
               </div>
               {renderRequirementActions?.(r)}
             </div>
+            {r.sources && r.sources.length > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">Quellen: {r.sources.join(', ')}</p>
+            )}
             <ul className="mt-3 space-y-3">
               {r.scenarios?.map((s) => (
                 <li key={s.id} id={`sc-${s.id}`} className="rounded-md bg-muted p-3">
@@ -65,6 +68,16 @@ export function SpecDocument({
           </div>
         ))}
       </section>
+      {spec.assumptions && spec.assumptions.length > 0 && (
+        <section>
+          <h2 className="text-lg font-semibold">Annahmen</h2>
+          <ul className="list-disc pl-5 text-sm">
+            {spec.assumptions.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section>
         <h2 className="text-lg font-semibold">Technischer Ansatz</h2>
         <div className="prose prose-sm max-w-none">
