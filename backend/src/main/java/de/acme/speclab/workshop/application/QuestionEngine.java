@@ -59,7 +59,15 @@ public class QuestionEngine {
         QuestionTurn.DecisionDraft decision = ctx.turnIndex() == 0 || t.decision() == null
                 || blank(t.decision().topic()) || blank(t.decision().text()) ? null : t.decision();
         return Optional.of(new ValidatedTurn(decision, resolveOpenPoint(t.resolvesOpenPointId(), ctx.decisions()),
-                openPoints, area(t.challengeAreaDone()), t.question().trim(), choices, sources, t.readyForNextStep()));
+                openPoints, area(t.challengeAreaDone()), t.question().trim(), choices, sources, t.readyForNextStep(),
+                recommended(t.recommendedAnswer())));
+    }
+
+    private static String recommended(String text) {
+        if (text == null) return null;
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) return null;
+        return trimmed.length() > 2000 ? trimmed.substring(0, 2000) : trimmed;
     }
 
     private static UUID resolveOpenPoint(String id, List<DecisionView> decisions) {
