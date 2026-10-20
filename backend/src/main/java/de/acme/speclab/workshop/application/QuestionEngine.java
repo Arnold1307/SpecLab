@@ -16,6 +16,10 @@ import java.util.stream.Collectors;
 
 @Service
 public class QuestionEngine {
+    /** Modus „mit Doku“: Vorschläge für Glossar und Entscheidungen, nur wenn sie durch die Antwort belegt sind. */
+    static final String DOCS_RULE = "\n\nModus „mit Doku“: Schlage in \"kbProposals\" höchstens drei Einträge vor, "
+            + "Art \"GLOSSARY\" oder \"DECISION\", mit \"title\" und \"text\". Nur, was die letzte Antwort hergibt.";
+
     private final LlmGateway llm;
     private final WikiContextService wikiContext;
     private final CodeWiki wiki;
@@ -35,7 +39,8 @@ public class QuestionEngine {
                 ? PromptTemplates.render("challenge", Map.of("areasDone", areasText(ctx.areasDone())))
                 : PromptTemplates.render("understand", Map.of());
         String kb = knowledge.forProject(ctx.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
-        String user = (kb.isEmpty() ? "" : kb + "\n") + userPrompt(ctx, pages);
+        String user = (kb.isEmpty() ? "" : kb + "\n") + userPrompt(ctx, pages)
+                + (ctx.withDocs() ? DOCS_RULE : "");
         LlmPurpose purpose = ctx.step() == Step.CHALLENGE ? LlmPurpose.WORKSHOP_CHALLENGE : LlmPurpose.WORKSHOP_UNDERSTAND;
         Map<String, String> hints = Map.of("ticketKey", ctx.ticketKey(), "step", ctx.step().name(),
                 "turnIndex", String.valueOf(ctx.turnIndex()), "lastAnswer", nz(ctx.lastAnswer()));
@@ -60,7 +65,16 @@ public class QuestionEngine {
                 || blank(t.decision().topic()) || blank(t.decision().text()) ? null : t.decision();
         return Optional.of(new ValidatedTurn(decision, resolveOpenPoint(t.resolvesOpenPointId(), ctx.decisions()),
                 openPoints, area(t.challengeAreaDone()), t.question().trim(), choices, sources, t.readyForNextStep(),
-                recommended(t.recommendedAnswer())));
+                recommended(t.recommendedAnswer()), proposals(t.kbProposals())));
+    }
+
+    private static List<QuestionTurn.KbProposal> proposals(List<QuestionTurn.KbProposal> in) {
+        if (in == null) return List.of();
+        return in.stream().filter(Objects::nonNull)
+                .filter(p -> "GLOSSARY".equals(p.kind()) || "DECISION".equals(p.kind()))
+                .filter(p -> !blank(p.title()) && !blank(p.text()))
+                .map(p -> new QuestionTurn.KbProposal(p.kind(), p.title().trim(), p.text().trim()))
+                .limit(3).toList();
     }
 
     private static String recommended(String text) {
