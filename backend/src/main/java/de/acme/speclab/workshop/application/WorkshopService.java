@@ -114,7 +114,7 @@ public class WorkshopService implements WorkshopDecisions {
             session.markAreaDone(turn.challengeAreaDone());
             int seq = messages.findTopBySessionIdOrderBySeqDesc(sessionId).map(WorkshopMessage::getSeq).orElse(0) + 1;
             WorkshopMessage q = messages.save(WorkshopMessage.ai(sessionId, seq, session.getStep(),
-                    turn.question(), turn.choices(), turn.sources()));
+                    turn.question(), turn.choices(), turn.sources(), turn.recommendedAnswer()));
             session.countQuestion();
             ready.put(sessionId, turn.readyForNextStep());
             workItems.updateStageHint(session.getWorkItemId(), hint(session, sessionId));
@@ -212,7 +212,7 @@ public class WorkshopService implements WorkshopDecisions {
     private MessageView messageView(WorkshopMessage m) {
         String name = m.getPersonaId() == null ? null : personas.find(m.getPersonaId()).map(PersonaView::name).orElse(null);
         return new MessageView(m.getId(), m.getSeq(), m.getStep().name(), m.getSender(), m.getContent(), m.getChoices(),
-                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt());
+                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt(), m.getRecommendedAnswer());
     }
 
     private TurnResult result(WorkshopSession session, WorkshopMessage q) {
