@@ -34,7 +34,7 @@ public class SpecPackageRenderer {
         md.append("\n## Anforderungen\n");
         if (in.requirements().isEmpty()) md.append("\nKeine.\n");
         for (RequirementEntry r : in.requirements()) {
-            md.append("\n### ").append(r.title()).append("\n\n");
+            md.append("\n### ").append(TitleText.oneLine(r.title(), Integer.MAX_VALUE)).append("\n\n");
             md.append(nz(r.text())).append("\n\n");
             md.append("Schlüssel: ").append(r.requirementKey()).append("\n");
             md.append("Quellen: ").append(r.sources().isEmpty() ? "keine" : String.join(", ", r.sources())).append("\n");

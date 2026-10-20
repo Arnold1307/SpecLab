@@ -3,6 +3,7 @@ package de.acme.speclab.spec;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.acme.speclab.TestcontainersConfig;
@@ -57,6 +58,13 @@ class SpecExportApiTest {
         String rendered = export.render(vid, new ApiClientContext(tokenId, DEFAULT_PROJECT, "tom"));
         assertThat(body).isEqualTo(rendered);
         assertThat(body).contains("Versions-ID: " + vid).contains("Status: APPROVED");
+    }
+
+    @Test
+    void exportIsDownloadedAsAttachment() throws Exception {
+        mvc.perform(get("/api/export/specs/" + vid).header("Authorization", "Bearer " + rawToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment; filename=")));
     }
 
     @Test
