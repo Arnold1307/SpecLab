@@ -64,7 +64,7 @@ public class SpecGenerationService {
             if (!valid(draft)) throw new AiUnavailableException("Die KI konnte keine vollständige Spec erzeugen. Bitte erneut versuchen.", null);
         }
         status.accept("Szenarien und Aufgaben werden gespeichert …");
-        SpecDraft finalDraft = draft;
+        SpecDraft finalDraft = SpecSourceFilter.sanitize(draft, knowledge.acceptedIds(item.projectId()));
         return tx.execute(s -> specs.applyDraft(item.id(), finalDraft, who.id()));
     }
 
