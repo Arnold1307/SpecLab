@@ -17,7 +17,9 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionEngine {
     /** Modus „mit Doku“: Vorschläge für Glossar und Entscheidungen, nur wenn sie durch die Antwort belegt sind. */
-    static final String DOCS_RULE = "\n\nModus „mit Doku“: Schlage in \"kbProposals\" höchstens drei Einträge vor, "
+    static final int MAX_PROPOSAL_TITLE = 200;
+    static final int MAX_PROPOSAL_TEXT = 10_000;
+    static final String DOCS_RULE ="\n\nModus „mit Doku“: Schlage in \"kbProposals\" höchstens drei Einträge vor, "
             + "Art \"GLOSSARY\" oder \"DECISION\", mit \"title\" und \"text\". Nur, was die letzte Antwort hergibt.";
 
     private final LlmGateway llm;
@@ -74,6 +76,8 @@ public class QuestionEngine {
                 .filter(p -> "GLOSSARY".equals(p.kind()) || "DECISION".equals(p.kind()))
                 .filter(p -> !blank(p.title()) && !blank(p.text()))
                 .map(p -> new QuestionTurn.KbProposal(p.kind(), p.title().trim(), p.text().trim()))
+                // Wissensgrenzen (Titel 200 Zeichen, Inhalt 200 KB); zu lange Vorschläge verwerfen, statt die Frage zu kippen
+                .filter(p -> p.title().length() <= MAX_PROPOSAL_TITLE && p.text().length() <= MAX_PROPOSAL_TEXT)
                 .limit(3).toList();
     }
 
