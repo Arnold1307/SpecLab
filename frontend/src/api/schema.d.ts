@@ -1075,6 +1075,7 @@ export interface components {
             title?: string;
             text?: string;
             scenarios?: components["schemas"]["ScenarioView"][];
+            sources?: string[];
         };
         ScenarioView: {
             /** Format: uuid */
@@ -1102,6 +1103,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             requirements?: components["schemas"]["RequirementView"][];
+            assumptions?: string[];
             tasks?: components["schemas"]["TaskView"][];
             versions?: components["schemas"]["VersionRef"][];
             openPoints?: string[];
@@ -1155,6 +1157,7 @@ export interface components {
             personaName?: string;
             /** Format: date-time */
             createdAt?: string;
+            recommendedAnswer?: string;
         };
         SessionView: {
             /** Format: uuid */
