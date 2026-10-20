@@ -9,4 +9,7 @@ public interface TicketSystem {
     TicketView create(TicketDraft draft);
     void updateStatus(String key, String status);
     void link(String key);
+    /** Sucht das Ticket, dessen Beschreibung den Marker enthält. */
+    Optional<TicketView> findByMarker(String marker);
+    TicketView update(String key, TicketDraft draft);
 }

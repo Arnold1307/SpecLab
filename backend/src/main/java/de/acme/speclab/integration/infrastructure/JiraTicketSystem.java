@@ -85,6 +85,16 @@ class JiraTicketSystem implements TicketSystem {
     }
 
     @Override
+    public Optional<TicketView> findByMarker(String marker) {
+        return Optional.empty(); // Jira-Anlage gibt es nicht; Marker-Suche nur lokal
+    }
+
+    @Override
+    public TicketView update(String key, TicketDraft draft) {
+        throw new DomainRuleViolation("Tickets werden in SpecLab nur verknüpft, nicht in Jira geändert.");
+    }
+
+    @Override
     public void link(String key) {
         if (!isTicketKey(key)) {
             throw new DomainRuleViolation("Ungültiger Ticket-Schlüssel. Erwartet wird etwas wie PROJ-123.");
