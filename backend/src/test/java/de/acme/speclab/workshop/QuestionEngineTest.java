@@ -45,7 +45,21 @@ class QuestionEngineTest {
 
     static QuestionTurn turn(String question, List<String> choices, List<String> sources, String resolves, String area) {
         return new QuestionTurn(new QuestionTurn.DecisionDraft("Anbieter", "Stripe"), resolves, List.of(" neu ", ""),
-                area, question, choices, sources, false);
+                area, question, choices, sources, false, null);
+    }
+
+    @Test
+    void keepsTrimmedRecommendedAnswer() {
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Wie viele Versuche?", List.of("1", "2"),
+                List.of(), false, " 3 Versuche "));
+        assertThat(engine.next(ctx(1)).recommendedAnswer()).isEqualTo("3 Versuche");
+    }
+
+    @Test
+    void blankRecommendedAnswerBecomesNull() {
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Wie viele Versuche?", List.of("1", "2"),
+                List.of(), false, "   "));
+        assertThat(engine.next(ctx(1)).recommendedAnswer()).isNull();
     }
 
     @Test
