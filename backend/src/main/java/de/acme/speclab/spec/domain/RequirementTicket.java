@@ -42,6 +42,7 @@ public class RequirementTicket {
     }
 
     public void update(String hash, String title, UUID versionId) {
+        if (CLOSED.equals(this.state)) this.state = CREATED; // a requirement that comes back reopens its ticket
         this.contentHash = hash; this.title = title; this.lastSpecVersionId = versionId; this.updatedAt = Instant.now();
     }
 

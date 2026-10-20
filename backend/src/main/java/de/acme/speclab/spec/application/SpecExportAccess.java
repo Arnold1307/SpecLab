@@ -36,15 +36,16 @@ public class SpecExportAccess {
         if (client == null || client.projectId() == null) {
             throw new AccessDeniedException("Der Export braucht ein API-Token mit Projekt.");
         }
+        // Rolle vor dem Nachschlagen prüfen: ohne Rolle sieht man nicht, ob eine Version existiert.
+        if (!exportingRole(client)) {
+            throw new AccessDeniedException("Der Export ist nur für Entwicklung und QA erlaubt.");
+        }
         SpecVersion v = versions.findById(specVersionId).orElseThrow(() -> new NotFoundException(NOT_FOUND));
         if (!client.projectId().equals(workItems.getById(v.getWorkItemId()).projectId())) {
             throw new NotFoundException(NOT_FOUND);
         }
         if (!exportable(v)) {
             throw new NotFoundException(NOT_FOUND);
-        }
-        if (!exportingRole(client)) {
-            throw new AccessDeniedException("Der Export ist nur für Entwicklung und QA erlaubt.");
         }
         return v;
     }

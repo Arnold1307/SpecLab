@@ -64,6 +64,7 @@ class SpecMcpController {
     private JsonNode dispatch(String method, JsonNode params, ApiClientContext client) {
         return switch (method) {
             case "initialize" -> initialize();
+            case "ping" -> json.createObjectNode();
             case "tools/list" -> toolsList();
             case "tools/call" -> toolsCall(params, client);
             case "resources/list" -> resourcesList(client);

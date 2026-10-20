@@ -83,6 +83,13 @@ class SpecMcpApiTest {
     }
 
     @Test
+    void pingReturnsEmptyResult() throws Exception {
+        rpc(token, "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}")
+           .andExpect(jsonPath("$.result").exists())
+           .andExpect(jsonPath("$.error").doesNotExist());
+    }
+
+    @Test
     void getReturns405() throws Exception {
         mvc.perform(get("/mcp").header("Authorization", "Bearer " + token))
            .andExpect(status().isMethodNotAllowed());

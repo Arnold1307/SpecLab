@@ -68,7 +68,15 @@ class SpecExportAccessTest {
     }
 
     @Test
+    void roleLessCreatorGetsDeniedEvenForMissingVersion() {
+        when(personas.find("tom")).thenReturn(Optional.of(new PersonaView("tom", "Tom", Role.PO, "#0891b2")));
+        assertThatThrownBy(() -> access.check(UUID.randomUUID(), client(ownProject, "tom")))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
     void exportOfOtherProjectIsNotFound() {
+        when(memberships.canExportSpecs(otherProject, "tom")).thenReturn(true);
         SpecVersion approved = version(v -> v.approve());
         assertThatThrownBy(() -> access.check(approved.getId(), client(otherProject, "tom")))
                 .isInstanceOf(NotFoundException.class);
