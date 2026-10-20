@@ -60,6 +60,8 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/**").hasAnyRole("USER", "API_CLIENT")
+                // Read-only MCP endpoint: only API tokens with the spec:export scope.
+                .requestMatchers("/mcp").hasAuthority("SCOPE_spec:export")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
