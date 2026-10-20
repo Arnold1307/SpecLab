@@ -18,6 +18,9 @@ public class Requirement {
     private int seq;
     @Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")
     @Column(columnDefinition = "jsonb") private List<String> sources = new ArrayList<>();
+    @Column(name = "requirement_key") private UUID requirementKey = UUID.randomUUID();
+    @Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")
+    @Column(name = "depends_on", columnDefinition = "jsonb") private List<String> dependsOn = new ArrayList<>();
 
     @OneToMany(mappedBy = "requirement", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("seq ASC")
@@ -35,7 +38,17 @@ public class Requirement {
         return s;
     }
 
+    /** Übernimmt Schlüssel und Abhängigkeiten der Vorgängerversion (nur für copyAsNext). */
+    void keepKeyFrom(Requirement previous) {
+        this.requirementKey = previous.requirementKey;
+        this.dependsOn = new ArrayList<>(previous.dependsOn);
+    }
+
+    public void setDependsOn(List<String> keys) { this.dependsOn = keys == null ? new ArrayList<>() : new ArrayList<>(keys); }
+
     public UUID getId() { return id; }
+    public UUID getRequirementKey() { return requirementKey; }
+    public List<String> getDependsOn() { return dependsOn; }
     public String getCapability() { return capability; }
     public String getTitle() { return title; }
     public String getText() { return text; }
