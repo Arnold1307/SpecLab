@@ -30,9 +30,14 @@ Eine freigegebene Spec soll ohne Umwege dorthin, wo Entwickler arbeiten: als Tic
 ### 4.1 Ticket-Ableitung
 
 - **Vorschau vor Anlage.** Die Vorschau zeigt je Anforderung den Titel, die Szenarien und die Abhängigkeiten. Nichts geht nach Jira ohne Bestätigung der Person.
-- **Anlage über den Ticket-Port.** Die Anlage läuft über `TicketSystem`. `LocalTicketAdapter` ist der Standard; `JiraTicketSystem` wird nur genutzt, wenn Jira konfiguriert ist (**meine Wahl**: bestehende Konfiguration nicht neu erfinden).
-- **Idempotenz.** Jede Anforderung bekommt eine stabile Zuordnung zu ihrem Ticket. Ein zweiter Lauf legt nur fehlende Tickets an (**meine Wahl**: Zuordnung in eigener Tabelle, nicht im Jira-Feld). Bei einem Abbruch zwischen Anlage und Speichern wird vor dem Neuanlegen nach der Zuordnungs-Markierung gesucht (**meine Wahl**), weil Jira keinen Idempotenz-Schlüssel kennt.
-- **„Blockiert durch“.** Wird über den Ticket-Port als Verknüpfung gesetzt, sofern der Adapter Verknüpfungen unterstützt. Unterstützt er das nicht, bleibt die Abhängigkeit in SpecLab sichtbar und wird nicht stillschweigend verworfen (**meine Wahl**).
+- **Anlage nur lokal.** Tickets entstehen in SpecLab (`LocalTicketAdapter`, Tabellen `local_*`). SpecLab legt keine Issues in Jira an und setzt dort keine Verknüpfungen. `JiraTicketSystem.create` bleibt unangetastet, kein neuer Schreibpfad, keine neuen Zugangsdaten (**Entscheidung des Users: Option A**).
+- **Idempotenz.** Jede Anforderung bekommt eine stabile Zuordnung zu ihrem Ticket in einer eigenen Tabelle (**meine Wahl**). Ein zweiter Lauf legt nur fehlende Tickets an. Bei einem Abbruch zwischen Anlage und Speichern wird vor dem Neuanlegen nach der Zuordnungs-Markierung gesucht (**meine Wahl**).
+- **Stabile Anforderungs-Identität.** Jede Anforderung erhält in `V20__sdlc_welle5.sql` einen Schlüssel `requirement_key`, der über Versionen hinweg gleich bleibt. Er wird beim Kopieren einer Version (`copyAsNext`) übernommen und bei neuen Anforderungen neu vergeben (**Entscheidung des Users: Option A**).
+  - Unveränderte Anforderung: behält ihr Ticket.
+  - Geänderte Anforderung (Titel, Text, Szenarien): das bestehende Ticket wird in SpecLab aktualisiert, mit Hinweis auf die neue Version.
+  - Entfernte Anforderung: das Ticket wird in SpecLab geschlossen, nicht gelöscht.
+- **Abhängigkeiten.** Jede Anforderung kann in der Entwurfsversion auf andere Anforderungen verweisen (`requirement.depends_on`, nur in DRAFT bearbeitbar, **meine Wahl**). Zyklen werden in der Vorschau abgelehnt.
+- **„Blockiert durch“.** Wird nur in SpecLab gespeichert und in der Vorschau sowie an den Tickets angezeigt. Es gibt keine Verknüpfung in Jira (Folge aus Option A).
 
 ### 4.2 Spec-Übergabe
 
@@ -71,6 +76,8 @@ Eine freigegebene Spec soll ohne Umwege dorthin, wo Entwickler arbeiten: als Tic
 1. `/to-tickets` zeigt eine Vorschau; ohne Bestätigung entsteht kein Ticket.
 2. Ein zweiter Lauf nach Teilfehler legt keine Tickets doppelt an.
 3. Das Paket und der MCP-Zugriff liefern dieselbe Spec-Version mit denselben Quellen.
-4. Ein Token ohne `spec:read` oder aus einem anderen Projekt erhält keine Inhalte.
+4. Ein Token ohne `spec:export`, ohne Projekt oder aus einem anderen Projekt erhält keine Inhalte.
 5. Der Code enthält keine Schreibmethode mehr gegen das Repository; `SpecService.submit` und `ReviewOutcomeListener` rufen es nicht auf.
 6. Eine Rückfrage ändert keine freigegebene Version.
+7. Eine neue Spec-Version mit unveränderter Anforderung behält deren Ticket; eine entfernte Anforderung schließt ihr Ticket in SpecLab, ohne es zu löschen.
+8. Es entsteht kein Schreibzugriff auf Jira; „blockiert durch“ erscheint nur in SpecLab.
