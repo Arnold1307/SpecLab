@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { UNAUTHORIZED_EVENT, apiFetch } from '@/api/client';
 import { toApiError } from '@/api/problem';
 
-export type Role = 'RE' | 'DEV' | 'QA' | 'PO';
+export type Role = 'RE' | 'BA' | 'DEV' | 'QA' | 'PO';
 export type Persona = { id: string; name: string; role: Role; avatarColor: string };
 
 /** Answer of GET /api/auth/me and POST /api/auth/login. */
@@ -116,4 +116,4 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
 
 export const usePersona = () => useContext(PersonaContext);
 
-export const ROLE_LABEL: Record<Role, string> = { RE: 'RE', DEV: 'Dev', QA: 'QA', PO: 'PO' };
+export const ROLE_LABEL: Record<Role, string> = { RE: 'RE', BA: 'BA', DEV: 'Dev', QA: 'QA', PO: 'PO' };
