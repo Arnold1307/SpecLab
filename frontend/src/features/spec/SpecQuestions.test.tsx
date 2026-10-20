@@ -45,6 +45,12 @@ describe('SpecQuestions', () => {
     expect(ask).toHaveBeenCalledWith('Wie runden?');
   });
 
+  it('QA sieht kein Fragenformular, weil nur die Entwicklung fragt', () => {
+    role = 'QA';
+    render(<SpecQuestions specVersionId="v2" />);
+    expect(screen.queryByRole('textbox', { name: 'Neue Rückfrage' })).not.toBeInTheDocument();
+  });
+
   it('PO sieht das Antwortformular für offene Fragen', () => {
     role = 'PO';
     render(<SpecQuestions specVersionId="v2" />);

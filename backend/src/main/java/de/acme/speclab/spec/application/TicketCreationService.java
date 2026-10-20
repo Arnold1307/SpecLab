@@ -89,6 +89,8 @@ public class TicketCreationService {
     private void update(Snapshot snap, UUID vid, UUID key, PlanItem item) {
         Current cur = snap.requirements().get(key);
         String title = ticketTitle(cur.title());
+        boolean reopening = tx.execute(s -> RequirementTicket.CLOSED.equals(mappings.findById(key).orElseThrow().getState()));
+        if (reopening) tickets.setStatus(item.ticketKey(), "To Do");
         tickets.update(item.ticketKey(), draft(item, cur, "Aktualisiert mit Spec v" + snap.versionNo()));
         tx.executeWithoutResult(s -> mappings.findById(key).orElseThrow().update(cur.hash(), title, vid));
     }
@@ -101,7 +103,7 @@ public class TicketCreationService {
     private static TicketDraft draft(PlanItem item, Current cur, String note) {
         StringBuilder description = new StringBuilder(cur.text() == null ? "" : cur.text()).append("\n\n");
         if (!item.blockedBy().isEmpty()) {
-            description.append("Blockiert durch: ").append(String.join(", ", item.blockedBy())).append("\n");
+            description.append("Blockiert durch: ").append(item.blockedBy().stream().map(b -> TitleText.oneLine(b, Integer.MAX_VALUE)).collect(java.util.stream.Collectors.joining(", "))).append("\n");
         }
         if (note != null) description.append(note).append("\n");
         description.append(marker(UUID.fromString(item.requirementKey())));
@@ -114,7 +116,6 @@ public class TicketCreationService {
 
     /** Ein Ticket-Titel bleibt einzeilig: Zeilenumbrüche werden zu Leerzeichen, die Länge ist begrenzt. */
     static String ticketTitle(String title) {
-        String oneLine = title.replaceAll("\\s*[\\r\\n]+\\s*", " ").trim();
-        return oneLine.length() > MAX_TITLE ? oneLine.substring(0, MAX_TITLE) : oneLine;
+        return TitleText.oneLine(title, MAX_TITLE);
     }
 }

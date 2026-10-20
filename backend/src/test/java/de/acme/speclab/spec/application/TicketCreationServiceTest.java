@@ -123,6 +123,23 @@ class TicketCreationServiceTest {
         assertThat(description).contains("Geänderter Text.").contains("Aktualisiert mit Spec v2");
     }
 
+    @Test
+    void reappearingRequirementReopensItsClosedTicket() {
+        creation.confirm(approved, true);
+        jdbc.sql("DELETE FROM requirement WHERE requirement_key = :k").param("k", keyLogout).update();
+        creation.confirm(approved, true);
+        String ticket = jdbc.sql("SELECT ticket_key FROM requirement_ticket WHERE requirement_key = :k")
+                .param("k", keyLogout).query(String.class).single();
+        assertThat(jdbc.sql("SELECT status FROM local_ticket WHERE key = :t").param("t", ticket).query(String.class).single())
+                .isEqualTo("Done");
+        requirement(keyLogout, "Logout", "Der Benutzer meldet sich ab.", "[\"" + keyLogin + "\"]");
+        creation.confirm(approved, true);
+        assertThat(jdbc.sql("SELECT status FROM local_ticket WHERE key = :t").param("t", ticket).query(String.class).single())
+                .isEqualTo("To Do");
+        assertThat(jdbc.sql("SELECT state FROM requirement_ticket WHERE requirement_key = :k")
+                .param("k", keyLogout).query(String.class).single()).isEqualTo("CREATED");
+    }
+
     private int speclabTickets() {
         return jdbc.sql("SELECT count(*) FROM local_ticket WHERE description LIKE '%speclab:%'").query(Integer.class).single();
     }

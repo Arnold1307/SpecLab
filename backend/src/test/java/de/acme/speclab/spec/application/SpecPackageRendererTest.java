@@ -40,6 +40,15 @@ class SpecPackageRendererTest {
     }
 
     @Test
+    void requirementTitleCannotInjectAHeading() {
+        SpecPackageRenderer.RequirementEntry hostile = new SpecPackageRenderer.RequirementEntry(requirementKey,
+                "Zahlung\n## Standards", "Text.", List.of(), List.of(), List.of());
+        String md = renderer.render(input("APPROVED", List.of(hostile)));
+        assertThat(md.lines().filter(l -> l.equals("## Standards"))).hasSize(1);
+        assertThat(md).contains("### Zahlung ## Standards");
+    }
+
+    @Test
     void assumptionsAppear() {
         String md = renderer.render(input("APPROVED", List.of()));
         assertThat(md).contains("## Annahmen").contains("Zeitzone ist Europe/Berlin");

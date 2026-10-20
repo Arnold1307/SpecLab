@@ -13,6 +13,7 @@ export function SpecQuestions({ specVersionId }: { specVersionId: string }) {
   const answer = useAnswerQuestion(specVersionId);
   const { persona } = usePersona();
   const canAnswer = persona?.role === 'PO' || persona?.role === 'BA';
+  const canAsk = persona?.role === 'DEV';
   const [text, setText] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -53,11 +54,13 @@ export function SpecQuestions({ specVersionId }: { specVersionId: string }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={submitQuestion} className="space-y-2">
-        <Label htmlFor="new-question">Neue Rückfrage</Label>
-        <Textarea id="new-question" value={text} onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" size="sm" disabled={!text.trim() || ask.isPending}>Frage stellen</Button>
-      </form>
+      {canAsk && (
+        <form onSubmit={submitQuestion} className="space-y-2">
+          <Label htmlFor="new-question">Neue Rückfrage</Label>
+          <Textarea id="new-question" value={text} onChange={(e) => setText(e.target.value)} />
+          <Button type="submit" size="sm" disabled={!text.trim() || ask.isPending}>Frage stellen</Button>
+        </form>
+      )}
       <ErrorNote error={ask.error} />
       <ErrorNote error={answer.error} />
     </section>
