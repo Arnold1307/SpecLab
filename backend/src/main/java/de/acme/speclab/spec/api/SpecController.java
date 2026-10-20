@@ -17,10 +17,14 @@ class SpecController {
     private final SpecGenerationService generation;
     private final CurrentPersona persona;
     private final SseSupport sse;
+    private final TicketPlanService tickets;
 
-    SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse) {
-        this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse;
+    SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
+                   TicketPlanService tickets) {
+        this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.tickets = tickets;
     }
+
+    @GetMapping("/api/specs/{vid}/ticket-plan") TicketPlan ticketPlan(@PathVariable UUID vid) { return tickets.preview(vid); }
 
     @PostMapping("/api/work-items/{key}/spec")
     SseEmitter generate(@PathVariable String key) {
