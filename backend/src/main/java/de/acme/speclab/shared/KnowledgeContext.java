@@ -1,5 +1,6 @@
 package de.acme.speclab.shared;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,5 +22,13 @@ public interface KnowledgeContext {
      */
     default Set<UUID> acceptedIds(UUID projectId) {
         return Set.of();
+    }
+
+    /** Angenommene Wissenseinträge der genannten Arten (z. B. {@code GLOSSARY}, {@code STANDARD}). */
+    record AcceptedEntry(String kind, String title, String text) {}
+
+    /** Standardimplementierung liefert nichts. */
+    default List<AcceptedEntry> acceptedOfKinds(UUID projectId, Set<String> kinds) {
+        return List.of();
     }
 }

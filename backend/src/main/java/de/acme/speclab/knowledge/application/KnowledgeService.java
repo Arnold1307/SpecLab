@@ -146,6 +146,13 @@ public class KnowledgeService implements KnowledgeContext {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AcceptedEntry> acceptedOfKinds(UUID projectId, Set<String> kinds) {
+        return list(projectId).stream().filter(s -> kinds.contains(s.getKind().name()))
+                .map(s -> new AcceptedEntry(s.getKind().name(), s.getTitle(), s.getContent())).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public String forProject(UUID projectId, int maxChars) {
         // Nur angenommene Quellen duerfen in Prompts einfliessen (Abschnitt 6.2)
         List<KnowledgeSource> all = sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.ACCEPTED);
