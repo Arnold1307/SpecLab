@@ -21,4 +21,18 @@ class SpecSourceFilterTest {
     void nullAndEmptyInputGiveEmptyList() {
         assertThat(SpecSourceFilter.valid(null, Set.of())).isEmpty();
     }
+
+    @Test
+    void sanitizeDropsForeignSourcesAndListsUnsourcedRequirementsAsAssumptions() {
+        UUID known = UUID.randomUUID();
+        var sourced = new SpecDraft.RequirementDraft("core", "Retry", "Das System SHALL retry.", List.of(),
+                List.of("kb:" + known, "kb:" + UUID.randomUUID()));
+        var unsourced = new SpecDraft.RequirementDraft("core", "Timeout", "Das System SHALL time out.", List.of(),
+                List.of("frei erfunden"));
+        SpecDraft out = SpecSourceFilter.sanitize(
+                new SpecDraft("w", "x", List.of(sourced, unsourced), "", List.of("t"), List.of()), Set.of(known));
+        assertThat(out.requirements().get(0).sources()).containsExactly("kb:" + known);
+        assertThat(out.requirements().get(1).sources()).isEmpty();
+        assertThat(out.assumptions()).containsExactly("Timeout: Das System SHALL time out.");
+    }
 }
