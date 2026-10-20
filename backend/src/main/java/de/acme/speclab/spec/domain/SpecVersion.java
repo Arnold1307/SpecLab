@@ -77,6 +77,7 @@ public class SpecVersion {
         next.setAssumptions(assumptions);
         for (Requirement r : requirements) {
             Requirement nr = next.addRequirement(r.getCapability(), r.getTitle(), r.getText(), r.getSources());
+            nr.keepKeyFrom(r);
             r.getScenarios().stream().sorted(Comparator.comparingInt(Scenario::getSeq))
                     .forEach(s -> nr.addScenario(s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics()));
         }
