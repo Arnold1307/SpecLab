@@ -12,7 +12,9 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,6 +129,12 @@ public class KnowledgeService implements KnowledgeContext {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<UUID> acceptedIds(UUID projectId) {
+        return list(projectId).stream().map(KnowledgeSource::getId).collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public String forProject(UUID projectId, int maxChars) {
         // Nur angenommene Quellen duerfen in Prompts einfliessen (Abschnitt 6.2)
         List<KnowledgeSource> all = sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.ACCEPTED);
@@ -136,7 +144,7 @@ public class KnowledgeService implements KnowledgeContext {
         StringBuilder body = new StringBuilder(BLOCK_NOTE);
         int bodyStart = body.length();
         for (KnowledgeSource s : all) {
-            String head = "### [" + s.getKind() + "] " + s.getTitle() + "\n";
+            String head = "### [" + s.getKind() + "] " + s.getTitle() + " (kb:" + s.getId() + ")\n";
             String entry = head + s.getContent() + "\n\n";
             int remaining = maxChars - (body.length() - bodyStart);
             if (entry.length() <= remaining) {

@@ -74,9 +74,10 @@ public class SpecService implements Specs {
         target.recordAuthorIfAbsent(authorPersonaId);
         target.clearGenerated();
         target.setTexts(draft.why(), draft.what(), draft.designMd());
+        target.setAssumptions(draft.assumptions());
         repo.saveAndFlush(target);
         for (SpecDraft.RequirementDraft rd : draft.requirements()) {
-            Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text());
+            Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text(), rd.sources());
             for (SpecDraft.ScenarioDraft sd : rd.scenarios())
                 r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
         }
@@ -256,7 +257,8 @@ public class SpecService implements Specs {
         String key = workItems.getById(v.getWorkItemId()).key();
         var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(), r.getCapability(),
                 r.getTitle(), r.getText(), r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
-                        s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList()))
+                        s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList(),
+                r.getSources()))
                 .toList();
         var tasks = v.getTasks().stream().map(t -> new SpecView.TaskView(t.getId(), t.getSeq(), t.getText(), t.isDone())).toList();
         var versions = repo.findByWorkItemIdOrderByVersionNoAsc(v.getWorkItemId()).stream()
@@ -264,6 +266,7 @@ public class SpecService implements Specs {
         var open = decisions.decisionsFor(v.getWorkItemId()).stream().filter(d -> "OPEN".equals(d.status()))
                 .map(DecisionView::text).toList();
         return new SpecView(v.getId(), key, v.getVersionNo(), v.getStatus().name(), v.getWhy(), v.getWhat(), v.getDesignMd(),
-                v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open);
+                v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open,
+                v.getAssumptions());
     }
 }

@@ -1,5 +1,6 @@
 package de.acme.speclab.spec.application;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -29,6 +30,25 @@ public final class SpecSourceFilter {
                 .distinct()
                 .limit(MAX_SOURCES)
                 .toList();
+    }
+
+    /**
+     * Entfernt ungültige Quellen je Anforderung. Eine Anforderung ohne gültige Quelle bleibt erhalten,
+     * wird aber zusätzlich als Annahme ("Titel: Text") ausgewiesen, damit nichts unbelegt als Fakt erscheint.
+     */
+    public static SpecDraft sanitize(SpecDraft draft, Set<UUID> knowledgeIds) {
+        if (draft == null || draft.requirements() == null) return draft;
+        List<String> assumptions = new ArrayList<>(draft.assumptions() == null ? List.of() : draft.assumptions());
+        List<SpecDraft.RequirementDraft> requirements = new ArrayList<>();
+        for (SpecDraft.RequirementDraft r : draft.requirements()) {
+            List<String> ok = valid(r.sources(), knowledgeIds);
+            if (ok.isEmpty()) {
+                String line = r.title() + ": " + r.text();
+                if (!assumptions.contains(line)) assumptions.add(line);
+            }
+            requirements.add(new SpecDraft.RequirementDraft(r.capability(), r.title(), r.text(), r.scenarios(), ok));
+        }
+        return new SpecDraft(draft.why(), draft.what(), requirements, draft.designMd(), draft.tasks(), assumptions);
     }
 
     private static boolean isKnownKnowledge(String ref, Set<UUID> knowledgeIds) {
