@@ -27,6 +27,8 @@ import { SpecDocument } from '@/features/spec/SpecDocument';
 import { ScenarioDialog, type ScenarioForm } from '@/features/spec/ScenarioDialog';
 import { RepoFilesView } from '@/features/spec/RepoFilesView';
 import { SubmitDialog } from '@/features/spec/SubmitDialog';
+import { TicketPlanPanel } from '@/features/spec/TicketPlanPanel';
+import { SpecQuestions } from '@/features/spec/SpecQuestions';
 import { useItemContext } from './WorkItemLayout';
 
 const STATUS: Record<string, string> = {
@@ -257,6 +259,13 @@ export default function SpecTab() {
             )}
           </section>
         </SpecDocument>
+      )}
+
+      {!showFiles && spec.status === 'APPROVED' && (
+        <div className="space-y-6">
+          <TicketPlanPanel specVersionId={spec.id} />
+          <SpecQuestions specVersionId={spec.id} />
+        </div>
       )}
 
       {editable && (
