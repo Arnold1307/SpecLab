@@ -31,15 +31,15 @@ Eine freigegebene Spec soll ohne Umwege dorthin, wo Entwickler arbeiten: als Tic
 
 - **Vorschau vor Anlage.** Die Vorschau zeigt je Anforderung den Titel, die Szenarien und die Abhängigkeiten. Nichts geht nach Jira ohne Bestätigung der Person.
 - **Anlage über den Ticket-Port.** Die Anlage läuft über `TicketSystem`. `LocalTicketAdapter` ist der Standard; `JiraTicketSystem` wird nur genutzt, wenn Jira konfiguriert ist (**meine Wahl**: bestehende Konfiguration nicht neu erfinden).
-- **Idempotenz.** Jede Anforderung bekommt eine stabile Zuordnung zu ihrem Ticket (Spec-Version, Anforderung). Ein zweiter Lauf legt nur fehlende Tickets an (**meine Wahl**: Zuordnung in eigener Tabelle, nicht im Jira-Feld).
+- **Idempotenz.** Jede Anforderung bekommt eine stabile Zuordnung zu ihrem Ticket. Ein zweiter Lauf legt nur fehlende Tickets an (**meine Wahl**: Zuordnung in eigener Tabelle, nicht im Jira-Feld). Bei einem Abbruch zwischen Anlage und Speichern wird vor dem Neuanlegen nach der Zuordnungs-Markierung gesucht (**meine Wahl**), weil Jira keinen Idempotenz-Schlüssel kennt.
 - **„Blockiert durch“.** Wird über den Ticket-Port als Verknüpfung gesetzt, sofern der Adapter Verknüpfungen unterstützt. Unterstützt er das nicht, bleibt die Abhängigkeit in SpecLab sichtbar und wird nicht stillschweigend verworfen (**meine Wahl**).
 
 ### 4.2 Spec-Übergabe
 
 - **Markdown-Paket.** Eine Datei je freigegebener Spec-Version: Anforderungen mit Quellen, Szenarien, Annahmen, Entscheidungen, Glossar und relevante Standards. Versions-ID im Kopf. Keine generierten Implementierungsdateien.
 - **Lesender MCP-Server.** Stellt dieselben Inhalte als Ressourcen und Such-Werkzeug bereit. Transport: Streamable HTTP im bestehenden Backend unter `/mcp` (**meine Wahl**: kein zweiter Prozess, bestehende API-Token-Authentifizierung).
-- **Rechte.** Zugriff nur mit einem API-Token, das den Scope `spec:read` hat. Rollen Dev und QA dürfen exportieren (Spec §6.5). Die Projektzugehörigkeit wird bei jedem Zugriff geprüft.
-- **Freigegebene Versionen sind unveränderlich.** Der Export liest nur; Entwürfe werden nicht exportiert (**meine Wahl**: nur `APPROVED`, `IN_REVIEW` wird abgelehnt).
+- **Rechte.** Zugriff nur mit einem API-Token, das den Scope `spec:export` hat (bestehender Scope aus `ApiTokenService`, **meine Wahl**: kein neuer Scope). Ein Token ist genau einem Projekt zugeordnet; ohne Projekt wird es für Spec-Export abgelehnt (**meine Wahl**). Export ist nur für Rollen Dev und QA erlaubt (Spec §6.5), geprüft gegen die Rolle der Person, die das Token angelegt hat, bei jedem Zugriff. Verliert sie die Rolle, verliert das Token den Zugriff.
+- **Freigegebene Versionen sind unveränderlich.** Der Export liest nur; Entwürfe und Versionen in Prüfung werden nicht exportiert (**meine Wahl**). `APPROVED` und `SUPERSEDED` bleiben lesbar und exportierbar, damit Tickets und Entwickler-Arbeit ihre Version wiederfinden; das Paket kennzeichnet `SUPERSEDED` deutlich (**meine Wahl**). Rückfragen können nur an der jeweils aktuellen Version angelegt werden (**meine Wahl**).
 
 ### 4.3 Rückfragen zur Spec
 
