@@ -43,20 +43,27 @@ public class TicketCreationService {
 
     private record Snapshot(UUID workItemId, int versionNo, Map<UUID, Current> requirements) {}
 
+    /**
+     * Die ganze Bestätigung läuft in einer Transaktion unter Sperre der Version. Eine zweite gleichzeitige Bestätigung
+     * wartet und sieht danach die Zuordnungen des ersten Laufs, statt sie doppelt anzulegen.
+     */
     public List<PlanItem> confirm(UUID vid, boolean confirm) {
         if (!confirm) throw new DomainRuleViolation("Bitte die Ticket-Vorschau bestätigen.");
-        TicketPlan plan = plans.preview(vid);
-        Snapshot snap = tx.execute(s -> snapshot(vid));
-        for (PlanItem item : plan.items()) {
-            UUID key = UUID.fromString(item.requirementKey());
-            switch (item.action()) {
-                case CREATE -> create(snap, vid, key, item);
-                case UPDATE -> update(snap, vid, key, item);
-                case CLOSE -> close(vid, key, item);
-                case UNCHANGED -> tx.executeWithoutResult(s -> mappings.findById(key).orElseThrow().touch(vid));
+        return tx.execute(s -> {
+            versions.findForUpdate(vid).orElseThrow();
+            TicketPlan plan = plans.preview(vid);
+            Snapshot snap = snapshot(vid);
+            for (PlanItem item : plan.items()) {
+                UUID key = UUID.fromString(item.requirementKey());
+                switch (item.action()) {
+                    case CREATE -> create(snap, vid, key, item);
+                    case UPDATE -> update(snap, vid, key, item);
+                    case CLOSE -> close(vid, key, item);
+                    case UNCHANGED -> mappings.findById(key).orElseThrow().touch(vid);
+                }
             }
-        }
-        return plan.items();
+            return plan.items();
+        });
     }
 
     private Snapshot snapshot(UUID vid) {

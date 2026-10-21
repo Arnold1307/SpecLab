@@ -5,7 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.shared.DomainRuleViolation;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +70,29 @@ class TicketCreationServiceTest {
         creation.confirm(approved, true);
         creation.confirm(approved, true);
         assertThat(speclabTickets()).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentConfirmsLeaveOneTicketPerRequirement() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            Callable<Void> run = () -> {
+                start.await();
+                creation.confirm(approved, true);
+                return null;
+            };
+            List<Future<Void>> runs = List.of(pool.submit(run), pool.submit(run));
+            start.countDown();
+            for (Future<Void> f : runs) {
+                f.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(speclabTickets()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM requirement_ticket WHERE state = 'CREATED' AND work_item_id = :w")
+                .param("w", workItemId).query(Integer.class).single()).isEqualTo(2);
     }
 
     @Test
