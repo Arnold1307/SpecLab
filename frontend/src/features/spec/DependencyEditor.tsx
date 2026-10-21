@@ -22,6 +22,7 @@ export function DependencyEditor({
     setSelected((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
 
   const submit = () => {
+    if (!requirement.id) return;
     void save.mutateAsync({ requirementId: requirement.id, dependsOn: selected }).then(
       () => setOpen(false),
       () => undefined,
