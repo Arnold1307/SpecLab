@@ -3,6 +3,7 @@ package de.acme.speclab.spec.api;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.UUID;
 
 final class Dtos {
@@ -15,4 +16,5 @@ final class Dtos {
     record TaskRequest(@NotBlank(message = "Bitte einen Text angeben.") @Size(max = 500, message = "Höchstens 500 Zeichen.") String text,
                        boolean done) {}
     record SubmitRequest(boolean confirmWarnings) {}
+    record DependencyRequest(@NotNull(message = "Bitte Abhängigkeiten angeben.") List<@NotNull(message = "Ungültige Abhängigkeit.") UUID> dependsOn) {}
 }

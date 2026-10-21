@@ -72,6 +72,23 @@ test('developer sees the ask form for questions', async ({ page }) => {
   expect(violations.filter(v => v.impact === 'critical' || v.impact === 'serious')).toEqual([]);
 });
 
+test('author sets a dependency on a draft requirement', async ({ page }) => {
+  await fixtures(page, 'DEV');
+  const draftSpec = { ...approvedSpec, status: 'DRAFT', versions: [{ id: VID, versionNo: 2, status: 'DRAFT' }],
+    requirements: approvedSpec.requirements.map((r, i) => ({ ...r, requirementKey: `k${i + 1}`, dependsOn: [] })) };
+  let saved: unknown;
+  await page.route('**/api/work-items/PROJ-347/spec', route => route.fulfill({ json: draftSpec }));
+  await page.route(`**/api/specs/${VID}/requirements/*/dependencies`, async route => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: draftSpec });
+  });
+  await page.goto('/items/PROJ-347/spec');
+  await page.getByRole('button', { name: 'Abhängigkeiten' }).nth(1).click();
+  await page.getByRole('checkbox', { name: 'Login' }).check();
+  await page.getByRole('button', { name: 'Abhängigkeiten speichern' }).click();
+  await expect.poll(() => saved).toEqual({ dependsOn: ['k1'] });
+});
+
 test('QA sees open questions without an ask form', async ({ page }) => {
   await fixtures(page, 'QA');
   await page.goto('/items/PROJ-347/spec');

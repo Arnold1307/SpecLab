@@ -36,6 +36,9 @@ async function parse<T>(response: Response, what: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+const put = (path: string, body: unknown) =>
+  apiFetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
 const post = (path: string, body: unknown) =>
   apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -77,5 +80,28 @@ export function useAnswerQuestion(vid: string) {
   return useMutation({
     mutationFn: (input: { id: string; answer: string }) => answerQuestion(input.id, input.answer),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['spec-questions', vid] }),
+  });
+}
+
+/** Anforderung mit Schlüssel und Abhängigkeiten (Felder aus SpecView; schema.d.ts folgt mit npm run api:gen). */
+export interface RequirementDependencies {
+  id: string;
+  title: string;
+  requirementKey?: string;
+  dependsOn?: string[];
+}
+
+export const setDependencies = async (vid: string, requirementId: string, dependsOn: string[]) =>
+  parse<unknown>(await put(`/api/specs/${vid}/requirements/${requirementId}/dependencies`, { dependsOn }), 'Abhängigkeiten');
+
+export function useSetDependencies(vid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { requirementId: string; dependsOn: string[] }) =>
+      setDependencies(vid, input.requirementId, input.dependsOn),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['spec'] });
+      void qc.invalidateQueries({ queryKey: ['ticket-plan', vid] });
+    },
   });
 }

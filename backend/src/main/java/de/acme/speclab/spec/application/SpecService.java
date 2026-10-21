@@ -12,9 +12,14 @@ import de.acme.speclab.workshop.DecisionView;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -114,6 +119,36 @@ public class SpecService implements Specs {
         Scenario s = scenario(v, sid);
         s.getRequirement().getScenarios().remove(s);
         return view(repo.save(v));
+    }
+
+    /** Abhängigkeiten einer Anforderung in der Entwurfsversion. Nur Verweise auf andere Anforderungen derselben Version, ohne Zyklen. */
+    public SpecView setDependencies(UUID vid, UUID rid, List<UUID> dependsOn) {
+        SpecVersion v = entity(vid);
+        v.requireEditable();
+        Requirement r = v.getRequirements().stream().filter(x -> x.getId().equals(rid)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Diese Anforderung gibt es nicht."));
+        Set<UUID> keys = v.getRequirements().stream().map(Requirement::getRequirementKey).collect(Collectors.toSet());
+        for (UUID d : dependsOn) {
+            if (d.equals(r.getRequirementKey())) throw new DomainRuleViolation("Eine Anforderung kann nicht von sich selbst abhängen.");
+            if (!keys.contains(d)) throw new DomainRuleViolation("Unbekannte Abhängigkeit.");
+        }
+        Map<UUID, List<UUID>> graph = new HashMap<>();
+        for (Requirement x : v.getRequirements()) {
+            graph.put(x.getRequirementKey(), x == r ? dependsOn : x.getDependsOn().stream().map(UUID::fromString).toList());
+        }
+        if (reaches(graph, r.getRequirementKey(), r.getRequirementKey(), new HashSet<>())) {
+            throw new DomainRuleViolation("Zirkuläre Abhängigkeit zwischen Anforderungen.");
+        }
+        r.setDependsOn(dependsOn.stream().distinct().map(UUID::toString).toList());
+        return view(repo.save(v));
+    }
+
+    private static boolean reaches(Map<UUID, List<UUID>> graph, UUID from, UUID target, Set<UUID> seen) {
+        for (UUID next : graph.getOrDefault(from, List.of())) {
+            if (next.equals(target)) return true;
+            if (seen.add(next) && reaches(graph, next, target, seen)) return true;
+        }
+        return false;
     }
 
     public SpecView addTask(UUID vid, String text) {
@@ -245,10 +280,11 @@ public class SpecService implements Specs {
 
     SpecView view(SpecVersion v) {
         String key = workItems.getById(v.getWorkItemId()).key();
-        var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(), r.getCapability(),
-                r.getTitle(), r.getText(), r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
+        var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(),
+                r.getRequirementKey().toString(), r.getCapability(), r.getTitle(), r.getText(),
+                r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
                         s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList(),
-                r.getSources()))
+                r.getSources(), r.getDependsOn()))
                 .toList();
         var tasks = v.getTasks().stream().map(t -> new SpecView.TaskView(t.getId(), t.getSeq(), t.getText(), t.isDone())).toList();
         var versions = repo.findByWorkItemIdOrderByVersionNoAsc(v.getWorkItemId()).stream()
