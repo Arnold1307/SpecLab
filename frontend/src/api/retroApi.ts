@@ -45,7 +45,7 @@ export interface RetroView {
 
 export interface StartRetroInput {
   notes: Array<{ text: string; source?: string }>;
-  modelRef?: { provider: string; modelName: string };
+  modelRef?: { provider: string; model: string };
 }
 
 async function parse<T>(response: Response, what: string): Promise<T> {
