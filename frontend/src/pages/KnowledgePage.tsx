@@ -536,6 +536,9 @@ export default function KnowledgePage() {
                       Eingereicht von <span className="font-medium text-foreground">{p.createdBy}</span> am{' '}
                       {new Date(p.createdAt).toLocaleDateString('de-DE')}
                     </p>
+                    {p.originRetroId && p.originWorkItemKey && (
+                      <p className="text-xs text-muted-foreground">Aus Retro zu {p.originWorkItemKey}</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     <Button

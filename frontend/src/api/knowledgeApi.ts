@@ -22,6 +22,8 @@ export interface KnowledgeView {
   sizeChars: number;
   createdBy: string;
   createdAt: string;
+  originRetroId?: string | null;
+  originWorkItemKey?: string | null;
 }
 
 export interface ReleasedSpecView {
