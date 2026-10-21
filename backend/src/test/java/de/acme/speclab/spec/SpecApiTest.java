@@ -14,8 +14,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -96,5 +98,39 @@ class SpecApiTest {
                 .content("{\"requirementId\":\"" + req + "\",\"title\":\"Neu\",\"given\":\"a\",\"when\":\"b\",\"then\":\"c\"}"))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.requirements[0].scenarios[?(@.title=='Neu')].origin").value("MANUAL"));
+    }
+
+    @Test
+    void dependenciesAreValidatedOverHttp() throws Exception {
+        String spec = mvc.perform(get("/api/specs/" + vid).with(AsPersona.as("lena"))).andReturn().getResponse().getContentAsString();
+        String rid0 = JsonPath.read(spec, "$.requirements[0].id");
+        String rid1 = JsonPath.read(spec, "$.requirements[1].id");
+        String key0 = JsonPath.read(spec, "$.requirements[0].requirementKey");
+        String key1 = JsonPath.read(spec, "$.requirements[1].requirementKey");
+        String url = "/api/specs/" + vid + "/requirements/";
+
+        // Ohne Anmeldung bzw. ohne CSRF-Token kommt nichts durch.
+        mvc.perform(put(url + rid1 + "/dependencies").contentType(MediaType.APPLICATION_JSON).content("{\"dependsOn\":[]}"))
+           .andExpect(status().is4xxClientError());
+        mvc.perform(put(url + rid1 + "/dependencies").with(user("lena")).contentType(MediaType.APPLICATION_JSON).content("{\"dependsOn\":[]}"))
+           .andExpect(status().isForbidden());
+
+        mvc.perform(put(url + rid1 + "/dependencies").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isBadRequest());
+        mvc.perform(put(url + rid1 + "/dependencies").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dependsOn\":[null]}"))
+           .andExpect(status().isBadRequest());
+
+        mvc.perform(put(url + rid1 + "/dependencies").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dependsOn\":[\"" + key0 + "\"]}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.requirements[1].dependsOn[0]").value(key0));
+        mvc.perform(put(url + rid0 + "/dependencies").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dependsOn\":[\"" + key1 + "\"]}"))
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.detail").value("Zirkuläre Abhängigkeit zwischen Anforderungen."));
+        mvc.perform(put(url + UUID.randomUUID() + "/dependencies").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"dependsOn\":[]}"))
+           .andExpect(status().isNotFound());
     }
 }
