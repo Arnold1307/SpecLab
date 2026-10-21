@@ -17,8 +17,12 @@ public record SpecView(UUID id, String workItemKey, int versionNo, String status
                 createdAt, requirements, tasks, versions, openPoints, List.of());
     }
 
-    public record RequirementView(UUID id, String capability, String title, String text, List<ScenarioView> scenarios,
-                                  List<String> sources) {
+    public record RequirementView(UUID id, String requirementKey, String capability, String title, String text,
+                                  List<ScenarioView> scenarios, List<String> sources, List<String> dependsOn) {
+        public RequirementView(UUID id, String capability, String title, String text, List<ScenarioView> scenarios,
+                               List<String> sources) {
+            this(id, null, capability, title, text, scenarios, sources, List.of());
+        }
         public RequirementView(UUID id, String capability, String title, String text, List<ScenarioView> scenarios) {
             this(id, capability, title, text, scenarios, List.of());
         }

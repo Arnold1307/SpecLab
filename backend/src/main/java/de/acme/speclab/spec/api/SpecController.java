@@ -65,6 +65,11 @@ class SpecController {
         return specs.updateTask(vid, tid, r.text().trim(), r.done());
     }
 
+    @PutMapping("/api/specs/{vid}/requirements/{rid}/dependencies")
+    SpecView setDependencies(@PathVariable UUID vid, @PathVariable UUID rid, @Valid @RequestBody Dtos.DependencyRequest r) {
+        return specs.setDependencies(vid, rid, r.dependsOn());
+    }
+
     @DeleteMapping("/api/specs/{vid}/tasks/{tid}")
     SpecView deleteTask(@PathVariable UUID vid, @PathVariable UUID tid) { return specs.deleteTask(vid, tid); }
 
