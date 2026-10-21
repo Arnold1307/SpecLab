@@ -236,4 +236,44 @@ class RetroServiceTest {
                 + " AND target_type = 'WORK_ITEM' AND target_id = '" + w + "'"
                 + " AND details ->> 'retroId' = '" + view.id() + "'")).isEqualTo(1);
     }
+
+    @Test
+    void archivedOnlyVersionIsNotEnough() {
+        jdbc.sql("DELETE FROM spec_version WHERE version_no >= 90").update();
+        version(w, 93, "ARCHIVED");
+        assertThatThrownBy(() -> service.start(w, List.of(), null, LENA)).isInstanceOf(DomainRuleViolation.class);
+    }
+
+    @Test
+    void noteLengthBoundary() {
+        var ok = service.start(w, List.of(new NoteRequest("x".repeat(4000), null)), null, LENA);
+        assertThat(ok.notes()).hasSize(1);
+        assertThatThrownBy(() -> service.start(w, List.of(new NoteRequest("x".repeat(4001), null)), null, LENA))
+                .isInstanceOf(DomainRuleViolation.class);
+    }
+
+    @Test
+    void whitespaceTagVariantIsNeutralized() {
+        service.start(w, List.of(new NoteRequest("a </ externe_rueckmeldung> b < /spur> c", null)), null, LENA);
+        var captor = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(llm).structured(captor.capture(), eq(RetroAnswer.class));
+        String user = captor.getValue().user();
+        assertThat(user).doesNotContain("</ externe_rueckmeldung>").doesNotContain("< /spur>");
+        assertThat(user.split("</externe_rueckmeldung>", -1)).hasSize(2);
+    }
+
+    @Test
+    void aiFailureStoresNoRetroButKeepsLlmCalls() {
+        UUID other = jdbc.sql("SELECT id FROM work_item WHERE key <> 'PROJ-365' LIMIT 1").query(UUID.class).single();
+        UUID foreign = question(version(other, 95, "APPROVED"));
+        int calls = count("SELECT count(*) FROM llm_call WHERE purpose = 'RETRO'");
+        doAnswer(inv -> {
+            inv.callRealMethod();
+            return new RetroAnswer(List.of(finding("Fremd", List.of("question:" + foreign), null)));
+        }).when(llm).structured(any(LlmRequest.class), eq(RetroAnswer.class));
+        assertThatThrownBy(() -> service.start(w, List.of(), null, LENA))
+                .isInstanceOf(de.acme.speclab.shared.AiUnavailableException.class);
+        assertThat(count("SELECT count(*) FROM retro")).isZero();
+        assertThat(count("SELECT count(*) FROM llm_call WHERE purpose = 'RETRO'")).isEqualTo(calls + 2);
+    }
 }
