@@ -39,7 +39,9 @@ public class TicketCreationService {
     }
 
     /** Anforderungen einer Version als reine Werte, damit sie außerhalb der Lesetransaktion nutzbar sind. */
-    private record Current(String title, String text, List<String> scenarios, String hash) {}
+    private record Current(String title, String text, List<String> scenarios) {
+        String hash(PlanItem item) { return TicketPlanService.contentHash(title, text, scenarios, item.blockedBy()); }
+    }
 
     private record Snapshot(UUID workItemId, int versionNo, Map<UUID, Current> requirements) {}
 
@@ -72,7 +74,7 @@ public class TicketCreationService {
         for (Requirement r : v.getRequirements()) {
             List<String> scenarios = r.getScenarios().stream().map(Scenario::getTitle).toList();
             reqs.put(r.getRequirementKey(),
-                    new Current(r.getTitle(), r.getText(), scenarios, TicketPlanService.contentHash(r.getTitle(), r.getText(), scenarios)));
+                    new Current(r.getTitle(), r.getText(), scenarios));
         }
         return new Snapshot(v.getWorkItemId(), v.getVersionNo(), reqs);
     }
@@ -87,9 +89,9 @@ public class TicketCreationService {
         String title = ticketTitle(cur.title());
         tx.executeWithoutResult(s -> {
             RequirementTicket row = mappings.findForUpdate(key).orElseGet(() ->
-                    mappings.saveAndFlush(new RequirementTicket(key, snap.workItemId(), marker, cur.hash(), title, vid)));
+                    mappings.saveAndFlush(new RequirementTicket(key, snap.workItemId(), marker, cur.hash(item), title, vid)));
             TicketView ticket = tickets.findByMarker(marker).orElseGet(() -> tickets.create(draft(item, cur, null)));
-            row.markCreated(ticket.key(), cur.hash(), title, vid);
+            row.markCreated(ticket.key(), cur.hash(item), title, vid);
         });
     }
 
@@ -99,7 +101,7 @@ public class TicketCreationService {
         boolean reopening = tx.execute(s -> RequirementTicket.CLOSED.equals(mappings.findById(key).orElseThrow().getState()));
         if (reopening) tickets.setStatus(item.ticketKey(), "To Do");
         tickets.update(item.ticketKey(), draft(item, cur, "Aktualisiert mit Spec v" + snap.versionNo()));
-        tx.executeWithoutResult(s -> mappings.findById(key).orElseThrow().update(cur.hash(), title, vid));
+        tx.executeWithoutResult(s -> mappings.findById(key).orElseThrow().update(cur.hash(item), title, vid));
     }
 
     private void close(UUID vid, UUID key, PlanItem item) {

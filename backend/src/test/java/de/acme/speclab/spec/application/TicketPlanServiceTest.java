@@ -63,24 +63,33 @@ class TicketPlanServiceTest {
 
     @Test
     void unchangedAfterCreationIsUnchanged() {
-        mapping(keyLogin, "Login", "Der Benutzer meldet sich an.", List.of(), "CREATED", "PROJ-1");
-        mapping(keyLogout, "Logout", "Der Benutzer meldet sich ab.", List.of(), "CREATED", "PROJ-2");
+        mapping(keyLogin, "Login", "Der Benutzer meldet sich an.", List.of(), List.of(), "CREATED", "PROJ-1");
+        mapping(keyLogout, "Logout", "Der Benutzer meldet sich ab.", List.of(), List.of("Login"), "CREATED", "PROJ-2");
         assertThat(plans.preview(approved).items()).allMatch(i -> i.action() == TicketAction.UNCHANGED);
     }
 
     @Test
     void changedTextGivesUpdate() {
-        mapping(keyLogin, "Login", "Alter Text.", List.of(), "CREATED", "PROJ-1");
-        mapping(keyLogout, "Logout", "Der Benutzer meldet sich ab.", List.of(), "CREATED", "PROJ-2");
+        mapping(keyLogin, "Login", "Alter Text.", List.of(), List.of(), "CREATED", "PROJ-1");
+        mapping(keyLogout, "Logout", "Der Benutzer meldet sich ab.", List.of(), List.of("Login"), "CREATED", "PROJ-2");
         var login = plans.preview(approved).items().get(0);
         assertThat(login.action()).isEqualTo(TicketAction.UPDATE);
         assertThat(login.ticketKey()).isEqualTo("PROJ-1");
     }
 
     @Test
+    void addedDependencyGivesUpdate() {
+        mapping(keyLogin, "Login", "Der Benutzer meldet sich an.", List.of(), List.of(), "CREATED", "PROJ-1");
+        mapping(keyLogout, "Logout", "Der Benutzer meldet sich ab.", List.of(), List.of(), "CREATED", "PROJ-2");
+        var logout = plans.preview(approved).items().get(1);
+        assertThat(logout.action()).isEqualTo(TicketAction.UPDATE);
+        assertThat(logout.ticketKey()).isEqualTo("PROJ-2");
+    }
+
+    @Test
     void removedRequirementGivesClose() {
         UUID removed = UUID.fromString("00000000-0000-0000-0000-00000000a009");
-        mapping(removed, "Alt", "Entfernt.", List.of(), "CREATED", "PROJ-9");
+        mapping(removed, "Alt", "Entfernt.", List.of(), List.of(), "CREATED", "PROJ-9");
         var closing = plans.preview(approved).items().stream()
                 .filter(i -> i.action() == TicketAction.CLOSE).findFirst().orElseThrow();
         assertThat(closing.ticketKey()).isEqualTo("PROJ-9");
@@ -115,12 +124,13 @@ class TicketPlanServiceTest {
                 .param("s", title.equals("Login") ? 1 : 2).param("k", key).param("d", dependsOnJson).update();
     }
 
-    private void mapping(UUID key, String title, String text, List<String> scenarios, String state, String ticketKey) {
+    private void mapping(UUID key, String title, String text, List<String> scenarios, List<String> blockedBy, String state,
+                         String ticketKey) {
         jdbc.sql("INSERT INTO requirement_ticket(requirement_key, work_item_id, ticket_key, marker, state, content_hash,"
                         + " title, last_spec_version_id, updated_at)"
                         + " VALUES (:k, :w, :tk, :m, :s, :h, :t, :v, now())")
                 .param("k", key).param("w", workItemId).param("tk", ticketKey).param("m", "speclab:" + key)
-                .param("s", state).param("h", TicketPlanService.contentHash(title, text, scenarios))
+                .param("s", state).param("h", TicketPlanService.contentHash(title, text, scenarios, blockedBy))
                 .param("t", title).param("v", approved).update();
     }
 }

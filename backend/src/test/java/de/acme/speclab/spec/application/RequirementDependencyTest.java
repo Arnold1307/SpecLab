@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.NotFoundException;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -77,6 +78,54 @@ class RequirementDependencyTest {
                 .hasMessage("Zirkuläre Abhängigkeit zwischen Anforderungen.");
         assertThat(jdbc.sql("SELECT depends_on::text FROM requirement WHERE id = :r").param("r", ridLogin)
                 .query(String.class).single()).isEqualTo("[]");
+    }
+
+    @Test
+    void longerCycleIsRejected() {
+        UUID keyProfile = UUID.fromString("00000000-0000-0000-0000-00000000c003");
+        UUID ridProfile = UUID.fromString("00000000-0000-0000-0000-00000000c103");
+        requirement(ridProfile, keyProfile, "Profil", 3);
+        specs.setDependencies(draft, ridLogout, List.of(keyLogin));
+        specs.setDependencies(draft, ridProfile, List.of(keyLogout));
+        assertThatThrownBy(() -> specs.setDependencies(draft, ridLogin, List.of(keyProfile)))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Zirkuläre Abhängigkeit zwischen Anforderungen.");
+    }
+
+    @Test
+    void duplicatesAreStoredOnceAndEmptyListClears() {
+        var view = specs.setDependencies(draft, ridLogout, List.of(keyLogin, keyLogin));
+        assertThat(reqOf(view, ridLogout).dependsOn()).containsExactly(keyLogin.toString());
+        view = specs.setDependencies(draft, ridLogout, List.of());
+        assertThat(reqOf(view, ridLogout).dependsOn()).isEmpty();
+    }
+
+    @Test
+    void requirementOfAnotherVersionIsNotFound() {
+        assertThatThrownBy(() -> specs.setDependencies(draft, UUID.randomUUID(), List.of(keyLogin)))
+                .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void regeneratingTheDraftKeepsKeysAndDependenciesByTitle() {
+        specs.setDependencies(draft, ridLogout, List.of(keyLogin));
+        var view = specs.applyDraft(workItemId, new SpecDraft("Warum", "Was", List.of(
+                generated("Login"), generated("Logout"), generated("Neu")), "", List.of(), List.of()), "lena");
+        var logout = view.requirements().stream().filter(r -> r.title().equals("Logout")).findFirst().orElseThrow();
+        assertThat(logout.requirementKey()).isEqualTo(keyLogout.toString());
+        assertThat(logout.dependsOn()).containsExactly(keyLogin.toString());
+    }
+
+    @Test
+    void regeneratingDropsDependenciesOnRemovedRequirements() {
+        specs.setDependencies(draft, ridLogout, List.of(keyLogin));
+        var view = specs.applyDraft(workItemId, new SpecDraft("Warum", "Was", List.of(generated("Logout")),
+                "", List.of(), List.of()), "lena");
+        assertThat(view.requirements()).singleElement().satisfies(r -> assertThat(r.dependsOn()).isEmpty());
+    }
+
+    private static SpecDraft.RequirementDraft generated(String title) {
+        return new SpecDraft.RequirementDraft("core", title, "Text.", List.of(), List.of());
     }
 
     @Test
