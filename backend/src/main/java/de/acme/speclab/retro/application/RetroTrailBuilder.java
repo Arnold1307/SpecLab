@@ -133,10 +133,20 @@ public class RetroTrailBuilder {
         for (String kind : DROPPABLE) {
             for (var it = kept.iterator(); it.hasNext() && total > budget; ) {
                 var e = it.next();
-                if (e.kind().equals(kind)) {
+                if (e.kind().equals(kind) && !changesRequested(e)) {
                     total -= size(e);
                     it.remove();
                 }
+            }
+        }
+        // Verlangte Änderungen bleiben zitierbar: zuerst nur der Diff fällt weg, die Kopfzeile bleibt.
+        for (int i = 0; i < kept.size() && total > budget; i++) {
+            var e = kept.get(i);
+            if (changesRequested(e) && e.content().contains("\n")) {
+                var shortened = new TrailEvent(e.ref(), e.kind(), e.at(), e.personaName(),
+                        e.content().substring(0, e.content().indexOf('\n')), e.label());
+                total -= size(e) - size(shortened);
+                kept.set(i, shortened);
             }
         }
         // Letzter Ausweg: älteste Ereignisse der geschützten Arten.
@@ -145,6 +155,12 @@ public class RetroTrailBuilder {
             it.remove();
         }
         return kept;
+    }
+
+    private static boolean changesRequested(TrailEvent e) {
+        if (!"spec".equals(e.kind()) || e.content() == null) return false;
+        int nl = e.content().indexOf('\n');
+        return (nl < 0 ? e.content() : e.content().substring(0, nl)).contains(", Änderungen verlangt");
     }
 
     private static long size(TrailEvent e) {
