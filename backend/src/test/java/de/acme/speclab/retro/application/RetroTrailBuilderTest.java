@@ -121,6 +121,18 @@ class RetroTrailBuilderTest {
     }
 
     @Test
+    void changesRequestedVersionSurvivesTruncation() {
+        for (int i = 0; i < 6; i++) message(9200 + i, "y".repeat(900), base.plusSeconds(i));
+        version(v1, 91, "Warum", base.plusSeconds(20));
+        version(v2, 92, "z".repeat(3000), base.plusSeconds(30));
+        jdbc.sql("UPDATE spec_version SET changes_requested = true WHERE id = :id").param("id", v2).update();
+        var trail = builder.build(w, List.of(), 2_000);
+        var cr = trail.stream().filter(e -> e.ref().equals("spec:" + v2)).findFirst().orElseThrow();
+        assertThat(cr.content()).startsWith("Version 92").contains("Änderungen verlangt");
+        assertThat(trail.stream().filter(e -> e.kind().equals("workshop")).count()).isLessThan(6);
+    }
+
+    @Test
     void questionsSurviveTruncation() {
         String longText = "x".repeat(900);
         for (int i = 0; i < 6; i++) message(9100 + i, longText, base.plusSeconds(i));
