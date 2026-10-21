@@ -23,6 +23,7 @@ class JiraProfileSwitchTest {
         return new ApplicationContextRunner()
             .withUserConfiguration(JiraIntegrationConfig.class, LocalTicketAdapter.class)
             .withBean(JdbcClient.class, () -> Mockito.mock(JdbcClient.class))
+            .withBean(de.acme.speclab.integration.LocalTickets.class, () -> Mockito.mock(de.acme.speclab.integration.LocalTickets.class))
             .withBean(RestClient.Builder.class, RestClient::builder);
     }
 

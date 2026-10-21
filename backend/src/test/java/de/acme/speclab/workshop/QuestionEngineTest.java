@@ -45,7 +45,45 @@ class QuestionEngineTest {
 
     static QuestionTurn turn(String question, List<String> choices, List<String> sources, String resolves, String area) {
         return new QuestionTurn(new QuestionTurn.DecisionDraft("Anbieter", "Stripe"), resolves, List.of(" neu ", ""),
-                area, question, choices, sources, false);
+                area, question, choices, sources, false, null);
+    }
+
+    @Test
+    void keepsTrimmedRecommendedAnswer() {
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Wie viele Versuche?", List.of("1", "2"),
+                List.of(), false, " 3 Versuche "));
+        assertThat(engine.next(ctx(1)).recommendedAnswer()).isEqualTo("3 Versuche");
+    }
+
+    @Test
+    void keepsOnlyGlossaryAndDecisionProposalsUpToThree() {
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Frage?", List.of("a", "b"), List.of(), false, null,
+                List.of(new QuestionTurn.KbProposal("GLOSSARY", "Retry", "Wiederholung"),
+                        new QuestionTurn.KbProposal("FILE", "Ignoriert", "x"),
+                        new QuestionTurn.KbProposal("DECISION", "Timeout", "30 s"),
+                        new QuestionTurn.KbProposal("GLOSSARY", " ", "leer"),
+                        new QuestionTurn.KbProposal("DECISION", "A", "a"),
+                        new QuestionTurn.KbProposal("DECISION", "B", "b"))));
+        assertThat(engine.next(ctx(1)).kbProposals()).extracting(QuestionTurn.KbProposal::title)
+                .containsExactly("Retry", "Timeout", "A");
+    }
+
+    @Test
+    void dropsProposalsThatWouldExceedKnowledgeLimits() {
+        String longTitle = "T".repeat(201);
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Frage?", List.of("a", "b"), List.of(), false, null,
+                List.of(new QuestionTurn.KbProposal("GLOSSARY", longTitle, "zu langer Titel"),
+                        new QuestionTurn.KbProposal("GLOSSARY", "Retry", "x".repeat(10_001)),
+                        new QuestionTurn.KbProposal("DECISION", "Timeout", "30 s"))));
+        assertThat(engine.next(ctx(1)).kbProposals()).extracting(QuestionTurn.KbProposal::title)
+                .containsExactly("Timeout");
+    }
+
+    @Test
+    void blankRecommendedAnswerBecomesNull() {
+        gw.answers.push(new QuestionTurn(null, null, List.of(), null, "Wie viele Versuche?", List.of("1", "2"),
+                List.of(), false, "   "));
+        assertThat(engine.next(ctx(1)).recommendedAnswer()).isNull();
     }
 
     @Test

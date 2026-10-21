@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useChangeStep, useEditDecision, useSession, useStartWorkshop } from '@/api/hooks';
 import { useEventStream } from '@/api/useEventStream';
@@ -9,6 +9,7 @@ import { InfoTip } from '@/shared/InfoTip';
 import { StepPath } from '@/features/workshop/StepPath';
 import { Conversation } from '@/features/workshop/Conversation';
 import { AnswerBox } from '@/features/workshop/AnswerBox';
+import { workshopStreamUrl } from '@/features/workshop/streamUrl';
 import { LiveSpecPanel } from '@/features/workshop/LiveSpecPanel';
 import { useItemContext } from './WorkItemLayout';
 
@@ -27,6 +28,7 @@ export default function WorkshopTab() {
   const changeStep = useChangeStep(sessionId ?? '');
   const editDecision = useEditDecision(sessionId ?? '');
   const autoStarted = useRef<string | null>(null);
+  const [withDocs, setWithDocs] = useState(false);
 
   const editable = item.stage === 'DRAFT';
   const step = (session?.step ?? 'UNDERSTAND') as Step;
@@ -37,7 +39,7 @@ export default function WorkshopTab() {
     const next = async () => {
       if (!sessionId) return;
       try {
-        await stream.run(`/api/workshops/${sessionId}/next`);
+        await stream.run(workshopStreamUrl(sessionId, 'next', withDocs));
       } finally {
         refetch();
       }
@@ -48,12 +50,12 @@ export default function WorkshopTab() {
     if (autoStarted.current === marker) return;
     autoStarted.current = marker;
     next();
-  }, [session, editable, asking, stream.running, sessionId, refetch, stream]);
+  }, [session, editable, asking, stream.running, sessionId, refetch, stream, withDocs]);
 
   async function next() {
     if (!sessionId) return;
     try {
-      await stream.run(`/api/workshops/${sessionId}/next`);
+      await stream.run(workshopStreamUrl(sessionId, 'next', withDocs));
     } finally {
       refetch();
     }
@@ -62,7 +64,7 @@ export default function WorkshopTab() {
   async function answer(text: string) {
     if (!sessionId || !session?.pendingQuestionId) return;
     try {
-      await stream.run(`/api/workshops/${sessionId}/answers`, { questionId: session.pendingQuestionId, text });
+      await stream.run(workshopStreamUrl(sessionId, 'answers', withDocs), { questionId: session.pendingQuestionId, text });
     } finally {
       refetch();
     }
@@ -109,7 +111,12 @@ export default function WorkshopTab() {
           </p>
           <ErrorNote error={stream.error} onRetry={next} />
           {editable && asking && pending && (
-            <AnswerBox choices={pending.choices ?? []} disabled={stream.running} onAnswer={answer} />
+            <AnswerBox
+              choices={pending.choices ?? []}
+              disabled={stream.running}
+              recommendation={pending.recommendedAnswer}
+              onAnswer={answer}
+            />
           )}
           {editable && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
@@ -119,6 +126,16 @@ export default function WorkshopTab() {
               {asking && (
                 <Button variant="outline" disabled={stream.running || !pending} onClick={() => answer(MORE)}>
                   Weitere Frage
+                </Button>
+              )}
+              {asking && (
+                <Button
+                  variant={withDocs ? 'default' : 'outline'}
+                  aria-pressed={withDocs}
+                  disabled={stream.running}
+                  onClick={() => setWithDocs((v) => !v)}
+                >
+                  Mit Doku (grill-with-docs)
                 </Button>
               )}
               {step === 'UNDERSTAND' && (

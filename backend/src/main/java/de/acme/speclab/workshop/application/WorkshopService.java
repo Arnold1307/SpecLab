@@ -7,6 +7,7 @@ import de.acme.speclab.persona.Personas;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.shared.events.DecisionsChanged;
+import de.acme.speclab.shared.events.KbProposalsSuggested;
 import de.acme.speclab.workshop.DecisionView;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import de.acme.speclab.workshop.WorkshopSummary;
@@ -68,6 +69,11 @@ public class WorkshopService implements WorkshopDecisions {
     }
 
     public TurnResult nextQuestion(UUID sessionId, PersonaView who) {
+        return nextQuestion(sessionId, who, false);
+    }
+
+    /** {@code withDocs}: Modus „mit Doku“ (/grill-with-docs), liefert Wissensvorschläge zusätzlich zur Frage. */
+    public TurnResult nextQuestion(UUID sessionId, PersonaView who, boolean withDocs) {
         // 1) Kontext lesen (kurze Transaktion)
         record Prep(TurnResult existing, TurnContext ctx, UUID lastUserMessageId) {}
         Prep prep = tx.execute(s -> {
@@ -86,7 +92,7 @@ public class WorkshopService implements WorkshopDecisions {
             TurnContext ctx = new TurnContext(item.id(), item.key(), item.title(), item.description(), session.getStep(),
                     decisionViews(sessionId), session.getChallengeAreasDone(), turnIndex,
                     lastAi == null ? null : lastAi.getContent(),
-                    answeredInThisStep ? last.getContent() : null, who.id(), item.projectId());
+                    answeredInThisStep ? last.getContent() : null, who.id(), item.projectId(), withDocs);
             return new Prep(null, ctx, answeredInThisStep ? last.getId() : null);
         });
         if (prep.existing() != null) return prep.existing();
@@ -114,11 +120,16 @@ public class WorkshopService implements WorkshopDecisions {
             session.markAreaDone(turn.challengeAreaDone());
             int seq = messages.findTopBySessionIdOrderBySeqDesc(sessionId).map(WorkshopMessage::getSeq).orElse(0) + 1;
             WorkshopMessage q = messages.save(WorkshopMessage.ai(sessionId, seq, session.getStep(),
-                    turn.question(), turn.choices(), turn.sources()));
+                    turn.question(), turn.choices(), turn.sources(), turn.recommendedAnswer()));
             session.countQuestion();
             ready.put(sessionId, turn.readyForNextStep());
             workItems.updateStageHint(session.getWorkItemId(), hint(session, sessionId));
             if (changed) events.publishEvent(new DecisionsChanged(session.getWorkItemId()));
+            if (withDocs && !turn.kbProposals().isEmpty()) {
+                events.publishEvent(new KbProposalsSuggested(session.getWorkItemId(), prep.ctx().projectId(),
+                        turn.kbProposals().stream().map(p -> new KbProposalsSuggested.Proposal(p.kind(), p.title(), p.text()))
+                                .toList(), who.id()));
+            }
             return result(session, q);
         });
     }
@@ -212,7 +223,7 @@ public class WorkshopService implements WorkshopDecisions {
     private MessageView messageView(WorkshopMessage m) {
         String name = m.getPersonaId() == null ? null : personas.find(m.getPersonaId()).map(PersonaView::name).orElse(null);
         return new MessageView(m.getId(), m.getSeq(), m.getStep().name(), m.getSender(), m.getContent(), m.getChoices(),
-                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt());
+                m.getSources(), m.isAnswered(), m.getPersonaId(), name, m.getCreatedAt(), m.getRecommendedAnswer());
     }
 
     private TurnResult result(WorkshopSession session, WorkshopMessage q) {

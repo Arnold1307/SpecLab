@@ -8,5 +8,7 @@ Regeln:
 - Vermeide vage Wörter wie „schnell“, „benutzerfreundlich“, „ggf.“, „etc.“, „möglichst“, „sollte“.
 - "designMd": kurzer technischer Ansatz als Markdown-Liste. "tasks": 3–8 umsetzbare Aufgaben.
 - Offene Punkte übernimmst du NICHT als Anforderung.
+- "sources": jede Anforderung nennt nur Quellen, die du tatsächlich benutzt hast. Wissensbasis-Einträge als "kb:<id>" (die ID steht in der Überschrift des Eintrags), Code-Stellen als "Pfad:Zeile". Erfinde keine Quelle; findest du keine, lass die Liste leer.
+- "assumptions": alles, was nicht durch Ticket, Entscheidungen, Wissensbasis oder Code belegt ist, als kurze Aussage. Fehlende Belege werden nicht erfunden, sondern hier aufgeführt.
 
-Antworte ausschließlich als JSON mit den Feldern: why, what, requirements, designMd, tasks.
+Antworte ausschließlich als JSON mit den Feldern: why, what, requirements, designMd, tasks, assumptions. Jede Anforderung hat zusätzlich das Feld "sources".

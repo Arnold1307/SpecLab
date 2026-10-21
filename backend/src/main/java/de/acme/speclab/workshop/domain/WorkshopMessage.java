@@ -23,14 +23,16 @@ public class WorkshopMessage {
     @Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")
     @Column(columnDefinition = "jsonb") private List<String> sources = new ArrayList<>();
     private boolean answered;
+    @Column(name = "recommended_answer") private String recommendedAnswer;
     @Column(name = "created_at") private Instant createdAt = Instant.now();
 
     protected WorkshopMessage() {}
 
-    public static WorkshopMessage ai(UUID sessionId, int seq, Step step, String question, List<String> choices, List<String> sources) {
+    public static WorkshopMessage ai(UUID sessionId, int seq, Step step, String question, List<String> choices,
+                                     List<String> sources, String recommendedAnswer) {
         WorkshopMessage m = new WorkshopMessage();
         m.sessionId = sessionId; m.seq = seq; m.step = step; m.sender = "AI";
-        m.content = question; m.choices = choices; m.sources = sources;
+        m.content = question; m.choices = choices; m.sources = sources; m.recommendedAnswer = recommendedAnswer;
         return m;
     }
 
@@ -50,6 +52,7 @@ public class WorkshopMessage {
     public List<String> getChoices() { return choices; }
     public List<String> getSources() { return sources; }
     public boolean isAnswered() { return answered; }
+    public String getRecommendedAnswer() { return recommendedAnswer; }
     public Instant getCreatedAt() { return createdAt; }
     public boolean isAi() { return "AI".equals(sender); }
 }

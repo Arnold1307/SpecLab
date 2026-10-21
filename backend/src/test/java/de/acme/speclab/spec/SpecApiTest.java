@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.matchesRegex;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -73,7 +73,7 @@ class SpecApiTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}"))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.status").value("IN_REVIEW"))
-           .andExpect(jsonPath("$.mergeRequestRef").value(matchesRegex("^!\\d+$")));
+           .andExpect(jsonPath("$.mergeRequestRef").value(nullValue()));
         mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.stage").value("APPROVAL"));
         mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))

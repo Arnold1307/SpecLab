@@ -19,9 +19,16 @@ public final class SpecMarkdown {
                         .append(", wenn ").append(nz(sc.when()))
                         .append(", dann ").append(nz(sc.then())).append("\n");
             }
+            if (!r.sources().isEmpty()) {
+                b.append("\nQuellen: ").append(String.join(", ", r.sources())).append("\n");
+            }
         }
         if (s.designMd() != null && !s.designMd().isBlank()) {
             b.append("\n## Ansatz\n").append(s.designMd()).append("\n");
+        }
+        if (!s.assumptions().isEmpty()) {
+            b.append("\n## Annahmen\n");
+            s.assumptions().forEach(a -> b.append("- ").append(a).append("\n"));
         }
         return b.toString();
     }
