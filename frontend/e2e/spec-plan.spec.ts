@@ -68,6 +68,8 @@ test('developer sees the ask form for questions', async ({ page }) => {
   await fixtures(page, 'DEV');
   await page.goto('/items/PROJ-347/spec');
   await expect(page.getByRole('textbox', { name: 'Neue Rückfrage' })).toBeVisible();
+  const violations = (await new AxeBuilder({ page }).include('section[aria-labelledby="spec-questions-heading"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations;
+  expect(violations.filter(v => v.impact === 'critical' || v.impact === 'serious')).toEqual([]);
 });
 
 test('QA sees open questions without an ask form', async ({ page }) => {
