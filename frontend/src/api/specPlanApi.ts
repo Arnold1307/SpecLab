@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
+import type { components } from './schema';
 
 /**
  * Hand-typed: the ticket plan, ticket creation and spec question endpoints are not in schema.d.ts yet
@@ -83,13 +84,8 @@ export function useAnswerQuestion(vid: string) {
   });
 }
 
-/** Anforderung mit Schlüssel und Abhängigkeiten (Felder aus SpecView; schema.d.ts folgt mit npm run api:gen). */
-export interface RequirementDependencies {
-  id?: string;
-  title?: string;
-  requirementKey?: string;
-  dependsOn?: string[];
-}
+/** Anforderung mit Schlüssel und Abhängigkeiten (aus der generierten API-Typisierung). */
+export type RequirementDependencies = components['schemas']['RequirementView'];
 
 export const setDependencies = async (vid: string, requirementId: string, dependsOn: string[]) =>
   parse<unknown>(await put(`/api/specs/${vid}/requirements/${requirementId}/dependencies`, { dependsOn }), 'Abhängigkeiten');
