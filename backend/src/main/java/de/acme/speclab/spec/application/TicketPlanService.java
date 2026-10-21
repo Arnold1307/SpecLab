@@ -57,7 +57,7 @@ public class TicketPlanService {
             List<String> scenarios = scenarioTitles(r);
             List<String> blockedBy = dependencies(r).stream().map(d -> byKey.get(d).getTitle()).toList();
             RequirementTicket m = existing.get(r.getRequirementKey());
-            String hash = hashOf(r);
+            String hash = contentHash(r.getTitle(), r.getText(), scenarios, blockedBy);
             if (m == null || RequirementTicket.PENDING.equals(m.getState())) {
                 items.add(new PlanItem(r.getRequirementKey().toString(), r.getTitle(), scenarios, blockedBy, TicketAction.CREATE, null));
             } else if (hash.equals(m.getContentHash()) && RequirementTicket.CREATED.equals(m.getState())) {
@@ -75,13 +75,13 @@ public class TicketPlanService {
         return new TicketPlan(vid, items);
     }
 
-    public static String hashOf(Requirement r) {
-        return contentHash(r.getTitle(), r.getText(), scenarioTitles(r));
-    }
-
-    /** Hash über Titel, Text und Szenario-Titel. Ändert sich einer davon, bekommt das Ticket ein Update. */
-    public static String contentHash(String title, String text, List<String> scenarioTitles) {
+    /**
+     * Hash über Titel, Text, Szenario-Titel und „Blockiert durch“. Ändert sich einer davon, bekommt das Ticket ein Update.
+     * Ohne Blocker bleibt der Hash wie zuvor, damit bestehende Zuordnungen nicht alle als UPDATE erscheinen.
+     */
+    public static String contentHash(String title, String text, List<String> scenarioTitles, List<String> blockedBy) {
         String raw = nz(title) + "\n" + nz(text) + "\n" + String.join("\n", scenarioTitles);
+        if (!blockedBy.isEmpty()) raw += "\nblocked-by:" + String.join("\n", blockedBy);
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
@@ -90,7 +90,7 @@ public class TicketPlanService {
         }
     }
 
-    private static List<UUID> dependencies(Requirement r) {
+    static List<UUID> dependencies(Requirement r) {
         return r.getDependsOn().stream().distinct().map(d -> {
             try {
                 return UUID.fromString(d);
