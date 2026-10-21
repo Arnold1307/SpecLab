@@ -174,7 +174,7 @@ public class WorkshopService implements WorkshopDecisions {
     public List<de.acme.speclab.workshop.WorkshopExchange> transcript(UUID workItemId) {
         return tx.execute(s -> sessions.findByWorkItemId(workItemId).map(session ->
                 messages.findBySessionIdOrderBySeqAsc(session.getId()).stream()
-                        .map(m -> new de.acme.speclab.workshop.WorkshopExchange(m.getSeq(), m.getSender(),
+                        .map(m -> new de.acme.speclab.workshop.WorkshopExchange(m.getId(), m.getSeq(), m.getSender(),
                                 m.getContent(), m.getPersonaId(), personas.find(m.getPersonaId())
                                         .map(PersonaView::name).orElse(null), m.getCreatedAt())).toList()).orElse(List.of()));
     }
