@@ -20,6 +20,7 @@ import SpecTab from '@/pages/workitem/SpecTab';
 import ReviewTab from '@/pages/workitem/ReviewTab';
 import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
 import ReleaseTab from '@/pages/workitem/ReleaseTab';
+import RetroTab from '@/pages/workitem/RetroTab';
 import AuditLogPage from '@/pages/AuditLogPage';
 import ComplianceTraceTab from '@/pages/workitem/ComplianceTraceTab';
 
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
           { path: 'freigabe', element: <ReviewTab /> },
           { path: 'abnahme', element: <AcceptanceTab /> },
           { path: 'release', element: <ReleaseTab /> },
+          { path: 'retro', element: <RetroTab /> },
           { path: 'compliance', element: <ComplianceTraceTab /> },
         ],
       },
