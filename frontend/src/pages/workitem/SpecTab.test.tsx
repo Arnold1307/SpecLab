@@ -8,6 +8,7 @@ let spec: Record<string, unknown>;
 let quality: Record<string, unknown>;
 
 vi.mock('./WorkItemLayout', () => ({ useItemContext: () => ({ item: { key: 'PROJ-347', stage: 'DRAFT' } }) }));
+vi.mock('@/features/spec/DependencyEditor', () => ({ DependencyEditor: () => null }));
 vi.mock('@/api/useEventStream', () => ({ useEventStream: () => ({ run: vi.fn(), status: null, running: false, error: null }) }));
 vi.mock('@/api/hooks', () => ({
   useSpec: () => ({ data: spec, isLoading: false, error: null }),
