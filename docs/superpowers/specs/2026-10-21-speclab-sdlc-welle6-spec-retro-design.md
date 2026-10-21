@@ -1,6 +1,6 @@
 # SDLC-Workflow Welle 6 – Spec-Retro (Welle-Design)
 
-**Datum:** 2026-10-21 · **Status:** Entwurf, wartet auf Freigabe
+**Datum:** 2026-10-21 · **Status:** freigegeben (2026-10-21)
 **Übergeordnet:** [KI-gestützte Spezifikationsarbeit](2026-10-18-speclab-ki-sdlc-workflow-design.md), Abschnitt 8, Punkt 6 und Abschnitt 6.4 (Retro)
 **Baut auf:** Welle 3 (Wissensbasis mit Vorschlägen), Welle 5 (Rückfragen zur Spec, `4a446d8`)
 
