@@ -94,6 +94,14 @@ describe('RetroTab', () => {
     expect(screen.getAllByLabelText('Rückmeldung')).toHaveLength(5);
   });
 
+  it('capsNoteInputsAtBackendLimits', async () => {
+    const user = userEvent.setup();
+    render(<RetroTab />);
+    await user.click(screen.getByRole('button', { name: 'Externe Rückmeldung hinzufügen' }));
+    expect(screen.getByLabelText('Rückmeldung')).toHaveAttribute('maxlength', '4000');
+    expect(screen.getByLabelText('Quelle (optional)')).toHaveAttribute('maxlength', '500');
+  });
+
   it('showsServerError', async () => {
     mutateAsync.mockRejectedValue(new Error('Es läuft bereits eine Retro.'));
     const user = userEvent.setup();

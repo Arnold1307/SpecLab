@@ -117,13 +117,14 @@ export default function RetroTab() {
               <Textarea
                 id={`retro-note-${i}`}
                 rows={2}
+                maxLength={4000}
                 value={n.text}
                 onChange={(e) => update(i, { text: e.target.value })}
               />
             </div>
             <div className="space-y-1">
               <Label htmlFor={`retro-source-${i}`}>Quelle (optional)</Label>
-              <Input id={`retro-source-${i}`} value={n.source} onChange={(e) => update(i, { source: e.target.value })} />
+              <Input id={`retro-source-${i}`} maxLength={500} value={n.source} onChange={(e) => update(i, { source: e.target.value })} />
             </div>
           </div>
         ))}
