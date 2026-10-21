@@ -1,5 +1,7 @@
 package de.acme.speclab.knowledge.api;
 
+import de.acme.speclab.feature.WorkItems;
+import de.acme.speclab.shared.NotFoundException;
 import de.acme.speclab.knowledge.application.KnowledgeInputException;
 import de.acme.speclab.knowledge.application.KnowledgeService;
 import de.acme.speclab.knowledge.domain.KnowledgeKind;
@@ -35,17 +37,23 @@ public class KnowledgeController {
     private final ProjectAccess projectAccess;
     private final CurrentPersona currentPersona;
 
-    public KnowledgeController(KnowledgeService knowledge, ProjectAccess projectAccess, CurrentPersona currentPersona) {
+    private final WorkItems workItems;
+
+    public KnowledgeController(KnowledgeService knowledge, ProjectAccess projectAccess, CurrentPersona currentPersona,
+                               WorkItems workItems) {
+        this.workItems = workItems;
         this.knowledge = knowledge;
         this.projectAccess = projectAccess;
         this.currentPersona = currentPersona;
     }
 
     public record KnowledgeView(UUID id, String title, KnowledgeKind kind, KnowledgeStatus status,
-                                String fileName, int sizeChars, String createdBy, Instant createdAt) {
-        public static KnowledgeView of(KnowledgeSource s) {
+                                String fileName, int sizeChars, String createdBy, Instant createdAt,
+                                UUID originRetroId, String originWorkItemKey) {
+        public static KnowledgeView of(KnowledgeSource s, String originWorkItemKey) {
             return new KnowledgeView(s.getId(), s.getTitle(), s.getKind(), s.getStatus(),
-                    s.getFileName(), s.getSizeChars(), s.getCreatedBy(), s.getCreatedAt());
+                    s.getFileName(), s.getSizeChars(), s.getCreatedBy(), s.getCreatedAt(),
+                    s.getOriginRetroId(), originWorkItemKey);
         }
     }
 
@@ -71,7 +79,7 @@ public class KnowledgeController {
     @GetMapping
     public List<KnowledgeView> list(@PathVariable UUID projectId, Authentication auth) {
         requireRead(projectId, auth);
-        return knowledge.list(projectId).stream().map(KnowledgeView::of).toList();
+        return knowledge.list(projectId).stream().map(this::view).toList();
     }
 
     /** Versionssicht für PO und BA: gemergte Specs mit Ticket, Release, Merge Request und Commit. */
@@ -123,7 +131,7 @@ public class KnowledgeController {
                 req != null ? req.title() : null,
                 req != null ? req.content() : null
         );
-        return KnowledgeView.of(accepted);
+        return view(accepted);
     }
 
     /** Vorschlag ablehnen und verwerfen. */
@@ -147,7 +155,7 @@ public class KnowledgeController {
     @ResponseStatus(HttpStatus.CREATED)
     public KnowledgeView addText(@PathVariable UUID projectId, @RequestBody TextRequest req, Authentication auth) {
         String personaId = requireCurate(projectId, auth);
-        return KnowledgeView.of(knowledge.addText(projectId, req.title(), req.content(), personaId));
+        return view(knowledge.addText(projectId, req.title(), req.content(), personaId));
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -155,7 +163,7 @@ public class KnowledgeController {
     public KnowledgeView upload(@PathVariable UUID projectId, @RequestParam("file") MultipartFile file,
                                 Authentication auth) throws IOException {
         String personaId = requireCurate(projectId, auth);
-        return KnowledgeView.of(knowledge.addFile(projectId, file.getOriginalFilename(), file.getBytes(), personaId));
+        return view(knowledge.addFile(projectId, file.getOriginalFilename(), file.getBytes(), personaId));
     }
 
     @DeleteMapping("/{id}")
@@ -168,6 +176,18 @@ public class KnowledgeController {
     @ExceptionHandler(KnowledgeInputException.class)
     ProblemDetail invalidInput(KnowledgeInputException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    private KnowledgeView view(KnowledgeSource s) {
+        String key = null;
+        if (s.getOriginWorkItemId() != null) {
+            try {
+                key = workItems.getById(s.getOriginWorkItemId()).key();
+            } catch (NotFoundException e) {
+                key = null;
+            }
+        }
+        return KnowledgeView.of(s, key);
     }
 
     /** Nicht-Mitglieder sehen das Projekt nicht (404), damit Projektnamen nicht aufzählbar sind. */
