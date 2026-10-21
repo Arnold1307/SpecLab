@@ -15,6 +15,9 @@ public interface KnowledgeSourceRepository extends JpaRepository<KnowledgeSource
     List<KnowledgeSource> findByProjectIdAndKindOrderByCreatedAtDesc(UUID projectId, KnowledgeKind kind);
     List<KnowledgeSource> findByProjectIdAndStatusAndKindOrderByCreatedAtDesc(UUID projectId, KnowledgeStatus status, KnowledgeKind kind);
     boolean existsByOriginReleaseId(UUID releaseId);
+    Optional<KnowledgeSource> findFirstByProjectIdAndStatusAndTitleAndOriginWorkItemId(
+            UUID projectId, KnowledgeStatus status, String title, UUID originWorkItemId);
+    List<KnowledgeSource> findByProjectIdAndIdIn(UUID projectId, java.util.Collection<UUID> ids);
     boolean existsByProjectIdAndStatusAndTitleAndOriginWorkItemId(UUID projectId, KnowledgeStatus status, String title,
                                                                   UUID originWorkItemId);
 }
