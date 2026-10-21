@@ -44,6 +44,9 @@ public class Requirement {
         this.dependsOn = new ArrayList<>(previous.dependsOn);
     }
 
+    /** Übernimmt den Schlüssel aus dem vorigen Stand desselben Entwurfs (Neu-Erzeugung). */
+    public void keepKey(UUID key) { this.requirementKey = key; }
+
     public void setDependsOn(List<String> keys) { this.dependsOn = keys == null ? new ArrayList<>() : new ArrayList<>(keys); }
 
     public UUID getId() { return id; }

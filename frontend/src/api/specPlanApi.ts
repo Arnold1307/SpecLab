@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
+import { toApiError } from './problem';
 import type { components } from './schema';
 
 /**
@@ -33,7 +34,12 @@ export interface SpecQuestion {
 }
 
 async function parse<T>(response: Response, what: string): Promise<T> {
-  if (!response.ok) throw new Error(`${what} fehlgeschlagen (HTTP ${response.status})`);
+  if (!response.ok) {
+    // Fachliche Meldung des Servers (z. B. „Zirkuläre Abhängigkeit …“) zeigen, sonst eine allgemeine.
+    const body: unknown = await response.json().catch(() => null);
+    if (body && typeof body === 'object' && 'detail' in body) throw toApiError(response, body);
+    throw new Error(`${what} fehlgeschlagen (HTTP ${response.status})`);
+  }
   return (await response.json()) as T;
 }
 

@@ -15,15 +15,24 @@ export function DependencyEditor({
 }) {
   const save = useSetDependencies(vid);
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>(requirement.dependsOn ?? []);
+  const [selected, setSelected] = useState<string[]>([]);
   const candidates = others.filter((o) => o.requirementKey && o.requirementKey !== requirement.requirementKey);
+
+  // Beim Öffnen immer vom gespeicherten Stand ausgehen; verworfene Änderungen bleiben nicht hängen.
+  const openEditor = () => {
+    setSelected(requirement.dependsOn ?? []);
+    save.reset();
+    setOpen(true);
+  };
 
   const toggle = (key: string) =>
     setSelected((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
 
   const submit = () => {
     if (!requirement.id) return;
-    void save.mutateAsync({ requirementId: requirement.id, dependsOn: selected }).then(
+    // Nur Schlüssel, die noch zur Auswahl stehen; ein veralteter Verweis würde jede Speicherung blockieren.
+    const dependsOn = selected.filter((k) => candidates.some((c) => c.requirementKey === k));
+    void save.mutateAsync({ requirementId: requirement.id, dependsOn }).then(
       () => setOpen(false),
       () => undefined,
     );
@@ -31,7 +40,7 @@ export function DependencyEditor({
 
   if (!open) {
     return (
-      <Button size="sm" variant="ghost" aria-expanded={false} onClick={() => setOpen(true)}>
+      <Button size="sm" variant="ghost" aria-expanded={false} onClick={openEditor}>
         Abhängigkeiten
       </Button>
     );

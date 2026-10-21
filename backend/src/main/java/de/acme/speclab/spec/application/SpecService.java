@@ -73,6 +73,13 @@ public class SpecService implements Specs {
         record Kept(String reqTitle, String title, String given, String when, String then, List<String> topics) {}
         List<Kept> kept = manual.stream().map(s -> new Kept(s.getRequirement().getTitle(), s.getTitle(), s.getGiven(),
                 s.getWhen(), s.getThen(), s.getDecisionTopics())).toList();
+        // Schlüssel und Abhängigkeiten gehen über den Titel auf die neu erzeugte Anforderung über.
+        record Identity(UUID key, List<String> dependsOn) {}
+        Map<String, Identity> identities = new HashMap<>();
+        if (target.getStatus() == SpecStatus.DRAFT) {
+            target.getRequirements().forEach(r -> identities.putIfAbsent(r.getTitle(),
+                    new Identity(r.getRequirementKey(), List.copyOf(r.getDependsOn()))));
+        }
 
         target.recordAuthorIfAbsent(authorPersonaId);
         target.clearGenerated();
@@ -83,7 +90,14 @@ public class SpecService implements Specs {
             Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text(), rd.sources());
             for (SpecDraft.ScenarioDraft sd : rd.scenarios())
                 r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
+            Identity id = identities.remove(rd.title());
+            if (id != null) {
+                r.keepKey(id.key());
+                r.setDependsOn(id.dependsOn());
+            }
         }
+        Set<String> present = target.getRequirements().stream().map(r -> r.getRequirementKey().toString()).collect(Collectors.toSet());
+        target.getRequirements().forEach(r -> r.setDependsOn(r.getDependsOn().stream().filter(present::contains).toList()));
         for (Kept k : kept) {
             Requirement home = target.getRequirements().stream().filter(r -> r.getTitle().equals(k.reqTitle()))
                     .findFirst().orElse(target.getRequirements().get(0));
@@ -123,7 +137,8 @@ public class SpecService implements Specs {
 
     /** Abhängigkeiten einer Anforderung in der Entwurfsversion. Nur Verweise auf andere Anforderungen derselben Version, ohne Zyklen. */
     public SpecView setDependencies(UUID vid, UUID rid, List<UUID> dependsOn) {
-        SpecVersion v = entity(vid);
+        // Sperre: zwei gleichzeitige Änderungen (A→B und B→A) dürfen zusammen keinen Zyklus speichern.
+        SpecVersion v = repo.findForUpdate(vid).orElseThrow(() -> new NotFoundException("Diese Spec-Version gibt es nicht."));
         v.requireEditable();
         Requirement r = v.getRequirements().stream().filter(x -> x.getId().equals(rid)).findFirst()
                 .orElseThrow(() -> new NotFoundException("Diese Anforderung gibt es nicht."));
@@ -134,7 +149,7 @@ public class SpecService implements Specs {
         }
         Map<UUID, List<UUID>> graph = new HashMap<>();
         for (Requirement x : v.getRequirements()) {
-            graph.put(x.getRequirementKey(), x == r ? dependsOn : x.getDependsOn().stream().map(UUID::fromString).toList());
+            graph.put(x.getRequirementKey(), x == r ? dependsOn : TicketPlanService.dependencies(x));
         }
         if (reaches(graph, r.getRequirementKey(), r.getRequirementKey(), new HashSet<>())) {
             throw new DomainRuleViolation("Zirkuläre Abhängigkeit zwischen Anforderungen.");
