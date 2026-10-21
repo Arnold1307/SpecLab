@@ -44,7 +44,7 @@ class ApprovalController {
     @GetMapping
     List<ApprovalView> list(@PathVariable UUID specId) {
         specs.summary(specId);
-        return approvals.approvalsFor(specId);
+        return approvals.approvalViewsFor(specId);
     }
 
     record ApprovalRequest(Role role, String comment) {}

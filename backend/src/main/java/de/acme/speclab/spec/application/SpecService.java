@@ -31,11 +31,14 @@ public class SpecService implements Specs {
     private final SpecQualityService qualityService;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final de.acme.speclab.persona.Personas personas;
+    private final de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo;
 
     public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
                        OpenSpecRenderer renderer, SpecQualityService qualityService,
                        org.springframework.context.ApplicationEventPublisher events,
-                       de.acme.speclab.persona.Personas personas) {
+                       de.acme.speclab.persona.Personas personas,
+                       de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo) {
+        this.questionRepo = questionRepo;
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
         this.renderer = renderer; this.qualityService = qualityService; this.events = events;
         this.personas = personas;
@@ -276,6 +279,17 @@ public class SpecService implements Specs {
             String authorName = personas.find(v.getCreatedBy()).map(de.acme.speclab.persona.PersonaView::name).orElse(null);
             return new de.acme.speclab.spec.SpecProvenance(v.getId(), v.getVersionNo(), v.getCreatedBy(), authorName, content);
         }).toList();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public List<de.acme.speclab.spec.SpecQuestionSummary> questionsOf(UUID workItemId) {
+        return repo.findByWorkItemIdOrderByVersionNoAsc(workItemId).stream()
+                .flatMap(v -> questionRepo.findBySpecVersionIdOrderByCreatedAtAsc(v.getId()).stream())
+                .map(q -> new de.acme.speclab.spec.SpecQuestionSummary(q.getId(), q.getSpecVersionId(), q.getText(),
+                        q.getAskedBy(), q.getStatus().name(), q.getAnswer(), q.getAnsweredBy(), q.getCreatedAt(),
+                        q.getAnsweredAt()))
+                .sorted(java.util.Comparator.comparing(de.acme.speclab.spec.SpecQuestionSummary::createdAt))
+                .toList();
     }
 
     // ---- intern ----

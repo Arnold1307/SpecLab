@@ -64,8 +64,8 @@ class ComplianceTraceServiceTest {
         when(specs.provenanceOf(workItemId)).thenReturn(List.of(new de.acme.speclab.spec.SpecProvenance(
                 spec.id(), 1, "tom", "Tom", "# Requirement\nSSO verwenden\n")));
         when(workItems.transitions(workItemId)).thenReturn(List.of(
-                new TransitionView(Stage.DRAFT, Stage.APPROVAL, "tom", "Start", Instant.now()),
-                new TransitionView(Stage.APPROVAL, Stage.IMPLEMENTATION, "sara", "Freigabe", Instant.now())
+                new TransitionView(UUID.randomUUID(), Stage.DRAFT, Stage.APPROVAL, "tom", "Start", Instant.now()),
+                new TransitionView(UUID.randomUUID(), Stage.APPROVAL, Stage.IMPLEMENTATION, "sara", "Freigabe", Instant.now())
         ));
 
         AuditLogEntry entry = new AuditLogEntry(

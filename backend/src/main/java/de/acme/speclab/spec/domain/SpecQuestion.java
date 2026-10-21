@@ -35,4 +35,5 @@ public class SpecQuestion {
     public String getAnswer() { return answer; }
     public String getAnsweredBy() { return answeredBy; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getAnsweredAt() { return answeredAt; }
 }
