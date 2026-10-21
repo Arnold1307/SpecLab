@@ -49,18 +49,18 @@
   - `Requirement#keepKeyFrom(Requirement previous): void` (package-private, nur für `copyAsNext`).
   - `RequirementTicket` (Entity, Task 8) liest `requirement_ticket` aus Task 1.
 
-- [ ] **Step 1: Failing test schreiben**
+- [x] **Step 1: Failing test schreiben**
 
 `RequirementKeyTest` (JUnit 5, reine Domänenklasse, kein Spring):
 - `copyAsNextKeepsRequirementKeyAndDependencies`: Version 1 mit einer Anforderung, `setDependsOn(List.of(otherKey))`, `copyAsNext()` → Schlüssel gleich, `getDependsOn()` gleich.
 - `newRequirementGetsFreshKey`: zwei `addRequirement`-Aufrufe ergeben unterschiedliche, nicht-null Schlüssel.
 
-- [ ] **Step 2: Test laufen lassen, Fehlschlag prüfen**
+- [x] **Step 2: Test laufen lassen, Fehlschlag prüfen**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=RequirementKeyTest"`
 Expected: FAIL (Methoden fehlen).
 
-- [ ] **Step 3: Migration schreiben**
+- [x] **Step 3: Migration schreiben**
 
 `V20__sdlc_welle5.sql`:
 - `ALTER TABLE requirement ADD COLUMN requirement_key uuid;` dann `UPDATE requirement SET requirement_key = gen_random_uuid();` dann `ALTER COLUMN requirement_key SET NOT NULL`.
@@ -70,18 +70,18 @@ Expected: FAIL (Methoden fehlen).
 - `CREATE TABLE spec_question (id uuid PRIMARY KEY, spec_version_id uuid NOT NULL REFERENCES spec_version(id), text varchar(2000) NOT NULL, asked_by varchar(32) NOT NULL, status varchar(16) NOT NULL, answer varchar(2000), answered_by varchar(32), created_at timestamptz NOT NULL DEFAULT now(), answered_at timestamptz);`
 - Prüfen: Tabellenname `requirement` und Spalte `id` laut `V1__schema.sql:96`.
 
-- [ ] **Step 4: Minimal implementieren**
+- [x] **Step 4: Minimal implementieren**
 
 - `Requirement`: Feld `@Column(name = "requirement_key") private UUID requirementKey = UUID.randomUUID();`, Feld `dependsOn` als `List<String>` mit `@Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb") @Column(name = "depends_on", columnDefinition = "jsonb")`, identisch zum Muster von `sources`.
 - `keepKeyFrom(prev)`: setzt `requirementKey = prev.requirementKey`, kopiert `dependsOn`.
 - `SpecVersion.copyAsNext()`: nach `addRequirement` `nr.keepKeyFrom(r)` aufrufen.
 
-- [ ] **Step 5: Test grün, Modulith prüfen**
+- [x] **Step 5: Test grün, Modulith prüfen**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='RequirementKeyTest,SchemaTest,ModularityTest'"`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/src/main/resources/db/migration/V20__sdlc_welle5.sql backend/src/main/java/de/acme/speclab/spec/domain backend/src/test/java/de/acme/speclab/spec/domain/RequirementKeyTest.java
@@ -108,16 +108,16 @@ git commit -m "feat(spec): add stable requirement key and ticket mapping schema"
 - `SpecService.submit(UUID vid, boolean confirmWarnings, PersonaView who): SpecView` bleibt in der Signatur; intern kein Repository-Aufruf mehr.
 - `SpecService.mergeRequestOf` entfällt.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 `CodeRepositoryReadOnlyTest` (Unit, kein Spring): `CodeRepository.class.getMethods()` enthält keinen Namen `openMergeRequest` oder `merge`; `LocalRepoAdapter.class.getMethods()` ebenso. Ergänzend: `SpecService.class.getDeclaredFields()` enthält kein Feld vom Typ `CodeRepository`.
 
-- [ ] **Step 2: Fehlschlag prüfen**
+- [x] **Step 2: Fehlschlag prüfen**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=CodeRepositoryReadOnlyTest"`
 Expected: FAIL.
 
-- [ ] **Step 3: Entfernen**
+- [x] **Step 3: Entfernen**
 
 - Port und Adapter wie oben; `local_merge_request`-Tabelle bleibt (kein Schema-Drop).
 - `SpecService.submit`: Zeilen mit `repository.openMergeRequest` entfernen, `v.submit()` aufrufen, `repo.save(v)`, `SpecSubmitted` publizieren.
@@ -125,16 +125,16 @@ Expected: FAIL.
 - `ReviewOutcomeListener`: Feld und Konstruktor-Parameter `CodeRepository` entfernen; in `on(SpecApproved)` nur `specs.markApproved(...)`.
 - `SpecVersion.submit()` setzt nur `status = IN_REVIEW`; Feld `mergeRequestRef` bleibt gelesen (Altdaten), wird nicht mehr geschrieben.
 
-- [ ] **Step 4: Tests anpassen und laufen lassen**
+- [x] **Step 4: Tests anpassen und laufen lassen**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='CodeRepositoryReadOnlyTest,LocalAdaptersTest,ReviewFlowTest,SpecApiTest,SpecServiceTest'"`
 Expected: PASS. Fehlende Konstruktor-Aufrufe in Tests mit `grep -rn "new SpecService\|new ReviewOutcomeListener"` finden und anpassen.
 
-- [ ] **Step 5: Dokumentation**
+- [x] **Step 5: Dokumentation**
 
 `docs/08-operations.md`: Abschnitt „Repository-Anbindung“ – Dienstkonto nur mit Leserechten; SpecLab schreibt nicht ins Repository.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A backend docs/08-operations.md
@@ -165,7 +165,7 @@ git commit -m "refactor(integration): remove repository write paths"
   - `POST /api/specs/{vid}/questions` Body `{ "text": string }`
   - `POST /api/spec-questions/{qid}/answer` Body `{ "answer": string }`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 - `devAsksQuestionOnApprovedCurrentVersion`: DEV stellt Frage an APPROVED aktuelle Version → 201, Status `OPEN`.
 - `questionChangesNoApprovedContent`: vor und nach der Frage sind Status, Anforderungen und Szenarien der Version gleich.
@@ -177,18 +177,18 @@ git commit -m "refactor(integration): remove repository write paths"
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=SpecQuestionApiTest"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - Entity mit `UUID id`, `UUID specVersionId`, `String text`, `String askedBy`, `SpecQuestionStatus status` (Enum `OPEN, ANSWERED` im Entity-Paket, als String gespeichert), `String answer`, `String answeredBy`, `Instant createdAt`, `Instant answeredAt`.
 - `ask`: Version laden, prüfen aktuelle Version (`findTopByWorkItemIdOrderByVersionNoDesc(...).getId()`), Status `APPROVED`, `who.role() == Role.DEV`, Text getrimmt, nicht leer, max. 2000 Zeichen. Speichern. Keine Änderung an `SpecVersion`.
 - `answer`: `who.role()` in `{PO, BA}`; Status `OPEN` sonst `DomainRuleViolation`.
 - Controller: `CurrentPersona.get()` liefert `PersonaView`; kein Persona-Feld aus Body.
 
-- [ ] **Step 3: Grün**
+- [x] **Step 3: Grün**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecQuestionApiTest,SpecApiTest'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -214,7 +214,7 @@ git commit -m "feat(spec): add open questions on the current approved spec versi
     - `NotFoundException` wenn Version nicht existiert, Projekt nicht passt, oder Status nicht `APPROVED`/`SUPERSEDED`.
   - `SpecExportAccess.exportable(ApiClientContext client): List<SpecVersion>` – nur eigenes Projekt, nur exportierbare Status (für MCP-Liste).
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `SpecExportAccessTest`:
 - `exportOfOtherProjectIsNotFound`
@@ -228,19 +228,19 @@ git commit -m "feat(spec): add open questions on the current approved spec versi
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecExportAccessTest,ApiTokenServiceTest'"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - `ApiTokenService.createToken`: nach der Scope-Prüfung: `if (scopes.contains("spec:export") && projectId == null) throw new DomainRuleViolation("Der Scope spec:export braucht ein Projekt.");`
 - `ApiClientContext.current()` wie oben, Principal-Typ `ApiTokenPrincipal` liegt in `identity.api`; die Klasse im Wurzelpaket darf darauf zugreifen.
 - `SpecExportAccess`: Projekt der Version über `WorkItems.getById(v.getWorkItemId()).projectId()`. Rolle über `Personas.find(...)` (öffentlich, `persona`-Wurzel).
 
-- [ ] **Step 3: ApiTokenIntegrationTest prüfen**
+- [x] **Step 3: ApiTokenIntegrationTest prüfen**
 
 Der bestehende Test mit Scope `spec:export` (Zeile ~149) muss ein `projectId` setzen; sonst anpassen.
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecExportAccessTest,ApiTokenServiceTest,ApiTokenIntegrationTest,ModularityTest'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -266,7 +266,7 @@ git commit -m "feat(identity): require a project for spec export tokens and chec
   - `SpecExportService.exportableFor(ApiClientContext client): List<UUID>` – für MCP.
 - REST: `GET /api/export/specs/{vid}` → `text/markdown; charset=utf-8`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `SpecPackageRendererTest` (Unit, Eingabe-Records statt Entities):
 - `headerHasVersionIdAndStatus`: Zeile mit `Versions-ID: <vid>` und `Status: APPROVED`.
@@ -282,18 +282,18 @@ git commit -m "feat(identity): require a project for spec export tokens and chec
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecPackageRendererTest,SpecExportApiTest'"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - `SpecPackageRenderer.render(PackageInput)`: Eingabe ist ein Record mit Feldern aus `SpecView`, Work-Item-Key, Projektname, Entscheidungen (Titel + Status + Text), Glossar-/Standard-Einträge. Reihenfolge der Abschnitte frei (Builder), Pflicht: Versions-ID, Status, Quellen, Annahmen, Szenarien, Entscheidungen, Glossar, Standards.
 - Keine generierten Implementierungsdateien.
 - `KnowledgeService.acceptedOfKinds`: nur Status `ACCEPTED` des Projekts.
 - Controller ruft `SpecExportService.render(vid, ApiClientContext.current().orElse(null))`; Produces `text/markdown`.
 
-- [ ] **Step 3: Grün**
+- [x] **Step 3: Grün**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecPackageRendererTest,SpecExportApiTest,ModularityTest'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -324,7 +324,7 @@ Protokoll-Vorgabe (Builder-Freiheit laut Design, verbindlich ist nur dies):
 - Fehler: unbekannte Methode `-32601`; ungültige Parameter `-32602`; nicht gefunden oder verweigert `-32002` mit deutscher Meldung.
 - Keine neue Abhängigkeit (Spring-AI-MCP ist nicht im Build); Jackson `JsonNode` reicht.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `SpecMcpApiTest`:
 - `withoutTokenIsRejected` (401 oder 403).
@@ -338,18 +338,18 @@ Protokoll-Vorgabe (Builder-Freiheit laut Design, verbindlich ist nur dies):
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=SpecMcpApiTest"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - `@RestController`, `@PostMapping(path = "/mcp", consumes = "application/json", produces = "application/json")`, Body als `JsonNode`.
 - Method-Switch auf `method`-Feld; `params` mit `ObjectNode`-Zugriff.
 - `ApiClientContext.current()` – bei leerem Wert `AccessDeniedException`.
 - `SecurityConfig`: Regel vor `anyRequest()` einfügen; CSRF für Bearer-Requests ist bereits ausgenommen (Zeile ~71).
 
-- [ ] **Step 3: Grün**
+- [x] **Step 3: Grün**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='SpecMcpApiTest,ModularityTest,SecurityConfig*'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -377,7 +377,7 @@ git commit -m "feat(spec): add read-only MCP endpoint for approved spec packages
   - `RequirementTicket` Felder: `requirementKey`, `workItemId`, `ticketKey`, `marker`, `state`, `contentHash`, `title`, `lastSpecVersionId`.
 - Inhalt pro Anforderung für Hash und Titel: `title`, `text`, Szenario-Titel in Reihenfolge.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `TicketPlanServiceTest` (Spring, Muster `SpecServiceTest`):
 - `previewCreatesOneItemPerRequirement` (Action CREATE, leere Tabelle).
@@ -391,18 +391,18 @@ git commit -m "feat(spec): add read-only MCP endpoint for approved spec packages
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=TicketPlanServiceTest"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - Hash: SHA-256 hex über `title + "\n" + text + "\n" + scenarioTitles.join("\n")` (Hilfsmethode `contentHash`).
 - Topologische Sortierung: Kahn; Zyklus → `DomainRuleViolation("Zirkuläre Abhängigkeit zwischen Anforderungen.")`.
 - Entfernt: Mapping-Zeilen des Arbeitsvorgangs mit `state = CREATED`, deren `requirementKey` in der Version fehlt → `CLOSE` mit `ticketKey`.
 - `ticketKey` in PlanItem: aus Mapping, sonst `null`.
 
-- [ ] **Step 3: Grün**
+- [x] **Step 3: Grün**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='TicketPlanServiceTest,SpecApiTest'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -436,7 +436,7 @@ Ablauf je Item in topologischer Reihenfolge, jeder Schritt in eigener Transaktio
 - CLOSE: `updateStatus(key, "Done")` → Zeile `CLOSED`.
 - UNCHANGED: nur `lastSpecVersionId`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `TicketCreationServiceTest`:
 - `withoutConfirmNoTicketIsCreated` – Review-Focus-Gegenbeleg: keine Zeile in `local_ticket`.
@@ -449,17 +449,17 @@ Ablauf je Item in topologischer Reihenfolge, jeder Schritt in eigener Transaktio
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest=TicketCreationServiceTest"` → FAIL.
 
-- [ ] **Step 2: Implementieren**
+- [x] **Step 2: Implementieren**
 
 - `LocalTicketAdapter.findByMarker`: `SELECT ... FROM local_ticket WHERE description LIKE :m` mit `m = "%" + marker + "%"` (Marker enthält kein `%`).
 - `LocalTicketAdapter.update`: `UPDATE local_ticket SET title = :t, description = :d WHERE key = :k` dann `get(key)`.
 - Keine Jira-Schreibaktion.
 
-- [ ] **Step 3: Grün**
+- [x] **Step 3: Grün**
 
 Run: `bash -c "cd backend && ./mvnw test -Dtest='TicketCreationServiceTest,LocalAdaptersTest,JiraTicketSystemTest,TicketPlanServiceTest'"` → PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add backend/src
@@ -488,19 +488,19 @@ Verhalten (Pflicht):
 - Fragen-Liste zeigt offene und beantwortete Fragen; Formular zum Stellen; Antwort-Formular nur für die Rollen PO und BA (Rolle aus bestehendem Persona-Kontext).
 - Alle Texte auf Deutsch. Buttons mit Text, keine Icons ohne Beschriftung.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 - `TicketPlanPanel.test.tsx`: `confirmButtonDisabledUntilChecked`; `postsConfirmTrueAfterCheck`.
 - `SpecQuestions.test.tsx`: `rendersOpenAndAnsweredQuestions`; `askFormSubmitsText`.
 
 Run: `cd frontend && npm run test -- --pool=threads TicketPlanPanel SpecQuestions` → FAIL.
 
-- [ ] **Step 2: Implementieren, Schema, Lint**
+- [x] **Step 2: Implementieren, Schema, Lint**
 
 Run: `cd frontend && npm run test -- --pool=threads` (Vollständiger Lauf), `npm run lint`, `npm run build`.
 Expected: alle grün.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add frontend
@@ -515,21 +515,21 @@ git commit -m "feat(frontend): add ticket plan preview and spec questions"
 - Modify: `docs/08-operations.md` (MCP-Anbindung: URL `/mcp`, Token mit `spec:export` und Projekt, Rollen; Repository nur lesend; Ticket-Anlage nur lokal)
 - Modify: `docs/superpowers/specs/2026-10-20-speclab-sdlc-welle5-uebergabe-design.md` (Status „umgesetzt“)
 
-- [ ] **Step 1: Gesamtprüfung Backend**
+- [x] **Step 1: Gesamtprüfung Backend**
 
 Run (Hintergrund, Timeout mindestens 900000 ms): `bash -c "cd backend && ./mvnw verify"`
 Expected: BUILD SUCCESS, alle Tests grün (Welle-4-Stand: 513 Tests, plus neue).
 
-- [ ] **Step 2: Gesamtprüfung Frontend**
+- [x] **Step 2: Gesamtprüfung Frontend**
 
 Run: `cd frontend && npm run lint && npm run test -- --pool=threads && npm run build`
 Expected: grün.
 
-- [ ] **Step 3: Gesamtreview**
+- [x] **Step 3: Gesamtreview**
 
 Frischer Reviewer (Opus) über den gesamten Branch gegen Spec und Review Focus. Befunde nach dem Muster der Welle 4 beheben.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs
