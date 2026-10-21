@@ -85,8 +85,8 @@ export function useAnswerQuestion(vid: string) {
 
 /** Anforderung mit Schlüssel und Abhängigkeiten (Felder aus SpecView; schema.d.ts folgt mit npm run api:gen). */
 export interface RequirementDependencies {
-  id: string;
-  title: string;
+  id?: string;
+  title?: string;
   requirementKey?: string;
   dependsOn?: string[];
 }
