@@ -2,6 +2,7 @@ package de.acme.speclab.integration.infrastructure;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.integration.JiraUnavailableException;
+import de.acme.speclab.integration.LocalTickets;
 import de.acme.speclab.integration.TicketDraft;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 // Full context with Jira enabled; JiraClient is replaced by a mock so no test ever calls the real sandbox.
@@ -43,6 +45,7 @@ class JiraTicketSystemTest {
     @Autowired TicketSystem tickets;
     @MockitoBean JiraClient jira;
     @Autowired JiraSyncStateRepository syncState;
+    @Autowired LocalTickets localTickets;
 
     @Test
     void linkingTheSameTicketTwiceIsRejected() {
@@ -128,6 +131,14 @@ class JiraTicketSystemTest {
         JiraSyncStateRepository.State state = syncState.read();
         assertThat(state.lastError()).isEqualTo("Jira antwortet mit HTTP 401");
         assertThat(state.lastErrorAt()).isNotNull();
+    }
+
+    @Test
+    void specTicketsStayLocalWhileJiraIsEnabled() {
+        TicketView local = localTickets.create(new TicketDraft("Aus Spec", "Story", "MEDIUM", "speclab:jira-mode"));
+
+        assertThat(localTickets.findByMarker("speclab:jira-mode")).map(TicketView::key).contains(local.key());
+        verifyNoInteractions(jira);
     }
 
     private static JiraIssue issue(String key, String summary) {
