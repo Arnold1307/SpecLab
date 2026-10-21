@@ -12,6 +12,7 @@ const TABS = [
   { to: 'freigabe', label: 'Freigabe' },
   { to: 'abnahme', label: 'Abnahme' },
   { to: 'release', label: 'Release' },
+  { to: 'retro', label: 'Retro' },
   { to: 'compliance', label: 'Compliance & Trace' },
 ];
 

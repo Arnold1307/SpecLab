@@ -214,4 +214,29 @@ describe('KnowledgePage', () => {
       });
     });
   });
+
+  it('shows the retro origin of a proposal', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([
+      {
+        id: 'prop-9',
+        title: 'Rundung auf Cent',
+        kind: 'DECISION',
+        status: 'PROPOSED',
+        fileName: null,
+        sizeChars: 40,
+        createdBy: 'tom',
+        createdAt: '2026-10-21T10:00:00Z',
+        originRetroId: 'retro-1',
+        originWorkItemKey: 'PROJ-347',
+      },
+    ]);
+    render(<KnowledgePage />);
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Vorschläge & Eingang/ })).toHaveTextContent('(1)');
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Vorschläge & Eingang/ }));
+    expect(screen.getByText('Aus Retro zu PROJ-347')).toBeInTheDocument();
+  });
 });
