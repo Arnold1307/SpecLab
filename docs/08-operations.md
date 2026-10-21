@@ -116,6 +116,18 @@ Die Ticket-Vorschau (`GET /api/specs/{versionId}/ticket-plan`) zeigt je Anforder
 
 Eine Entwicklerin oder ein Entwickler (Rolle DEV) stellt eine Rückfrage zur **aktuellen, freigegebenen** Version (`POST /api/specs/{versionId}/questions`). PO und BA beantworten sie (`POST /api/spec-questions/{id}/answer`). Rückfragen ändern keine freigegebene Version; eine Änderung läuft über eine neue Version und Freigabe.
 
+### Spec-Retro (Welle 6)
+
+Eine Retro liest den Verlauf eines Arbeitspunkts und schlägt Wissenseinträge vor (`POST /api/work-items/{key}/retros`; `GET /api/work-items/{key}/retros` listet die bisherigen Läufe).
+
+- Starten dürfen PO, BA, RE, DEV und QA. Die Rolle VIEWER darf keine Retro starten.
+- Voraussetzung ist mindestens eine Spec-Version mit Status `APPROVED`. `SUPERSEDED` und `ARCHIVED` zählen nicht; sonst antwortet der Server mit 409 und einer verständlichen Meldung.
+- Externe Notizen sind reiner Text: bis zu 5 Notizen, je höchstens 4.000 Zeichen, die Quelle höchstens 500 Zeichen.
+- Jede Feststellung verweist auf den Verlauf (Spec-Versionen, Rückfragen, Reviews usw.). Der Server prüft diese Verweise; Feststellungen ohne gültigen Beleg werden verworfen.
+- Vorschläge haben den Status `PROPOSED`, bis eine Kuratorin oder ein Kurator sie annimmt. Erst angenommene Einträge gelangen in Prompts.
+- Ein abgelehnter oder entfernter Vorschlag wird an der Retro als „abgelehnt oder entfernt“ angezeigt.
+- Jeder Lauf schreibt die Audit-Aktion `RETRO_COMPLETED`.
+
 ---
 
 ## Multi-Projekt-Betrieb & Rollen
