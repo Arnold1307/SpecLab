@@ -28,21 +28,22 @@ class WorkshopController {
     SessionView view(@PathVariable UUID id) { return workshop.view(id); }
 
     @PostMapping("/api/workshops/{id}/next")
-    SseEmitter next(@PathVariable UUID id) {
+    SseEmitter next(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean withDocs) {
         PersonaView who = persona.get();
         return sse.run(status -> {
             status.accept("liest Ticket und Code-Wissen …");
-            return workshop.nextQuestion(id, who);
+            return workshop.nextQuestion(id, who, withDocs);
         });
     }
 
     @PostMapping("/api/workshops/{id}/answers")
-    SseEmitter answer(@PathVariable UUID id, @Valid @RequestBody Dtos.AnswerRequest r) {
+    SseEmitter answer(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean withDocs,
+                      @Valid @RequestBody Dtos.AnswerRequest r) {
         PersonaView who = persona.get();
         workshop.recordAnswer(id, r.questionId(), r.text(), who);   // 400/409 als JSON, bevor der Stream startet
         return sse.run(status -> {
             status.accept("Antwort gespeichert – KI denkt nach …");
-            return workshop.nextQuestion(id, who);
+            return workshop.nextQuestion(id, who, withDocs);
         });
     }
 

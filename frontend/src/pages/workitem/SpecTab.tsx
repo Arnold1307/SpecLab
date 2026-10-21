@@ -23,10 +23,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/shared/EmptyState';
 import { ErrorNote } from '@/shared/ErrorNote';
 import { QualityLight } from '@/shared/QualityLight';
+import { DependencyEditor } from '@/features/spec/DependencyEditor';
 import { SpecDocument } from '@/features/spec/SpecDocument';
 import { ScenarioDialog, type ScenarioForm } from '@/features/spec/ScenarioDialog';
 import { RepoFilesView } from '@/features/spec/RepoFilesView';
 import { SubmitDialog } from '@/features/spec/SubmitDialog';
+import { TicketPlanPanel } from '@/features/spec/TicketPlanPanel';
+import { SpecQuestions } from '@/features/spec/SpecQuestions';
 import { useItemContext } from './WorkItemLayout';
 
 const STATUS: Record<string, string> = {
@@ -156,13 +159,16 @@ export default function SpecTab() {
           renderRequirementActions={
             editable
               ? (r) => (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setScenario({ requirementId: r.id, title: '', given: '', when: '', then: '' })}
-                  >
-                    <Plus className="size-4" aria-hidden /> Szenario hinzufügen
-                  </Button>
+                  <span className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setScenario({ requirementId: r.id, title: '', given: '', when: '', then: '' })}
+                    >
+                      <Plus className="size-4" aria-hidden /> Szenario hinzufügen
+                    </Button>
+                    <DependencyEditor vid={spec.id} requirement={r} others={spec.requirements} />
+                  </span>
                 )
               : undefined
           }
@@ -257,6 +263,13 @@ export default function SpecTab() {
             )}
           </section>
         </SpecDocument>
+      )}
+
+      {!showFiles && spec.status === 'APPROVED' && (
+        <div className="space-y-6">
+          <TicketPlanPanel specVersionId={spec.id} />
+          <SpecQuestions specVersionId={spec.id} />
+        </div>
       )}
 
       {editable && (

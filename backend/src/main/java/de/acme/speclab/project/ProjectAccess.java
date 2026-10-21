@@ -5,6 +5,7 @@ import de.acme.speclab.project.domain.ProjectMembership;
 import de.acme.speclab.project.infrastructure.ProjectMembershipRepository;
 import de.acme.speclab.project.infrastructure.ProjectRepository;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.ProjectMemberships;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -14,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service("projectAccess")
 @Transactional(readOnly = true)
-public class ProjectAccess {
+public class ProjectAccess implements ProjectMemberships {
 
     private final ProjectRepository projects;
     private final ProjectMembershipRepository memberships;
@@ -40,6 +41,11 @@ public class ProjectAccess {
         return projects.findByKey(projectKey.trim().toUpperCase())
                 .filter(project -> checkProjectAccess(project, personaId, isOrgAdmin))
                 .isPresent();
+    }
+
+    @Override
+    public boolean canExportSpecs(UUID projectId, String personaId) {
+        return hasAnyRole(projectId, personaId, EnumSet.of(ProjectRole.DEV, ProjectRole.QA), false);
     }
 
     private boolean checkProjectAccess(Project proj, String personaId, boolean isOrgAdmin) {

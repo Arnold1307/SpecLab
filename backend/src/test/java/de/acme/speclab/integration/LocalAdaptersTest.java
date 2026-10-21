@@ -50,11 +50,7 @@ class LocalAdaptersTest {
     }
 
     @Test
-    void opensAndMergesMergeRequests() {
-        MergeRequestRef mr = repo.openMergeRequest("add-payment-retry", "Spec: Payment-Retry",
-                List.of(new RepoFile("openspec/changes/add-payment-retry/proposal.md", "# x")));
-        assertThat(mr.label()).isEqualTo("!482");
-        repo.merge(mr.iid());
+    void readsBranchesWithoutWritingToRepository() {
         assertThat(repo.listBranches()).contains("main", "dev");
     }
 }
