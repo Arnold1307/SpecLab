@@ -36,6 +36,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/specs/{vid}/requirements/{rid}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setDependencies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rpc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshops/{id}/step": {
         parameters: {
             query?: never;
@@ -340,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTokens"];
+        put?: never;
+        post: operations["createToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tickets": {
         parameters: {
             query?: never;
@@ -350,6 +414,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/specs/{vid}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createTickets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -404,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/specs/{vid}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/specs/{vid}/comments": {
         parameters: {
             query?: never;
@@ -443,7 +539,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         post: operations["approve_2"];
         delete?: never;
@@ -461,7 +557,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["ask"];
+        post: operations["ask_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -510,6 +606,150 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/spec-questions/{qid}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answer_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAccessibleProjects"];
+        put?: never;
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post: operations["addText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listProposals"];
+        put?: never;
+        post: operations["createProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/proposals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ask_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMembers"];
+        put?: never;
+        post: operations["addOrUpdateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMappings"];
+        put?: never;
+        post: operations["addOrUpdateMapping"];
         delete?: never;
         options?: never;
         head?: never;
@@ -580,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -587,7 +843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_1"];
         delete?: never;
@@ -658,6 +914,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["update"];
+        trace?: never;
+    };
+    "/api/admin/users/{id}/auditor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["setAuditor"];
         trace?: never;
     };
     "/api/workshops/{id}": {
@@ -852,6 +1124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/specs/{vid}/ticket-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ticketPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/specs/{vid}/review": {
         parameters: {
             query?: never;
@@ -923,7 +1211,55 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/specs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["releasedSpecs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProject"];
         put?: never;
         post?: never;
         delete?: never;
@@ -996,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/jira/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inbox": {
         parameters: {
             query?: never;
@@ -1004,6 +1356,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/specs/{vid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compliance/trace/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compliance/trace/{key}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1044,6 +1444,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sso/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSsoProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -1060,6 +1476,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/export/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/knowledge/proposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["rejectProposal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/members/{personaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mappings/{idpGroup}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1071,11 +1615,13 @@ export interface components {
         RequirementView: {
             /** Format: uuid */
             id?: string;
+            requirementKey?: string;
             capability?: string;
             title?: string;
             text?: string;
             scenarios?: components["schemas"]["ScenarioView"][];
             sources?: string[];
+            dependsOn?: string[];
         };
         ScenarioView: {
             /** Format: uuid */
@@ -1103,10 +1649,10 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             requirements?: components["schemas"]["RequirementView"][];
-            assumptions?: string[];
             tasks?: components["schemas"]["TaskView"][];
             versions?: components["schemas"]["VersionRef"][];
             openPoints?: string[];
+            assumptions?: string[];
         };
         TaskView: {
             /** Format: uuid */
@@ -1130,6 +1676,40 @@ export interface components {
             given: string;
             when: string;
             then: string;
+        };
+        DependencyRequest: {
+            dependsOn: string[];
+        };
+        SettingBody: {
+            value?: string;
+        };
+        JsonNode: {
+            empty?: boolean;
+            array?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
+            number?: boolean;
+            bigInteger?: boolean;
+            bigDecimal?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            missingNode?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            double?: boolean;
+            short?: boolean;
+            /** @deprecated */
+            textual?: boolean;
+            pojo?: boolean;
+            string?: boolean;
+            binary?: boolean;
+            long?: boolean;
+            boolean?: boolean;
+            int?: boolean;
+            embeddedValue?: boolean;
         };
         StepRequest: {
             /** @enum {string} */
@@ -1274,6 +1854,8 @@ export interface components {
         WorkItemView: {
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            projectId?: string;
             key?: string;
             type?: string;
             category?: string;
@@ -1292,6 +1874,29 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        CreateTokenRequest: {
+            name: string;
+            /** Format: uuid */
+            projectId?: string;
+            scopes: string[];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        CreatedTokenResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            prefix?: string;
+            creatorPersonaId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            scopes?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            token?: string;
+        };
         CreateTicketRequest: {
             title: string;
             type: string;
@@ -1308,8 +1913,34 @@ export interface components {
             linked?: boolean;
             moduleHint?: string;
         };
+        TicketConfirmRequest: {
+            confirm?: boolean;
+        };
+        PlanItem: {
+            requirementKey?: string;
+            title?: string;
+            scenarioTitles?: string[];
+            blockedBy?: string[];
+            /** @enum {string} */
+            action?: "CREATE" | "UPDATE" | "CLOSE" | "UNCHANGED";
+            ticketKey?: string;
+        };
         SubmitRequest: {
             confirmWarnings?: boolean;
+        };
+        QuestionRequest: {
+            text?: string;
+        };
+        SpecQuestionView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            specVersionId?: string;
+            text?: string;
+            askedBy?: string;
+            status?: string;
+            answer?: string;
+            answeredBy?: string;
         };
         CommentRequest: {
             anchorType?: string;
@@ -1352,12 +1983,18 @@ export interface components {
             verdict?: string;
             comment?: string;
         };
-        PersonaView: {
-            id?: string;
-            name?: string;
-            /** @enum {string} */
-            role?: "RE" | "DEV" | "QA" | "PO";
-            avatarColor?: string;
+        ProblemDetail: {
+            /** Format: uri */
+            type?: string;
+            title?: string;
+            /** Format: int32 */
+            status?: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            properties?: {
+                [key: string]: unknown;
+            };
         };
         AskCodeRequest: {
             question?: string;
@@ -1384,9 +2021,16 @@ export interface components {
             /** Format: date-time */
             changedAt?: string;
         };
+        PersonaView: {
+            id?: string;
+            name?: string;
+            /** @enum {string} */
+            role?: "RE" | "BA" | "DEV" | "QA" | "PO";
+            avatarColor?: string;
+        };
         RetestRequest: {
             /** @enum {string} */
-            role?: "RE" | "DEV" | "QA" | "PO";
+            role?: "RE" | "BA" | "DEV" | "QA" | "PO";
             reason?: string;
         };
         AcceptanceView: {
@@ -1395,7 +2039,7 @@ export interface components {
             /** Format: uuid */
             specVersionId?: string;
             /** @enum {string} */
-            role?: "RE" | "DEV" | "QA" | "PO";
+            role?: "RE" | "BA" | "DEV" | "QA" | "PO";
             persona?: components["schemas"]["PersonaView"];
             status?: string;
             /** Format: date-time */
@@ -1405,8 +2049,110 @@ export interface components {
         };
         AcceptanceRequest: {
             /** @enum {string} */
-            role?: "RE" | "DEV" | "QA" | "PO";
+            role?: "RE" | "BA" | "DEV" | "QA" | "PO";
             comment?: string;
+        };
+        CreateProjectRequest: {
+            key?: string;
+            name?: string;
+            description?: string;
+            defaultWorkflowTemplate?: string;
+        };
+        ProjectView: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            name?: string;
+            description?: string;
+            defaultWorkflowTemplate?: string;
+            archived?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        TextRequest: {
+            title?: string;
+            content?: string;
+        };
+        KnowledgeView: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** @enum {string} */
+            kind?: "FILE" | "TEXT" | "SPEC" | "REPO_DOC" | "GLOSSARY" | "DECISION" | "STANDARD" | "RETRO";
+            /** @enum {string} */
+            status?: "PROPOSED" | "ACCEPTED";
+            fileName?: string;
+            /** Format: int32 */
+            sizeChars?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CreateProposalRequest: {
+            title?: string;
+            /** @enum {string} */
+            kind?: "FILE" | "TEXT" | "SPEC" | "REPO_DOC" | "GLOSSARY" | "DECISION" | "STANDARD" | "RETRO";
+            content?: string;
+            /** Format: uuid */
+            originWorkItemId?: string;
+            /** Format: uuid */
+            originSpecVersionId?: string;
+        };
+        KnowledgeDetailView: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** @enum {string} */
+            kind?: "FILE" | "TEXT" | "SPEC" | "REPO_DOC" | "GLOSSARY" | "DECISION" | "STANDARD" | "RETRO";
+            /** @enum {string} */
+            status?: "PROPOSED" | "ACCEPTED";
+            fileName?: string;
+            /** Format: int32 */
+            sizeChars?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            content?: string;
+            /** Format: uuid */
+            originWorkItemId?: string;
+            /** Format: uuid */
+            originSpecVersionId?: string;
+            /** Format: uuid */
+            originReleaseId?: string;
+            originMergeRequest?: string;
+            originCommitSha?: string;
+        };
+        AcceptProposalRequest: {
+            title?: string;
+            content?: string;
+        };
+        AskProjectRequest: {
+            question?: string;
+            /** Format: uuid */
+            specVersionId?: string;
+            modelRef?: components["schemas"]["ModelRef"];
+        };
+        ModelRef: {
+            provider?: string;
+            model?: string;
+        };
+        AskResponse: {
+            question?: string;
+            answer?: string;
+            sources?: string[];
+            model?: string;
+            /** Format: int32 */
+            durationMs?: number;
+        };
+        MemberRequest: {
+            personaId?: string;
+            roles?: ("RE" | "BA" | "DEV" | "QA" | "PO" | "VIEWER" | "PROJECT_ADMIN")[];
+        };
+        MappingRequest: {
+            idpGroup?: string;
+            roles?: ("RE" | "BA" | "DEV" | "QA" | "PO" | "VIEWER" | "PROJECT_ADMIN")[];
         };
         PasswordChangeRequest: {
             currentPassword?: string;
@@ -1420,6 +2166,16 @@ export interface components {
             personaId?: string;
             username?: string;
             admin?: boolean;
+            auditor?: boolean;
+        };
+        AuditVerificationResult: {
+            valid?: boolean;
+            /** Format: int64 */
+            totalEntries?: number;
+            /** Format: int64 */
+            firstCorruptedSeq?: number;
+            headHash?: string;
+            message?: string;
         };
         CreateAccountRequest: {
             username?: string;
@@ -1434,6 +2190,7 @@ export interface components {
             personaId?: string;
             admin?: boolean;
             enabled?: boolean;
+            auditor?: boolean;
         };
         EditDecisionRequest: {
             text: string;
@@ -1445,6 +2202,9 @@ export interface components {
         };
         UpdateAccountRequest: {
             enabled?: boolean;
+        };
+        AuditorRequest: {
+            auditor?: boolean;
         };
         BoardCardView: {
             /** Format: uuid */
@@ -1518,6 +2278,24 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        TokenSummaryResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            prefix?: string;
+            creatorPersonaId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            scopes?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+        };
         TicketDetail: {
             ticket?: components["schemas"]["TicketView"];
             hint?: components["schemas"]["WikiHint"];
@@ -1526,6 +2304,11 @@ export interface components {
             title?: string;
             ref?: string;
             excerpt?: string;
+        };
+        TicketPlan: {
+            /** Format: uuid */
+            specVersionId?: string;
+            items?: components["schemas"]["PlanItem"][];
         };
         Check: {
             code?: string;
@@ -1542,6 +2325,48 @@ export interface components {
         RepoFile: {
             path?: string;
             content?: string;
+        };
+        ReleasedSpecView: {
+            /** Format: uuid */
+            id?: string;
+            title?: string;
+            /** Format: uuid */
+            workItemId?: string;
+            /** Format: uuid */
+            specVersionId?: string;
+            /** Format: uuid */
+            releaseId?: string;
+            mergeRequest?: string;
+            commitSha?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ProjectDetailView: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            name?: string;
+            description?: string;
+            defaultWorkflowTemplate?: string;
+            archived?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            myRoles?: ("RE" | "BA" | "DEV" | "QA" | "PO" | "VIEWER" | "PROJECT_ADMIN")[];
+        };
+        ProjectMembershipView: {
+            /** Format: uuid */
+            projectId?: string;
+            personaId?: string;
+            roles?: ("RE" | "BA" | "DEV" | "QA" | "PO" | "VIEWER" | "PROJECT_ADMIN")[];
+            source?: string;
+        };
+        MappingView: {
+            /** Format: uuid */
+            projectId?: string;
+            idpGroup?: string;
+            roles?: ("RE" | "BA" | "DEV" | "QA" | "PO" | "VIEWER" | "PROJECT_ADMIN")[];
         };
         CardView: {
             key?: string;
@@ -1585,6 +2410,18 @@ export interface components {
             completedAt?: string;
             simulatorNotes?: string;
         };
+        JiraStatusView: {
+            enabled?: boolean;
+            /** Format: date-time */
+            lastSuccessAt?: string;
+            /** Format: date-time */
+            lastErrorAt?: string;
+            lastError?: string;
+            /** Format: int32 */
+            consecutiveFailures?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+        };
         InboxItem: {
             /** Format: uuid */
             workItemId?: string;
@@ -1596,18 +2433,105 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        AiStatus: {
-            provider?: string;
-            model?: string;
-            scripted?: boolean;
+        AuditLogEntry: {
+            /** Format: int64 */
+            seq?: number;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            actorAccountId?: string;
+            /** @enum {string} */
+            actorKind?: "USER" | "TOKEN" | "SYSTEM" | "INTEGRATION";
+            /** Format: uuid */
+            projectId?: string;
+            action?: string;
+            targetType?: string;
+            targetId?: string;
+            details?: string;
+            prevHash?: string;
+            hash?: string;
         };
-        AuditEntry: {
-            purpose?: string;
+        ComplianceGap: {
+            code?: string;
+            message?: string;
+            severity?: string;
+        };
+        ReleaseSummary: {
+            /** Format: uuid */
+            id?: string;
             status?: string;
+            /** Format: date-time */
+            releasedAt?: string;
+            /** Format: date-time */
+            deployedToProdAt?: string;
+            mergeCommitSha?: string;
+        };
+        SpecSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            workItemId?: string;
             /** Format: int32 */
-            latencyMs?: number;
+            versionNo?: number;
+            status?: string;
+            changesRequested?: boolean;
+            outdated?: boolean;
+            mergeRequestRef?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        TraceApproval: {
+            /** Format: uuid */
+            specVersionId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            approval?: components["schemas"]["ApprovalView"];
+        };
+        TraceSpecVersion: {
+            /** Format: uuid */
+            specVersionId?: string;
+            /** Format: int32 */
+            versionNo?: number;
+            authorPersonaId?: string;
+            authorName?: string;
+            contentHash?: string;
+            diff?: string;
+        };
+        TransitionView: {
+            /** @enum {string} */
+            from?: "DRAFT" | "APPROVAL" | "IMPLEMENTATION" | "DEV_TEST" | "STAGING" | "PRODUCTION" | "APPROVED" | "IN_DEMO" | "DEMO_DONE" | "IN_ACCEPTANCE" | "ACCEPTED" | "RELEASED" | "ARCHIVED";
+            /** @enum {string} */
+            to?: "DRAFT" | "APPROVAL" | "IMPLEMENTATION" | "DEV_TEST" | "STAGING" | "PRODUCTION" | "APPROVED" | "IN_DEMO" | "DEMO_DONE" | "IN_ACCEPTANCE" | "ACCEPTED" | "RELEASED" | "ARCHIVED";
+            personaId?: string;
+            reason?: string;
             /** Format: date-time */
             at?: string;
+        };
+        WorkItemTraceView: {
+            workItem?: components["schemas"]["WorkItemView"];
+            specVersions?: components["schemas"]["SpecSummary"][];
+            specProvenance?: components["schemas"]["TraceSpecVersion"][];
+            transitions?: components["schemas"]["TransitionView"][];
+            workshopDecisions?: components["schemas"]["DecisionView"][];
+            workshopTranscript?: components["schemas"]["WorkshopExchange"][];
+            approvals?: components["schemas"]["TraceApproval"][];
+            release?: components["schemas"]["ReleaseSummary"];
+            auditEvents?: components["schemas"]["AuditLogEntry"][];
+            gaps?: components["schemas"]["ComplianceGap"][];
+            auditHeadHash?: string;
+            /** Format: date-time */
+            generatedAt?: string;
+        };
+        WorkshopExchange: {
+            /** Format: int32 */
+            seq?: number;
+            sender?: string;
+            content?: string;
+            personaId?: string;
+            personaName?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         BoardView: {
             columns?: components["schemas"]["ColumnView"][];
@@ -1630,12 +2554,68 @@ export interface components {
             incidents?: number;
         };
         CsrfToken: {
+            headerName?: string;
             parameterName?: string;
             token?: string;
-            headerName?: string;
         };
         StatusResponse: {
             accountsExist?: boolean;
+        };
+        SsoProviderView: {
+            id?: string;
+            name?: string;
+            loginUrl?: string;
+        };
+        SsoStatusResponse: {
+            localLoginEnabled?: boolean;
+            providers?: components["schemas"]["SsoProviderView"][];
+        };
+        PageAuditLogEntry: {
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["AuditLogEntry"][];
+            /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageableObject: {
+            /** Format: int64 */
+            offset?: number;
+            paged?: boolean;
+            sort?: components["schemas"]["SortObject"];
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
+            unpaged?: boolean;
+        };
+        SortObject: {
+            empty?: boolean;
+            sorted?: boolean;
+            unsorted?: boolean;
+        };
+        ModelView: {
+            provider?: string;
+            model?: string;
+            label?: string;
+            capabilities?: string[];
+            isDefault?: boolean;
+        };
+        SettingView: {
+            key?: string;
+            present?: boolean;
+            secret?: boolean;
+            maskedValue?: string;
         };
     };
     responses: never;
@@ -1746,6 +2726,81 @@ export interface operations {
             };
         };
     };
+    setDependencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DependencyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecView"];
+                };
+            };
+        };
+    };
+    put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rpc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonNode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+        };
+    };
     step: {
         parameters: {
             query?: never;
@@ -1774,7 +2829,9 @@ export interface operations {
     };
     next: {
         parameters: {
-            query?: never;
+            query?: {
+                withDocs?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -1796,7 +2853,9 @@ export interface operations {
     };
     answer: {
         parameters: {
-            query?: never;
+            query?: {
+                withDocs?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -2306,6 +3365,50 @@ export interface operations {
             };
         };
     };
+    listTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenSummaryResponse"][];
+                };
+            };
+        };
+    };
+    createToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreatedTokenResponse"];
+                };
+            };
+        };
+    };
     create: {
         parameters: {
             query?: never;
@@ -2326,6 +3429,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    createTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanItem"][];
                 };
             };
         };
@@ -2408,6 +3537,54 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecQuestionView"][];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecQuestionView"];
+                };
+            };
+        };
+    };
     comment: {
         parameters: {
             query?: never;
@@ -2443,7 +3620,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["ApprovalRequest"];
             };
@@ -2455,12 +3632,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ReviewView"];
+                    "*/*": components["schemas"]["ProblemDetail"];
                 };
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2491,7 +3668,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["ApprovalRequest"];
             };
@@ -2503,12 +3680,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApprovalView"][];
+                    "*/*": components["schemas"]["ProblemDetail"];
                 };
             };
         };
     };
-    ask: {
+    ask_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2612,6 +3789,346 @@ export interface operations {
             };
         };
     };
+    answer_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SpecQuestionView"];
+                };
+            };
+        };
+    };
+    listAccessibleProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"][];
+                };
+            };
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeView"][];
+                };
+            };
+        };
+    };
+    addText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeView"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeView"];
+                };
+            };
+        };
+    };
+    listProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeDetailView"][];
+                };
+            };
+        };
+    };
+    createProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeDetailView"];
+                };
+            };
+        };
+    };
+    acceptProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeView"];
+                };
+            };
+        };
+    };
+    ask_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AskResponse"];
+                };
+            };
+        };
+    };
+    getMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectMembershipView"][];
+                };
+            };
+        };
+    };
+    addOrUpdateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MappingView"][];
+                };
+            };
+        };
+    };
+    addOrUpdateMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     startDemo: {
         parameters: {
             query?: never;
@@ -2700,7 +4217,27 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditVerificationResult"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2831,6 +4368,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    setAuditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditorRequest"];
             };
         };
         responses: {
@@ -3107,6 +4670,28 @@ export interface operations {
             };
         };
     };
+    ticketPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TicketPlan"];
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -3195,7 +4780,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3213,6 +4798,94 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AcceptanceView"][];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeDetailView"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    releasedSpecs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReleasedSpecView"][];
+                };
+            };
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectDetailView"];
                 };
             };
         };
@@ -3299,6 +4972,26 @@ export interface operations {
             };
         };
     };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JiraStatusView"];
+                };
+            };
+        };
+    };
     getInbox: {
         parameters: {
             query?: never;
@@ -3315,6 +5008,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InboxItem"][];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown;charset=UTF-8": string;
+                };
+            };
+        };
+    };
+    trace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkItemTraceView"];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -3363,6 +5122,26 @@ export interface operations {
             };
         };
     };
+    getSsoProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SsoStatusResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query: {
@@ -3382,6 +5161,181 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
                 };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                action?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageAuditLogEntry"];
+                };
+            };
+        };
+    };
+    export_2: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                action?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelView"][];
+                };
+            };
+        };
+    };
+    all_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingView"][];
+                };
+            };
+        };
+    };
+    revokeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rejectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                personaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idpGroup: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
