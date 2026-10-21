@@ -1,7 +1,9 @@
 package de.acme.speclab.spec.domain;
 
 import de.acme.speclab.shared.DomainRuleViolation;
+import de.acme.speclab.shared.JsonListConverter;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnTransformer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +20,8 @@ public class SpecVersion {
     private String why = "";
     private String what = "";
     @Column(name = "design_md") private String designMd = "";
+    @Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")
+    @Column(columnDefinition = "jsonb") private List<String> assumptions = new ArrayList<>();
     private boolean outdated;
     @Column(name = "changes_requested") private boolean changesRequested;
     @Column(name = "merge_request_ref") private String mergeRequestRef;
@@ -45,8 +49,16 @@ public class SpecVersion {
         this.why = why; this.what = what; this.designMd = designMd == null ? "" : designMd;
     }
 
+    public void setAssumptions(List<String> assumptions) {
+        this.assumptions = assumptions == null ? new ArrayList<>() : new ArrayList<>(assumptions);
+    }
+
     public Requirement addRequirement(String capability, String title, String text) {
-        Requirement r = new Requirement(this, capability, title, text, requirements.size() + 1);
+        return addRequirement(capability, title, text, List.of());
+    }
+
+    public Requirement addRequirement(String capability, String title, String text, List<String> sources) {
+        Requirement r = new Requirement(this, capability, title, text, requirements.size() + 1, sources);
         requirements.add(r);
         return r;
     }
@@ -62,8 +74,10 @@ public class SpecVersion {
     public SpecVersion copyAsNext() {
         SpecVersion next = new SpecVersion(workItemId, versionNo + 1);
         next.setTexts(why, what, designMd);
+        next.setAssumptions(assumptions);
         for (Requirement r : requirements) {
-            Requirement nr = next.addRequirement(r.getCapability(), r.getTitle(), r.getText());
+            Requirement nr = next.addRequirement(r.getCapability(), r.getTitle(), r.getText(), r.getSources());
+            nr.keepKeyFrom(r);
             r.getScenarios().stream().sorted(Comparator.comparingInt(Scenario::getSeq))
                     .forEach(s -> nr.addScenario(s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics()));
         }
@@ -71,9 +85,11 @@ public class SpecVersion {
         return next;
     }
 
-    public void submit(String mrRef) { this.status = SpecStatus.IN_REVIEW; this.mergeRequestRef = mrRef; }
+    public void submit() { this.status = SpecStatus.IN_REVIEW; }
     public void approve() { this.status = SpecStatus.APPROVED; }
     public void archive() { this.status = SpecStatus.ARCHIVED; }
+    /** Ersetzt die Version ohne Ablehnung durch eine Überarbeitung (keine Ablehnung, bleibt exportierbar). */
+    public void supersede() { this.status = SpecStatus.SUPERSEDED; }
     public void supersedeAfterChanges() { this.status = SpecStatus.SUPERSEDED; this.changesRequested = true; }
     public void markOutdated(boolean v) { this.outdated = v; }
 
@@ -84,6 +100,7 @@ public class SpecVersion {
     public String getWhy() { return why; }
     public String getWhat() { return what; }
     public String getDesignMd() { return designMd; }
+    public List<String> getAssumptions() { return assumptions; }
     public boolean isOutdated() { return outdated; }
     public boolean isChangesRequested() { return changesRequested; }
     public String getMergeRequestRef() { return mergeRequestRef; }
