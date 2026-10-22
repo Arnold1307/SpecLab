@@ -51,6 +51,8 @@ async function fixtures(page: Page) {
     else if (path === '/api/work-items/PROJ-347') body = item;
     else if (path === '/api/work-items/PROJ-347/spec') body = spec;
     else if (path === '/api/work-items/PROJ-347/retros') body = retros;
+    else if (path === '/api/ai/models') body = [{ provider: 'anthropic', model: 'claude-sonnet-5', label: 'Claude Sonnet 5', capabilities: [], isDefault: true }];
+    else if (path.startsWith('/api/ai/models/selection/')) body = null;
     await route.fulfill({ json: body });
   });
 }
