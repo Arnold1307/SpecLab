@@ -80,6 +80,45 @@ jobs:
       - run: npm run build
       - run: npm run test
 
+  # The e2e suite mocks every /api route, so serving the production build statically is enough — no backend needed.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Serve the built frontend
+        run: nohup npm run preview -- --port 8081 --strictPort > preview.log 2>&1 &
+      - name: Run Playwright suite
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8081/ > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:8081/ > /dev/null || { cat preview.log; exit 1; }
+          SPECLAB_URL=http://localhost:8081 npm run e2e
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+            frontend/preview.log
+          if-no-files-found: ignore
+
   # Deployment files: the compose file must parse and both images must build.
   docker:
     runs-on: ubuntu-latest
