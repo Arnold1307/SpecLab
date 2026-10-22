@@ -124,6 +124,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        # The compose file requires DB credentials; placeholders suffice for config validation.
       - run: docker compose config -q
+        env:
+          SPECLAB_DB_USER: ci-placeholder
+          SPECLAB_DB_PASSWORD: ci-placeholder
       - run: docker build -t speclab-backend:ci backend
       - run: docker build -t speclab-frontend:ci frontend

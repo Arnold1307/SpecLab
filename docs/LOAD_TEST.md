@@ -11,8 +11,9 @@ This directory contains a K6 load test script for performance and scalability te
 2. **Backend running on port 8080** — the script logs in with an account from `LOAD_USERNAME` / `LOAD_PASSWORD` and calls the backend directly
    (in the Docker Compose stack the backend port is not published, so run the backend locally):
    ```bash
+   cp .env.example .env   # DB-Zugangsdaten; compose braucht SPECLAB_DB_USER/PASSWORD
    docker compose up -d db
-   cd backend && ./mvnw spring-boot:run
+   cd backend && ANTHROPIC_API_KEY=sk-ant-... ./mvnw spring-boot:run
    ```
    Verify backend is available at `http://localhost:8080`
 
@@ -115,11 +116,12 @@ Adjust thresholds in `load-test.js` if needed.
 If AI API calls are rate-limited or timing out:
 
 ```bash
-SPECLAB_AI_PROVIDER=scripted docker-compose up -d
 k6 run backend/load-test.js
 ```
 
-This uses scripted/mock responses instead of real Claude API calls, allowing unlimited concurrent testing.
+There is no scripted provider in the application (startup with any `SPECLAB_AI_PROVIDER` other than `anthropic`
+fails fast). For load runs without AI pressure, target the non-AI endpoints; if Claude calls time out, raise the
+timeout settings in `application.yml` (see below) instead.
 
 ## Interpreting Results
 

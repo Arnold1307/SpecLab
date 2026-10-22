@@ -64,6 +64,9 @@ npm run api:gen
 ### Docker & Database
 
 ```bash
+# One-time: create the .env with DB credentials (git-ignored; compose fails fast without them)
+cp .env.example .env
+
 # Database only (for running backend/frontend locally)
 docker compose up -d db
 
@@ -193,10 +196,11 @@ The application integrates Anthropic's Claude API via Spring AI:
 - **Login**: the bootstrap admin from `SPECLAB_BOOTSTRAP_ADMIN_*` (created on the first start while no account exists)
 - **API exploration**: `http://localhost:8080/swagger-ui.html` or `/v3/api-docs` (backend run directly; in Compose the backend port is not published)
 - **Health**: `/actuator/health/liveness` and `/actuator/health/readiness` (public); other actuator endpoints are admin-only
-- **Database**: `localhost:5432` (bound to 127.0.0.1 in Compose), user `speclab`, password `speclab`
+- **Database**: `localhost:5432` (bound to 127.0.0.1 in Compose); user and password come from the `.env` (`SPECLAB_DB_USER` / `SPECLAB_DB_PASSWORD`, template `.env.example`)
 
 ## Configuration
 
+- **Environment**: compose requires `SPECLAB_DB_USER` and `SPECLAB_DB_PASSWORD` (from `.env`, template in `.env.example`); `application.yml` reads the same variables with `speclab` defaults that only apply outside Compose
 - **Backend config**: `backend/src/main/resources/application.yml`
 - **Profiles**: no profile is used. Schema only, Claude required, `flyway.clean` disabled
 - **Built-in workflow templates**: `backend/src/main/resources/workflows/*.json`
