@@ -75,7 +75,39 @@ class DockerComposeValidationTest {
     @Test
     void databaseHealthcheckUsesPgIsReady() {
         Map<String, Object> healthcheck = (Map<String, Object>) service("db").get("healthcheck");
-        assertThat(String.join(" ", asStrings(healthcheck.get("test")))).contains("pg_isready -U speclab");
+        // $$ escapes compose interpolation: the container's own env vars decide user and database.
+        assertThat(String.join(" ", asStrings(healthcheck.get("test")))).contains("pg_isready -U \"$${POSTGRES_USER}\"");
+    }
+
+    @Test
+    void databaseCredentialsComeFromRequiredEnvironmentVariables() {
+        Map<String, Object> dbEnv = (Map<String, Object>) service("db").get("environment");
+        assertThat(String.valueOf(dbEnv.get("POSTGRES_USER"))).startsWith("${SPECLAB_DB_USER:?");
+        assertThat(String.valueOf(dbEnv.get("POSTGRES_PASSWORD"))).startsWith("${SPECLAB_DB_PASSWORD:?");
+        assertThat(String.valueOf(dbEnv.get("POSTGRES_DB"))).isEqualTo("${SPECLAB_DB_NAME:-speclab}");
+        Map<String, Object> backendEnv = (Map<String, Object>) service("backend").get("environment");
+        assertThat(String.valueOf(backendEnv.get("SPECLAB_DB_USER"))).startsWith("${SPECLAB_DB_USER:?");
+        assertThat(String.valueOf(backendEnv.get("SPECLAB_DB_PASSWORD"))).startsWith("${SPECLAB_DB_PASSWORD:?");
+    }
+
+    @Test
+    void composeFileHasNoHardcodedDatabaseCredentials() throws Exception {
+        String raw = Files.readString(ROOT.resolve("docker-compose.yml"));
+        assertThat(raw).doesNotContain("POSTGRES_USER: speclab").doesNotContain("POSTGRES_PASSWORD: speclab");
+    }
+
+    @Test
+    void applicationYamlResolvesDbCredentialsFromEnvironment() throws Exception {
+        String yml = Files.readString(ROOT.resolve("backend/src/main/resources/application.yml"));
+        assertThat(yml)
+            .contains("username: ${SPECLAB_DB_USER:speclab}")
+            .contains("password: ${SPECLAB_DB_PASSWORD:speclab}");
+    }
+
+    @Test
+    void envExampleTemplateListsTheRequiredVariables() throws Exception {
+        String example = Files.readString(ROOT.resolve(".env.example"));
+        assertThat(example).contains("SPECLAB_DB_USER=").contains("SPECLAB_DB_PASSWORD=");
     }
 
     @Test
