@@ -36,12 +36,12 @@
 **Interfaces:**
 - Produces: `Project.getRepoPath()` (String, nullable), `Project.getRepoDefaultBranch()` (String, nullable), `Project.linkRepo(String repoPath, String defaultBranch)` (setzt beides und `updatedAt`).
 
-- [ ] **Step 1: Failing test** — `@DataJpaTest`-artiger Test (Testcontainers): Projekt speichern, `linkRepo("gruppe/app", "main")`, neu laden, erwarte `getRepoPath()` == `"gruppe/app"` und `getRepoDefaultBranch()` == `"main"`. Zusätzlich: Projekt ohne Repo laden → beide Felder `null`.
-- [ ] **Step 2: Run** `./backend/mvnw test -Dtest=ProjectRepoColumnsTest` → FAIL (Spalten/Methoden fehlen).
-- [ ] **Step 3: Implement**
+- [x] **Step 1: Failing test** — `@DataJpaTest`-artiger Test (Testcontainers): Projekt speichern, `linkRepo("gruppe/app", "main")`, neu laden, erwarte `getRepoPath()` == `"gruppe/app"` und `getRepoDefaultBranch()` == `"main"`. Zusätzlich: Projekt ohne Repo laden → beide Felder `null`.
+- [x] **Step 2: Run** `./backend/mvnw test -Dtest=ProjectRepoColumnsTest` → FAIL (Spalten/Methoden fehlen).
+- [x] **Step 3: Implement**
   - SQL: `ALTER TABLE project ADD COLUMN repo_path varchar(255); ALTER TABLE project ADD COLUMN repo_default_branch varchar(128);` (beide nullable; bestehende Zeile `DEFAULT` bleibt ohne Repo).
   - Entität: zwei `@Column`-Felder, Getter, `linkRepo`.
-- [ ] **Step 4: Run** Test → PASS. Dann `./backend/mvnw test -Dtest=SchemaTest+ProductionFlywayMigrationTest` → PASS (Schema-Validierung).
+- [x] **Step 4: Run** Test → PASS. Dann `./backend/mvnw test -Dtest=SchemaTest+ProductionFlywayMigrationTest` → PASS (Schema-Validierung).
 
 ## Task 2: Einstellungen für Repo-Zugang
 
@@ -53,10 +53,10 @@
 - Consumes: `SettingsService.value(String key)`, `SettingsService.put(key, value, secret)`.
 - Produces: `KNOWN` enthält `"repo.base-url" → false` und `"repo.token" → true`.
 
-- [ ] **Step 1: Failing test** — `PUT /api/admin/settings/repo.token` mit Body `{"value":"glpat-geheim"}` als Admin → 204. `GET /api/admin/settings` liefert für `repo.token` `secret=true, maskedValue="gesetzt"` und enthält den String `glpat-geheim` nirgends.
-- [ ] **Step 2: Run** `./backend/mvnw test -Dtest=SettingsApiTest` → FAIL (400 Unbekannte Einstellung).
-- [ ] **Step 3: Implement** — zwei Einträge in `KNOWN`.
-- [ ] **Step 4: Run** → PASS.
+- [x] **Step 1: Failing test** — `PUT /api/admin/settings/repo.token` mit Body `{"value":"glpat-geheim"}` als Admin → 204. `GET /api/admin/settings` liefert für `repo.token` `secret=true, maskedValue="gesetzt"` und enthält den String `glpat-geheim` nirgends.
+- [x] **Step 2: Run** `./backend/mvnw test -Dtest=SettingsApiTest` → FAIL (400 Unbekannte Einstellung).
+- [x] **Step 3: Implement** — zwei Einträge in `KNOWN`.
+- [x] **Step 4: Run** → PASS.
 
 ## Task 3: GitLab-Schnittstelle und Adapter
 
@@ -78,14 +78,14 @@
 - `search`: `GET {base}/api/v4/projects/{id}/search?scope=blobs&ref={branch}&search={query}`, Feld-Mapping über `List<Map>`: `path`, `startline`, `data`.
 - Verbindungs-/Timeout-Fehler → `RepoUnavailableException`. Token nie in Exception-Message.
 
-- [ ] **Step 1: Failing tests** mit `MockRestServiceServer`:
+- [x] **Step 1: Failing tests** mit `MockRestServiceServer`:
   - `defaultBranch("gruppe/unter/app")` erwartet Request-URL mit `gruppe%2Funter%2Fapp` und Header `PRIVATE-TOKEN: glpat-test` → liefert `"main"`.
   - Antwort 404 → `Optional.empty()`.
   - `search` mit einem Treffer `{path:"Payment.java", startline:12, data:"class Payment"}` → Map `{"Payment.java:L12": "class Payment"}`.
   - Verbindungsfehler (`server.expect(...).andRespond(withServerError())` bzw. Exception im Client) → `RepoUnavailableException`, und die Exception-Message enthält nicht `glpat-test`.
-- [ ] **Step 2: Run** `./backend/mvnw test -Dtest=GitLabCodeSearchTest` → FAIL.
-- [ ] **Step 3: Implement** Interface und Adapter; `@Component`, Konstruktor mit `RestClient.Builder` und `SettingsService`.
-- [ ] **Step 4: Run** → PASS.
+- [x] **Step 2: Run** `./backend/mvnw test -Dtest=GitLabCodeSearchTest` → FAIL.
+- [x] **Step 3: Implement** Interface und Adapter; `@Component`, Konstruktor mit `RestClient.Builder` und `SettingsService`.
+- [x] **Step 4: Run** → PASS.
 
 ## Task 4: Projekt-Anlage mit Pflicht-Repo
 
@@ -108,16 +108,16 @@
 5. Branch: `repoDefaultBranch` falls gesetzt, sonst der Wert aus GitLab.
 6. Projekt wird mit `linkRepo(...)` gespeichert.
 
-- [ ] **Step 1: Failing tests** (Mock `CodeSearch` per `@MockitoBean`):
+- [x] **Step 1: Failing tests** (Mock `CodeSearch` per `@MockitoBean`):
   - Ohne `repoPath` → `DomainRuleViolation`.
   - Mit URL `https://gitlab.acme.internal/gruppe/app` → `DomainRuleViolation`, kein Projekt gespeichert.
   - `defaultBranch` liefert `Optional.empty()` → `DomainRuleViolation`.
   - `defaultBranch` wirft `RepoUnavailableException` → Exception propagiert, kein Projekt in der Datenbank (Transaktion).
   - Gültig: `"/gruppe/app/"` → gespeichert als `gruppe/app`, Branch `main`.
   - API: `POST /api/projects` ohne `repoPath` → 400; mit `RepoUnavailableException` → 502.
-- [ ] **Step 2: Run** `./backend/mvnw test -Dtest=ProjectRepoCreationTest` → FAIL.
-- [ ] **Step 3: Implement** die Regeln oben. Controller: `RepoUnavailableException` über `@ExceptionHandler` auf `ResponseStatusException(BAD_GATEWAY, "Repo-Anbindung nicht erreichbar")` mappen. Bestehende Aufrufer von `createProject` (Tests, Seeds) auf neue Signatur anpassen; `grep -rn "createProject(" backend/src` prüfen.
-- [ ] **Step 4: Run** `./backend/mvnw test -Dtest=ProjectRepoCreationTest+ProjectApiTest` → PASS.
+- [x] **Step 2: Run** `./backend/mvnw test -Dtest=ProjectRepoCreationTest` → FAIL.
+- [x] **Step 3: Implement** die Regeln oben. Controller: `RepoUnavailableException` über `@ExceptionHandler` auf `ResponseStatusException(BAD_GATEWAY, "Repo-Anbindung nicht erreichbar")` mappen. Bestehende Aufrufer von `createProject` (Tests, Seeds) auf neue Signatur anpassen; `grep -rn "createProject(" backend/src` prüfen.
+- [x] **Step 4: Run** `./backend/mvnw test -Dtest=ProjectRepoCreationTest+ProjectApiTest` → PASS.
 
 ## Task 5: „Frag den Code“ nutzt das Repo des Projekts
 
@@ -140,14 +140,14 @@
 4. `RepoUnavailableException` → Antwort mit Hinweis „Repo gerade nicht erreichbar“ statt Absturz; Log ohne Token.
 5. Die bisherige `AskCodeLog`-Speicherung bleibt unverändert.
 
-- [ ] **Step 1: Failing tests** (`@MockitoBean CodeSearch`, `@MockitoBean LlmGateway` mit `status()` nicht-scripted):
+- [x] **Step 1: Failing tests** (`@MockitoBean CodeSearch`, `@MockitoBean LlmGateway` mit `status()` nicht-scripted):
   - Projekt mit Repo `gruppe/app`, Mock liefert `{"Payment.java:L12": "…"}` → Antwort-Quellen enthalten `Payment.java:L12`, `search` mit `("gruppe/app", "main", frage)` aufgerufen.
   - Projekt ohne Repo (Default-Projekt) → kein Aufruf von `search`, Antwort enthält „kein Repo verknüpft“.
   - `search` wirft `RepoUnavailableException` → Antwort mit „nicht erreichbar“, HTTP 200, Log gespeichert.
   - Scripted-Modus → Demo-Antwort wie bisher (bestehende Tests `AskTheCodeServiceTest` bleiben grün).
-- [ ] **Step 2: Run** `./backend/mvnw test -Dtest=AskTheCodeRepoTest` → FAIL.
-- [ ] **Step 3: Implement** Lookup und Ablauf oben. Modulgrenze: `workshop` nutzt `Projects` und `CodeSearch` (beide exponiert), keine internen Repositories von `project`.
-- [ ] **Step 4: Run** `./backend/mvnw test -Dtest=AskTheCodeRepoTest+AskTheCodeServiceTest+ModularityTest` → PASS.
+- [x] **Step 2: Run** `./backend/mvnw test -Dtest=AskTheCodeRepoTest` → FAIL.
+- [x] **Step 3: Implement** Lookup und Ablauf oben. Modulgrenze: `workshop` nutzt `Projects` und `CodeSearch` (beide exponiert), keine internen Repositories von `project`.
+- [x] **Step 4: Run** `./backend/mvnw test -Dtest=AskTheCodeRepoTest+AskTheCodeServiceTest+ModularityTest` → PASS.
 
 ## Task 6: Frontend — Pflichtfeld Repo und Anzeige
 
@@ -167,17 +167,17 @@
 - Feld `proj-branch`, Label „Standard-Branch“, Vorbelegung `main`.
 - Projektliste zeigt `Repo: <repoPath>` oder „Kein Repo verknüpft“.
 
-- [ ] **Step 1: Failing test** (Vitest + Testing Library): Formular mit URL im Repo-Feld → Submit-Button disabled und Fehlertext sichtbar. Gültiger Pfad → `createProject` wird mit `repoPath: "gruppe/app"` aufgerufen.
-- [ ] **Step 2: Run** `cd frontend && npm run test -- ProjectsPage` → FAIL.
-- [ ] **Step 3: Implement** Felder, Validierung, Anzeige. Typen über `npm run api:gen` nicht nötig (`projectApi.ts` ist handgeschrieben).
-- [ ] **Step 4: Run** `npm run test -- ProjectsPage` → PASS, dann `npm run lint` und `npm run build` → beide ohne Fehler.
+- [x] **Step 1: Failing test** (Vitest + Testing Library): Formular mit URL im Repo-Feld → Submit-Button disabled und Fehlertext sichtbar. Gültiger Pfad → `createProject` wird mit `repoPath: "gruppe/app"` aufgerufen.
+- [x] **Step 2: Run** `cd frontend && npm run test -- ProjectsPage` → FAIL.
+- [x] **Step 3: Implement** Felder, Validierung, Anzeige. Typen über `npm run api:gen` nicht nötig (`projectApi.ts` ist handgeschrieben).
+- [x] **Step 4: Run** `npm run test -- ProjectsPage` → PASS, dann `npm run lint` und `npm run build` → beide ohne Fehler.
 
 ## Task 7: Gesamtprüfung
 
-- [ ] **Step 1:** `./backend/mvnw verify` → BUILD SUCCESS (inkl. `ModularityTest`, Schema-Tests, Architektur).
-- [ ] **Step 2:** `cd frontend && npm run lint && npm run test && npm run build` → alle grün.
-- [ ] **Step 3:** Ausgabe der Läufe wörtlich berichten. Keine Erfolgsmeldung ohne grüne Ausgabe.
-- [ ] **Step 4:** Manuell im Demo-Profil prüfen: „Frag den Code“ liefert weiterhin die Demo-Antwort (Profil `demo` setzt Scripted-AI, dann greift der Demo-Pfad aus Task 5).
+- [x] **Step 1:** `./backend/mvnw verify` → BUILD SUCCESS (inkl. `ModularityTest`, Schema-Tests, Architektur).
+- [x] **Step 2:** `cd frontend && npm run lint && npm run test && npm run build` → alle grün.
+- [x] **Step 3:** Ausgabe der Läufe wörtlich berichten. Keine Erfolgsmeldung ohne grüne Ausgabe.
+- [x] **Step 4:** Manuell im Demo-Profil prüfen: „Frag den Code“ liefert weiterhin die Demo-Antwort (Profil `demo` setzt Scripted-AI, dann greift der Demo-Pfad aus Task 5).
 
 ## Abweichungen vom Design-Dokument
 

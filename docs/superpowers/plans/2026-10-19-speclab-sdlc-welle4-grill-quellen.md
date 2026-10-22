@@ -38,7 +38,7 @@
 **Interfaces:**
 - Produces: `static List<String> valid(List<String> raw, Set<UUID> knowledgeIds)` → nur gültige, deduplizierte Quellen in Eingabereihenfolge, maximal 8 Einträge.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test void keepsKnownKnowledgeIdsAndCodeRefsOnly() {
@@ -54,19 +54,19 @@
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd backend && ./mvnw test -Dtest=SpecSourceFilterTest`
 Expected: FAIL, class not found.
 
-- [ ] **Step 3: Implement** `SpecSourceFilter` as a `final` class with private constructor. Regex for code refs: `^[\w./-]+\.[A-Za-z0-9]+:\d+$`. Regex for KB refs: `^kb:[0-9a-fA-F-]{36}$` with a check against `knowledgeIds`. Trim, skip blanks, `distinct()`, `limit(8)`.
+- [x] **Step 3: Implement** `SpecSourceFilter` as a `final` class with private constructor. Regex for code refs: `^[\w./-]+\.[A-Za-z0-9]+:\d+$`. Regex for KB refs: `^kb:[0-9a-fA-F-]{36}$` with a check against `knowledgeIds`. Trim, skip blanks, `distinct()`, `limit(8)`.
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cd backend && ./mvnw test -Dtest=SpecSourceFilterTest`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/spec/application/SpecSourceFilter.java backend/src/test/java/de/acme/speclab/spec/application/SpecSourceFilterTest.java
@@ -91,7 +91,7 @@ git commit -m "feat(spec): add source filter for spec requirements"
 - Consumes: `SpecSourceFilter.valid(List<String>, Set<UUID>)`
 - Produces: `Requirement.getSources(): List<String>`, `SpecVersion.getAssumptions(): List<String>`, `SpecDraft.assumptions()`, `SpecDraft.RequirementDraft.sources()`
 
-- [ ] **Step 1: Write the failing test** (`SpecSourcesTest`, Spring Boot test with Testcontainers, pattern from `SpecServiceTest`)
+- [x] **Step 1: Write the failing test** (`SpecSourcesTest`, Spring Boot test with Testcontainers, pattern from `SpecServiceTest`)
 
 ```java
 @Test void unsourcedRequirementBecomesAssumption() {
@@ -105,12 +105,12 @@ git commit -m "feat(spec): add source filter for spec requirements"
 @Test void validSourcesArePersistedAndRendered() { /* kb:<own accepted id> survives; SpecMarkdown contains "Quellen: kb:<id>" */ }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd backend && ./mvnw test -Dtest=SpecSourcesTest`
 Expected: FAIL (compile errors on new fields).
 
-- [ ] **Step 3: Implement migration and fields**
+- [x] **Step 3: Implement migration and fields**
 
 ```sql
 -- SDLC Welle 4: Quellen je Anforderung und Annahmen je Spec-Version
@@ -121,15 +121,15 @@ ALTER TABLE workshop_message ADD COLUMN recommended_answer varchar(2000);
 
 Use `@Convert(converter = JsonListConverter.class) @ColumnTransformer(write = "?::jsonb")` like `Scenario`. Requirement constructor takes `List<String> sources`; `SpecVersion.addRequirement` gains an overload with sources.
 
-- [ ] **Step 4: Implement `applyDraft` wiring, `copyAsNext`, `SpecMarkdown`, prompt rule.**
+- [x] **Step 4: Implement `applyDraft` wiring, `copyAsNext`, `SpecMarkdown`, prompt rule.**
   Knowledge-ID lookup: add a method `Set<UUID> acceptedIds(UUID projectId)` to `KnowledgeService` (`ACCEPTED` only) and call it from `SpecService` via the `knowledge` public API. Verify with `ModularityTest` after this step.
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `cd backend && ./mvnw test -Dtest=SpecSourcesTest,ModularityTest,SpecServiceTest,SpecApiTest`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A backend/src
@@ -152,7 +152,7 @@ git commit -m "feat(spec): persist requirement sources and assumptions"
 **Interfaces:**
 - Produces: `ValidatedTurn.recommendedAnswer()`, `MessageView.recommendedAnswer()`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test
@@ -169,19 +169,19 @@ void recommendationIsKeptTrimmed() {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd backend && ./mvnw test -Dtest=QuestionEngineTest`
 Expected: FAIL (constructor arity / missing method).
 
-- [ ] **Step 3: Implement** the fields and the validate logic; constructor arities of existing tests will change — update them in the same step (`turn(...)` helper in `QuestionEngineTest`).
+- [x] **Step 3: Implement** the fields and the validate logic; constructor arities of existing tests will change — update them in the same step (`turn(...)` helper in `QuestionEngineTest`).
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd backend && ./mvnw test -Dtest=QuestionEngineTest,WorkshopServiceTest,WorkshopApiTest`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A backend/src
@@ -205,7 +205,7 @@ git commit -m "feat(workshop): recommend an answer for each grill question"
 - Consumes: `KnowledgeService.propose(UUID, String, KnowledgeKind, String, String, UUID, UUID)`
 - Produces: `KbProposalsSuggested` event
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test
@@ -218,19 +218,19 @@ void proposalsBecomeProposedKnowledgeOnce() {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd backend && ./mvnw test -Dtest=KbProposalListenerTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement.** Duplicate protection: before `propose`, skip when a `PROPOSED` entry with same project, title and origin work item exists (new repository method `existsByProjectIdAndTitleAndOriginWorkItemIdAndStatus`, or check via `listProposals`). Listener runs `@ApplicationModuleListener` (transactional, async-safe).
+- [x] **Step 3: Implement.** Duplicate protection: before `propose`, skip when a `PROPOSED` entry with same project, title and origin work item exists (new repository method `existsByProjectIdAndTitleAndOriginWorkItemIdAndStatus`, or check via `listProposals`). Listener runs `@ApplicationModuleListener` (transactional, async-safe).
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd backend && ./mvnw test -Dtest=KbProposalListenerTest,WorkshopServiceTest,ModularityTest`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A backend/src
@@ -250,21 +250,21 @@ git commit -m "feat(workshop): propose glossary and decision entries in grill-wi
 **Interfaces:**
 - Consumes: backend DTOs from Tasks 2–4.
 
-- [ ] **Step 1: Write failing Vitest tests** for: recommendation button fills the answer input; `withDocs` toggle is sent as query parameter; spec view lists assumptions.
+- [x] **Step 1: Write failing Vitest tests** for: recommendation button fills the answer input; `withDocs` toggle is sent as query parameter; spec view lists assumptions.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd frontend && npm run test -- workshop spec`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** the components and API client changes.
+- [x] **Step 3: Implement** the components and API client changes.
 
-- [ ] **Step 4: Run tests and build**
+- [x] **Step 4: Run tests and build**
 
 Run: `cd frontend && npm run lint && npm run test && npm run build`
 Expected: all green, 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A frontend/src
@@ -275,19 +275,19 @@ git commit -m "feat(frontend): show grill recommendations, docs mode and spec so
 
 ### Task 6: Verifikation und Abschluss
 
-- [ ] **Step 1: Full backend suite**
+- [x] **Step 1: Full backend suite**
 
 Run: `cd backend && ./mvnw verify`
 Expected: BUILD SUCCESS, all tests green.
 
-- [ ] **Step 2: Frontend suite**
+- [x] **Step 2: Frontend suite**
 
 Run: `cd frontend && npm run lint && npm run test && npm run build`
 Expected: green.
 
-- [ ] **Step 3: Plan status** — mark completed steps in this file and link to the design.
+- [x] **Step 3: Plan status** — mark completed steps in this file and link to the design.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs/superpowers/plans/2026-10-19-speclab-sdlc-welle4-grill-quellen.md

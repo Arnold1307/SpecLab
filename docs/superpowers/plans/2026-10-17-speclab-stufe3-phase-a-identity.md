@@ -57,7 +57,7 @@
 
 **Schema (`V6__identity.sql`):** `CREATE TABLE app_users (...)` with `persona_id varchar(32) NOT NULL UNIQUE REFERENCES persona(id)`, `username varchar(64) NOT NULL UNIQUE`, `password_hash varchar(100) NOT NULL`, `admin boolean NOT NULL DEFAULT false`, `enabled boolean NOT NULL DEFAULT true`, `created_at timestamptz NOT NULL DEFAULT now()`. Append the Spring Session JDBC PostgreSQL schema (`SPRING_SESSION`, `SPRING_SESSION_ATTRIBUTES`) copied verbatim from the `spring-session-jdbc` jar's `schema-postgresql.sql` so Flyway owns the schema. Do not change V1–V5.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test void createNormalizesUsername() {
@@ -81,21 +81,21 @@
 @Test void disabledAccountCannotAuthenticate() { /* set enabled=false via repository, expect empty */ }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AccountServiceTest`
 Expected: FAIL (classes do not exist / compilation error).
 
-- [ ] **Step 3: Implement the migration, entity, repository, and `AccountService`**
+- [x] **Step 3: Implement the migration, entity, repository, and `AccountService`**
 
 Use `PasswordEncoder.encode/matches`. Normalize via `strip().toLowerCase(Locale.ROOT)`. Persona validation through `Personas.find`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AccountServiceTest,SchemaTest,ModularityTest`
 Expected: PASS. `SchemaTest` confirms `hibernate.ddl-auto: validate` still matches the new entity.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/pom.xml backend/src/main/resources/db/migration/V6__identity.sql backend/src/main/java/de/acme/speclab/identity backend/src/test/java/de/acme/speclab/identity
@@ -126,7 +126,7 @@ git commit -m "feat(identity): add app_users accounts with BCrypt and session sc
   - CSRF: `CookieCsrfTokenRepository.withHttpOnlyFalse()` with a request handler that materializes the token on `GET /api/auth/me` and `/api/auth/status`. SPA sends header `X-XSRF-TOKEN`.
   - `/v3/api-docs/**` and `/swagger-ui/**` stay `permitAll` for now (Phase C revisits).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```java
 @Test void apiRouteWithoutSessionReturns401() throws Exception {
@@ -151,21 +151,21 @@ git commit -m "feat(identity): add app_users accounts with BCrypt and session sc
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AuthApiTest`
 Expected: FAIL (404 or 200 on previously open routes).
 
-- [ ] **Step 3: Implement `SecurityConfig`, `AuthController`, `SpeclabPrincipal`**
+- [x] **Step 3: Implement `SecurityConfig`, `AuthController`, `SpeclabPrincipal`**
 
 Use `SecurityFilterChain` bean with `authorizeHttpRequests`, `exceptionHandling().authenticationEntryPoint(...)` writing `application/problem+json` with status 401 and title `"Nicht angemeldet"`. Login uses `AuthenticationManager` backed by a `UserDetailsService` that delegates to `AccountService.authenticate`, or a direct call that stores `SecurityContext` in the session (`SecurityContextRepository`) — builder's choice, but the session must be the Spring Session JDBC one. Keep `PersonaFilter` in place until Task 3.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AuthApiTest`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/identity backend/src/main/resources/application.yml backend/src/test/java/de/acme/speclab/identity
@@ -186,7 +186,7 @@ git commit -m "feat(identity): add session login, logout, me and 401 entry point
 - Consumes: `SpeclabPrincipal` (Task 2), `PersonaService.find` (existing).
 - Produces: `CurrentPersona` interface unchanged (`PersonaView get()`). It is request-scoped and must be used only on the request thread (existing constraint; keep it).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test void currentPersonaMatchesLoggedInAccount() throws Exception {
@@ -198,21 +198,21 @@ git commit -m "feat(identity): add session login, logout, me and 401 entry point
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=CurrentPersonaTest`
 Expected: FAIL (header-based resolution still active).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Delete `PersonaFilter`; change `PersonaConfig.currentPersona()` to read the principal from `SecurityContextHolder` and resolve the `PersonaView` via `Personas.find`. Grep for `PersonaFilter.ATTR` and remove every reference.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=CurrentPersonaTest,PersonaApiTest,ModularityTest`
 Expected: PASS. `PersonaApiTest` assertions that relied on the header are rewritten in Task 7; if they fail here, leave them failing only until Task 7 and mark the failing names in the commit message.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A backend/src/main/java/de/acme/speclab/persona backend/src/test/java/de/acme/speclab/identity
@@ -232,7 +232,7 @@ git commit -m "feat(persona): resolve CurrentPersona from authenticated session,
 - Consumes: `CurrentPersona` (Task 3).
 - Produces: `POST /api/features/{featureId}/workflow/approve` body `{ "decision", "comment" }` only. `GET .../pending` and `GET .../workflow` no longer accept `personaId` query params; they use `CurrentPersona`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 @Test void approvalIsRecordedForLoggedInPersonaRegardlessOfBody() throws Exception {
@@ -245,21 +245,21 @@ git commit -m "feat(persona): resolve CurrentPersona from authenticated session,
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=WorkflowApprovalSpoofTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Replace the three ternary blocks with `currentPersona.get().id()`. Remove the `personaId` record component and the two `@RequestParam` declarations. Unknown JSON properties are ignored by Spring Boot's default Jackson config; do not add `@JsonIgnoreProperties` on purpose. Confirm with the test.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=WorkflowApprovalSpoofTest,WorkflowApiTest`
 Expected: PASS. `WorkflowApiTest` requests that send `X-Persona` are migrated in Task 7.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/workflow/api backend/src/test/java/de/acme/speclab/workflow/api/WorkflowApprovalSpoofTest.java
@@ -287,7 +287,7 @@ git commit -m "fix(workflow): take acting persona from session, not request body
   - Bootstrap: `BootstrapAdminRunner` (`ApplicationRunner`, active when profile `demo` is **not** set) — if `accountService.count() == 0` and env `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` is set, it creates an admin with `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` (min 10 chars) linked to `SPECLAB_BOOTSTRAP_ADMIN_PERSONA`. If username is set but password or persona is missing, startup fails with a message naming the missing variable. If no username is set and no accounts exist, startup succeeds and `/api/auth/status` reports `accountsExist: false`.
   - `SessionRevocation.revokeFor(UUID accountId)` uses Spring Session's `FindByIndexNameSessionRepository` with the principal name index (`username`) and deletes the sessions.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```java
 @Test void nonAdminGets403OnAdminRoutes() throws Exception { /* login tom (admin=false) -> GET /api/admin/users -> 403 */ }
@@ -299,21 +299,21 @@ git commit -m "fix(workflow): take acting persona from session, not request body
 @Test void bootstrapFailsFastWhenPasswordMissing() { /* username set, password unset -> startup failure naming SPECLAB_BOOTSTRAP_ADMIN_PASSWORD */ }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AdminUserApiTest,BootstrapAdminRunnerTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ADMIN check: `@PreAuthorize("@adminGuard.check()")` is not required — use `hasAuthority("ROLE_ADMIN")` by mapping `admin=true` to the `ROLE_ADMIN` authority in `SpeclabPrincipal.getAuthorities()`, and enable `@EnableMethodSecurity` or a matcher `/api/admin/**`. Persona-link uniqueness is enforced by the DB unique constraint; translate the constraint violation to `DomainRuleViolation` in `AccountService.create`. Bootstrap runs once and is idempotent.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=AdminUserApiTest,BootstrapAdminRunnerTest`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/identity backend/src/main/resources/application.yml backend/src/test/java/de/acme/speclab/identity
@@ -341,7 +341,7 @@ git commit -m "feat(identity): add admin account management, password change, bo
 
 **Note (decision):** the design doc says `clean-disabled: true` globally *and* keeps reset. Those conflict, since Flyway's `clean()` is blocked by that flag. Resolution: global `true`, `demo` profile `false`. Record this in the commit message.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```java
 @Test void resetRequiresAdmin() { /* login tom -> POST /api/demo/reset -> 403 */ }
@@ -349,21 +349,21 @@ git commit -m "feat(identity): add admin account management, password change, bo
 @Test void resetRouteAbsentOutsideDemoProfile() { /* profile "prod-like" test slice -> POST reset -> 404 */ }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `./backend/mvnw -pl backend test -Dtest=DemoResetSecurityTest,DemoApiTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Keep `DemoApiTest`'s seed-count assertions working: it runs under the `demo` profile and seed data still lives in V2/V5 (moved in Phase C).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `./backend/mvnw -pl backend test -Dtest=DemoResetSecurityTest,DemoApiTest`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/resources backend/src/main/java/de/acme/speclab/demo backend/src/main/java/de/acme/speclab/identity backend/src/test/java/de/acme/speclab/demo
@@ -382,25 +382,25 @@ git commit -m "fix(demo): admin-only reset under demo profile; clean disabled gl
 **Interfaces:**
 - Produces: `static RequestPostProcessor AsPersona.as(String personaId)` — sets an authenticated `SpeclabPrincipal` in the security context for that request; used as `mvc.perform(get(...).with(AsPersona.as("lena")))`. No real login in unit slices; `AuthApiTest` covers the real login path.
 
-- [ ] **Step 1: Write the failing check**
+- [x] **Step 1: Write the failing check**
 
 Add a test `NoXPersonaHeaderLeftTest` that greps `src/test` for `X-Persona` and fails if any remain. (Cheap guardrail, deleted in Phase C.)
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `./backend/mvnw -pl backend test -Dtest=NoXPersonaHeaderLeftTest`
 Expected: FAIL listing the 103 usages.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Mechanical replacement: `.header("X-Persona", "lena")` → `.with(AsPersona.as("lena"))`. Do not change assertions. Run the whole suite and fix only what the auth change legitimately affects.
 
-- [ ] **Step 4: Run full backend suite**
+- [x] **Step 4: Run full backend suite**
 
 Run: `./backend/mvnw -pl backend verify`
 Expected: PASS, including `ModularityTest`, `SchemaTest`, `ApplicationStartsTest`, `NoXPersonaHeaderLeftTest`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/test backend/load-test.js
@@ -426,7 +426,7 @@ git commit -m "test: migrate suite from X-Persona header to authenticated test h
 - Consumes: Task 2 endpoints (`/api/auth/status`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`).
 - Produces: `usePersona(): { personaId: string; username: string; admin: boolean; logout(): Promise<void> }`; `login(username, password): Promise<void>` on the provider; `LoginPage` route rendered when `me` returns 401.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('client sends no X-Persona header and includes XSRF token on POST', async () => { /* mock fetch, assert headers */ });
@@ -435,19 +435,19 @@ test('wrong password shows generic error', async () => { /* 401 -> "Anmeldung fe
 test('persona select is gone from the header', () => { /* no combobox named Persona */ });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd frontend && npm run test -- auth client PersonaProvider`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement** (`fetch` with `credentials: 'same-origin'` is the default; no custom cookie handling)
+- [x] **Step 3: Implement** (`fetch` with `credentials: 'same-origin'` is the default; no custom cookie handling)
 
-- [ ] **Step 4: Run tests and lint**
+- [x] **Step 4: Run tests and lint**
 
 Run: `cd frontend && npm run lint && npm run test && npm run build`
 Expected: PASS. Playwright E2E is not run in this phase; it is rewritten in Phase B.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src
@@ -468,11 +468,11 @@ git commit -m "feat(frontend): session login page, drop persona header selection
 - Consumes: `/api/admin/users` (Task 5), `usePersona().admin`.
 - Produces: none for later tasks.
 
-- [ ] **Step 1: Write the failing test** — non-admin does not see the sidebar link; admin sees list and can create an account (form error on 409 shown inline).
-- [ ] **Step 2: Run to verify it fails** — `cd frontend && npm run test -- adminUsers` → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** — `cd frontend && npm run lint && npm run test` → PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat(frontend): minimal admin account page"`.
+- [x] **Step 1: Write the failing test** — non-admin does not see the sidebar link; admin sees list and can create an account (form error on 409 shown inline).
+- [x] **Step 2: Run to verify it fails** — `cd frontend && npm run test -- adminUsers` → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** — `cd frontend && npm run lint && npm run test` → PASS.
+- [x] **Step 5: Commit** — `git commit -m "feat(frontend): minimal admin account page"`.
 
 ---
 
@@ -485,13 +485,13 @@ git commit -m "feat(frontend): session login page, drop persona header selection
 
 **Interfaces:** none.
 
-- [ ] **Step 1: Write the workflow** — two jobs on `push` to `main` and `pull_request`, with `concurrency: group: ci-${{ github.ref }}, cancel-in-progress: true`:
+- [x] **Step 1: Write the workflow** — two jobs on `push` to `main` and `pull_request`, with `concurrency: group: ci-${{ github.ref }}, cancel-in-progress: true`:
   - `backend`: `ubuntu-latest`, Java 21 (temurin), `./backend/mvnw -B verify` (Testcontainers runs on the ubuntu runner's Docker).
   - `frontend`: `ubuntu-latest`, Node LTS, `npm ci`, `npm run lint`, `npm run test`, `npm run build` in `frontend/`.
   Path filters: backend job only when `backend/**` changes; frontend job only when `frontend/**` changes; both on changes to `.github/workflows/ci.yml`.
-- [ ] **Step 2: Verify locally** — `./backend/mvnw -B verify` and `cd frontend && npm run lint && npm run test && npm run build` both pass before pushing. Expected: green.
-- [ ] **Step 3: Push branch, open PR** (see Phase A PR criteria below) and confirm both jobs green on the PR.
-- [ ] **Step 4: Commit** — `git commit -m "ci: add backend and frontend pipeline; document auth"`.
+- [x] **Step 2: Verify locally** — `./backend/mvnw -B verify` and `cd frontend && npm run lint && npm run test && npm run build` both pass before pushing. Expected: green.
+- [x] **Step 3: Push branch, open PR** (see Phase A PR criteria below) and confirm both jobs green on the PR.
+- [x] **Step 4: Commit** — `git commit -m "ci: add backend and frontend pipeline; document auth"`.
 
 ---
 
