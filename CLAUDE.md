@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Backend**: Spring Boot 4.1.1 + Java 21, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Container**: Docker Compose (PostgreSQL, backend, Nginx frontend as the only public entry point on port 8081)
-- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify`, frontend lint/build/test, Docker build checks
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify`, frontend lint/build/test, Playwright e2e against the built frontend (`vite preview`, API-mocked), Docker build checks
 
 ## Build & Development Commands
 
@@ -165,8 +165,8 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 - **Framework**: Playwright
 - **Configuration**: `frontend/playwright.config.ts`
-- **Location**: `frontend/e2e/` (`audit.spec.ts`, API-mocked — run `npm run e2e`)
-- **Target**: a running stack, default `http://localhost:8081` (override with `SPECLAB_URL`)
+- **Location**: `frontend/e2e/` (`audit.spec.ts`, `spec-plan.spec.ts`, `retro.spec.ts` — all API-mocked via `page.route('**/api/**')`, run `npm run e2e`)
+- **Target**: a served frontend, default `http://localhost:8081` (override with `SPECLAB_URL`). CI serves the production build via `vite preview` on 8081; locally any served frontend works because the API is mocked (e.g. `npm run dev` + `SPECLAB_URL=http://localhost:5173`)
 - **Accessibility**: Includes axe-core checks via `@axe-core/playwright`
 
 ## Common Development Workflows
