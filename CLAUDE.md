@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project Agents and Skills
+
+Use the project agents in `.claude/agents/` for spec design, bounded backend and frontend implementation, and independent review. Invoke the matching skills in `.claude/skills/` when shaping a design, implementing a spec, changing a Spring Modulith module, building a React feature, or verifying a change. The skills provide project-specific checklists; this file remains the source of shared project rules.
+
 ## Project Overview
 
 **SpecLab** is a full-stack web application for managing software specifications with AI-powered features. The architecture uses Spring Modulith (modular monolith) for the backend and React/Vite for the frontend.
