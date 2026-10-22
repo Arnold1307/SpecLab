@@ -23,19 +23,27 @@ ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
 | `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` | nein (Standard `true`) | Steuert die lokale Passwort-Anmeldung. Wenn `false`, ist regulären Nutzern nur SSO gestattet; Notfall-Admins können sich weiterhin lokal anmelden. |
+| `SPECLAB_DB_USER` | ja | Datenbank-Benutzer; fehlt er, bricht `docker compose` mit einer Meldung ab, die die Variable nennt. |
+| `SPECLAB_DB_PASSWORD` | ja | Datenbank-Passwort; Pflicht wie oben. Ohne Compose (z. B. Backend direkt gegen eine lokale DB) gilt der Default `speclab` aus `application.yml`. |
+| `SPECLAB_DB_NAME` | nein (Standard `speclab`) | Name der Datenbank. |
 
 Beispiel für den ersten Produktionsstart:
 
 ```bash
+cp .env.example .env    # Werte prüfen und anpassen — die .env ist git-ignoriert
 ANTHROPIC_API_KEY=sk-ant-... \
+SPECLAB_DB_USER=speclab-owner \
+SPECLAB_DB_PASSWORD='sicheres-passwort' \
 SPECLAB_BOOTSTRAP_ADMIN_USERNAME=admin \
 SPECLAB_BOOTSTRAP_ADMIN_PASSWORD='mindestens-zehn-zeichen' \
 SPECLAB_BOOTSTRAP_ADMIN_PERSONA=admin \
 docker compose up -d --build
 ```
 
-Die Datenbank-Zugangsdaten sind derzeit fest im `docker-compose.yml` hinterlegt (`speclab` / `speclab`). Für einen
-echten Betrieb müssen sie geändert werden, bevor der Stack im Netz erreichbar ist.
+Die Datenbank-Zugangsdaten kommen aus der Umgebung (`.env` oder Export); das `docker-compose.yml` enthält keine
+festen Werte mehr. Bestehende Volumes behalten ihren einmal gesetzten Benutzer und das einmal gesetzte Passwort
+(`POSTGRES_*` wirkt nur bei der ersten Initialisierung) — nachträglich ändern: SQL `ALTER ROLE`/`ALTER DATABASE`
+und `.env` anpassen.
 
 Der Host-Port der Datenbank (`5432`) ist nur an `127.0.0.1` gebunden.
 
@@ -147,13 +155,13 @@ SpecLab trennt Arbeitspakete, Workflows und Freigaben projektbezogen:
 - Backup:
 
   ```bash
-  docker compose exec -T db pg_dump -U speclab speclab > speclab-backup.sql
+  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > speclab-backup.sql
   ```
 
 - Restore in eine leere Datenbank (vorher `docker compose down -v` und `docker compose up -d db`):
 
   ```bash
-  docker compose exec -T db psql -U speclab speclab < speclab-backup.sql
+  docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < speclab-backup.sql
   ```
 
 ## Health und Probes

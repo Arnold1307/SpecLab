@@ -3,14 +3,14 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: speclab
-      POSTGRES_USER: speclab
-      POSTGRES_PASSWORD: speclab
+      POSTGRES_DB: ${SPECLAB_DB_NAME:-speclab}
+      POSTGRES_USER: ${SPECLAB_DB_USER:?SPECLAB_DB_USER fehlt - eine .env aus .env.example anlegen}
+      POSTGRES_PASSWORD: ${SPECLAB_DB_PASSWORD:?SPECLAB_DB_PASSWORD fehlt - eine .env aus .env.example anlegen}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports: ["127.0.0.1:5432:5432"]   # local access for debugging only
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U speclab"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,6 +19,9 @@ services:
     restart: unless-stopped
     environment:
       DB_HOST: db
+      SPECLAB_DB_USER: ${SPECLAB_DB_USER:?SPECLAB_DB_USER fehlt - eine .env aus .env.example anlegen}
+      SPECLAB_DB_PASSWORD: ${SPECLAB_DB_PASSWORD:?SPECLAB_DB_PASSWORD fehlt - eine .env aus .env.example anlegen}
+      SPECLAB_DB_NAME: ${SPECLAB_DB_NAME:-speclab}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SPECLAB_AI_PROVIDER: ${SPECLAB_AI_PROVIDER:-anthropic}
     expose: ["8080"]                  # reachable only through the frontend proxy
