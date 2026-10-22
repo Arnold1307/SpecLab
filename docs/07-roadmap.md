@@ -68,7 +68,7 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 - [ ] Live check against a real Jira Cloud sandbox (needs credentials from the operator; never run so far)
 
 **Follow-ups**
-- [ ] Playwright E2E suite in CI — the suite (7 tests incl. axe) runs API-mocked against a served frontend and is locally green, but CI has no e2e job yet
+- [x] Playwright E2E suite in CI — the `e2e` job builds the frontend, serves it via `vite preview` on 8081 and runs the API-mocked suite (7 tests incl. axe); no backend needed
 - [ ] DB credentials via environment instead of fixed values in `docker-compose.yml` (`speclab/speclab` still hard-coded)
 - [ ] k6 load test in CI (runbook exists in `docs/LOAD_TEST.md`, not wired into the pipeline)
 
