@@ -12,9 +12,14 @@ import de.acme.speclab.workshop.DecisionView;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -26,11 +31,14 @@ public class SpecService implements Specs {
     private final SpecQualityService qualityService;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final de.acme.speclab.persona.Personas personas;
+    private final de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo;
 
     public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
                        OpenSpecRenderer renderer, SpecQualityService qualityService,
                        org.springframework.context.ApplicationEventPublisher events,
-                       de.acme.speclab.persona.Personas personas) {
+                       de.acme.speclab.persona.Personas personas,
+                       de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo) {
+        this.questionRepo = questionRepo;
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
         this.renderer = renderer; this.qualityService = qualityService; this.events = events;
         this.personas = personas;
@@ -68,16 +76,31 @@ public class SpecService implements Specs {
         record Kept(String reqTitle, String title, String given, String when, String then, List<String> topics) {}
         List<Kept> kept = manual.stream().map(s -> new Kept(s.getRequirement().getTitle(), s.getTitle(), s.getGiven(),
                 s.getWhen(), s.getThen(), s.getDecisionTopics())).toList();
+        // Schlüssel und Abhängigkeiten gehen über den Titel auf die neu erzeugte Anforderung über.
+        record Identity(UUID key, List<String> dependsOn) {}
+        Map<String, Identity> identities = new HashMap<>();
+        if (target.getStatus() == SpecStatus.DRAFT) {
+            target.getRequirements().forEach(r -> identities.putIfAbsent(r.getTitle(),
+                    new Identity(r.getRequirementKey(), List.copyOf(r.getDependsOn()))));
+        }
 
         target.recordAuthorIfAbsent(authorPersonaId);
         target.clearGenerated();
         target.setTexts(draft.why(), draft.what(), draft.designMd());
+        target.setAssumptions(draft.assumptions());
         repo.saveAndFlush(target);
         for (SpecDraft.RequirementDraft rd : draft.requirements()) {
-            Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text());
+            Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text(), rd.sources());
             for (SpecDraft.ScenarioDraft sd : rd.scenarios())
                 r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
+            Identity id = identities.remove(rd.title());
+            if (id != null) {
+                r.keepKey(id.key());
+                r.setDependsOn(id.dependsOn());
+            }
         }
+        Set<String> present = target.getRequirements().stream().map(r -> r.getRequirementKey().toString()).collect(Collectors.toSet());
+        target.getRequirements().forEach(r -> r.setDependsOn(r.getDependsOn().stream().filter(present::contains).toList()));
         for (Kept k : kept) {
             Requirement home = target.getRequirements().stream().filter(r -> r.getTitle().equals(k.reqTitle()))
                     .findFirst().orElse(target.getRequirements().get(0));
@@ -113,6 +136,37 @@ public class SpecService implements Specs {
         Scenario s = scenario(v, sid);
         s.getRequirement().getScenarios().remove(s);
         return view(repo.save(v));
+    }
+
+    /** Abhängigkeiten einer Anforderung in der Entwurfsversion. Nur Verweise auf andere Anforderungen derselben Version, ohne Zyklen. */
+    public SpecView setDependencies(UUID vid, UUID rid, List<UUID> dependsOn) {
+        // Sperre: zwei gleichzeitige Änderungen (A→B und B→A) dürfen zusammen keinen Zyklus speichern.
+        SpecVersion v = repo.findForUpdate(vid).orElseThrow(() -> new NotFoundException("Diese Spec-Version gibt es nicht."));
+        v.requireEditable();
+        Requirement r = v.getRequirements().stream().filter(x -> x.getId().equals(rid)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Diese Anforderung gibt es nicht."));
+        Set<UUID> keys = v.getRequirements().stream().map(Requirement::getRequirementKey).collect(Collectors.toSet());
+        for (UUID d : dependsOn) {
+            if (d.equals(r.getRequirementKey())) throw new DomainRuleViolation("Eine Anforderung kann nicht von sich selbst abhängen.");
+            if (!keys.contains(d)) throw new DomainRuleViolation("Unbekannte Abhängigkeit.");
+        }
+        Map<UUID, List<UUID>> graph = new HashMap<>();
+        for (Requirement x : v.getRequirements()) {
+            graph.put(x.getRequirementKey(), x == r ? dependsOn : TicketPlanService.dependencies(x));
+        }
+        if (reaches(graph, r.getRequirementKey(), r.getRequirementKey(), new HashSet<>())) {
+            throw new DomainRuleViolation("Zirkuläre Abhängigkeit zwischen Anforderungen.");
+        }
+        r.setDependsOn(dependsOn.stream().distinct().map(UUID::toString).toList());
+        return view(repo.save(v));
+    }
+
+    private static boolean reaches(Map<UUID, List<UUID>> graph, UUID from, UUID target, Set<UUID> seen) {
+        for (UUID next : graph.getOrDefault(from, List.of())) {
+            if (next.equals(target)) return true;
+            if (seen.add(next) && reaches(graph, next, target, seen)) return true;
+        }
+        return false;
     }
 
     public SpecView addTask(UUID vid, String text) {
@@ -175,19 +229,10 @@ public class SpecService implements Specs {
             throw new DomainRuleViolation("Diese Version wurde bereits eingereicht.");
         if (!"GREEN".equals(quality(vid).overall()) && !confirmWarnings)
             throw new DomainRuleViolation("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest.");
-        WorkItemView item = workItems.getById(v.getWorkItemId());
-        // Submitting a spec advances the approval workflow; publishing files or opening a repository MR
-        // is deliberately left to the developer's local workflow.
-        v.submit(null);
+        v.submit();
         repo.save(v);
         events.publishEvent(new de.acme.speclab.shared.events.SpecSubmitted(v.getWorkItemId(), v.getId()));
         return view(v);
-    }
-
-    /** Für die Freigabe: MR-Nummer der Version (z. B. "!482"). */
-    @Transactional(readOnly = true)
-    public String mergeRequestOf(UUID vid) {
-        return repo.findById(vid).map(SpecVersion::getMergeRequestRef).orElse(null);
     }
 
     // ---- Reaktionen auf Events ----
@@ -236,6 +281,17 @@ public class SpecService implements Specs {
         }).toList();
     }
 
+    @Override @Transactional(readOnly = true)
+    public List<de.acme.speclab.spec.SpecQuestionSummary> questionsOf(UUID workItemId) {
+        return repo.findByWorkItemIdOrderByVersionNoAsc(workItemId).stream()
+                .flatMap(v -> questionRepo.findBySpecVersionIdOrderByCreatedAtAsc(v.getId()).stream())
+                .map(q -> new de.acme.speclab.spec.SpecQuestionSummary(q.getId(), q.getSpecVersionId(), q.getText(),
+                        q.getAskedBy(), q.getStatus().name(), q.getAnswer(), q.getAnsweredBy(), q.getCreatedAt(),
+                        q.getAnsweredAt()))
+                .sorted(java.util.Comparator.comparing(de.acme.speclab.spec.SpecQuestionSummary::createdAt))
+                .toList();
+    }
+
     // ---- intern ----
     SpecVersion entity(UUID vid) {
         return repo.findById(vid).orElseThrow(() -> new NotFoundException("Diese Spec-Version gibt es nicht."));
@@ -253,9 +309,11 @@ public class SpecService implements Specs {
 
     SpecView view(SpecVersion v) {
         String key = workItems.getById(v.getWorkItemId()).key();
-        var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(), r.getCapability(),
-                r.getTitle(), r.getText(), r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
-                        s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList()))
+        var reqs = v.getRequirements().stream().map(r -> new SpecView.RequirementView(r.getId(),
+                r.getRequirementKey().toString(), r.getCapability(), r.getTitle(), r.getText(),
+                r.getScenarios().stream().map(s -> new SpecView.ScenarioView(s.getId(),
+                        s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics())).toList(),
+                r.getSources(), r.getDependsOn()))
                 .toList();
         var tasks = v.getTasks().stream().map(t -> new SpecView.TaskView(t.getId(), t.getSeq(), t.getText(), t.isDone())).toList();
         var versions = repo.findByWorkItemIdOrderByVersionNoAsc(v.getWorkItemId()).stream()
@@ -263,6 +321,7 @@ public class SpecService implements Specs {
         var open = decisions.decisionsFor(v.getWorkItemId()).stream().filter(d -> "OPEN".equals(d.status()))
                 .map(DecisionView::text).toList();
         return new SpecView(v.getId(), key, v.getVersionNo(), v.getStatus().name(), v.getWhy(), v.getWhat(), v.getDesignMd(),
-                v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open);
+                v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open,
+                v.getAssumptions());
     }
 }

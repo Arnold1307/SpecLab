@@ -26,6 +26,8 @@ export interface KnowledgeView {
   originWorkItemId?: string | null;
   originSpecVersionId?: string | null;
   content?: string;
+  originRetroId?: string | null;
+  originWorkItemKey?: string | null;
 }
 
 export interface ReleasedSpecView {

@@ -22,7 +22,7 @@ import java.util.UUID;
 @RestController
 class SpecController {
     public record ModelRequest(de.acme.speclab.ai.ModelRef modelRef) {}
-    public record TicketConfirmRequest(UUID previewId) {}
+    public record TicketBreakdownConfirmRequest(UUID previewId) {}
     private final de.acme.speclab.ai.ModelChoices modelChoices;
     private final SpecService specs;
     private final SpecGenerationService generation;
@@ -30,12 +30,26 @@ class SpecController {
     private final SseSupport sse;
     private final WorkItemAccess access;
     private final TicketBreakdownService ticketBreakdowns;
+    private final TicketPlanService tickets;
+    private final TicketCreationService ticketCreation;
 
     SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
                    WorkItemAccess access, TicketBreakdownService ticketBreakdowns,
-                   de.acme.speclab.ai.ModelChoices modelChoices) {
+                   de.acme.speclab.ai.ModelChoices modelChoices,
+                   TicketPlanService tickets, TicketCreationService ticketCreation) {
         this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.access = access;
-        this.ticketBreakdowns = ticketBreakdowns; this.modelChoices = modelChoices;
+        this.ticketBreakdowns = ticketBreakdowns; this.modelChoices = modelChoices; this.tickets = tickets;
+        this.ticketCreation = ticketCreation;
+    }
+
+    record TicketConfirmRequest(boolean confirm) {}
+
+    @GetMapping("/api/specs/{vid}/ticket-plan") TicketPlan ticketPlan(@PathVariable UUID vid) { read(vid); return tickets.preview(vid); }
+
+    @PostMapping("/api/specs/{vid}/tickets")
+    List<PlanItem> createTickets(@PathVariable UUID vid, @RequestBody TicketConfirmRequest r) {
+        ticketAccess(vid);
+        return ticketCreation.confirm(vid, r.confirm());
     }
 
     @PostMapping("/api/work-items/{key}/spec")
@@ -73,6 +87,12 @@ class SpecController {
     SpecView updateTask(@PathVariable UUID vid, @PathVariable UUID tid, @Valid @RequestBody Dtos.TaskRequest r) {
         write(vid);
         return specs.updateTask(vid, tid, r.text().trim(), r.done());
+    }
+
+    @PutMapping("/api/specs/{vid}/requirements/{rid}/dependencies")
+    SpecView setDependencies(@PathVariable UUID vid, @PathVariable UUID rid, @Valid @RequestBody Dtos.DependencyRequest r) {
+        write(vid);
+        return specs.setDependencies(vid, rid, r.dependsOn());
     }
 
     @DeleteMapping("/api/specs/{vid}/tasks/{tid}")
@@ -125,7 +145,7 @@ class SpecController {
     }
 
     @PostMapping("/api/specs/{vid}/ticket-breakdown/confirm")
-    TicketBreakdownService.Confirmation confirmTicketBreakdown(@PathVariable UUID vid, @RequestBody TicketConfirmRequest request) {
+    TicketBreakdownService.Confirmation confirmTicketBreakdown(@PathVariable UUID vid, @RequestBody TicketBreakdownConfirmRequest request) {
         ticketAccess(vid);
         access.requireTokenScope("workflow:trigger");
         if (request == null || request.previewId() == null) throw new org.springframework.security.access.AccessDeniedException("Ticketvorschau fehlt.");

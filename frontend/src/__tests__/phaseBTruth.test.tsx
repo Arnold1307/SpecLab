@@ -296,7 +296,7 @@ describe('SpecLab Stufe 3 Phase B: Frontend Truth & Accessibility Net', () => {
 
     // 4a: AskCodePage
     const { container: askContainer, unmount: unmountAsk } = renderWithHarness(<AskCodePage />);
-    expect(await screen.findByText('Keine Features auf dem Board gefunden.')).toBeInTheDocument();
+    expect(await screen.findByText('Bitte wähle ein Projekt aus.')).toBeInTheDocument();
     expect(screen.queryByText('PROJ-347')).not.toBeInTheDocument();
     await expectNoA11yViolations(askContainer, 'AskCodePage');
     unmountAsk();

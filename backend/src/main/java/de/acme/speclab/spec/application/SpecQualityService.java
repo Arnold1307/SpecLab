@@ -21,7 +21,7 @@ public class SpecQualityService {
     }
 
     private QualityReport.Check sources(SpecView spec) {
-        long cited = spec.requirements().stream().filter(r -> r.text() != null && r.text().contains("Quellen: ")).count();
+        long cited = spec.requirements().stream().filter(r -> r.sources() != null && !r.sources().isEmpty()).count();
         int total = spec.requirements().size();
         int percent = total == 0 ? 0 : (int) (100 * cited / total);
         return check("SOURCES", "Quellenbezug", percent >= 80 ? "GREEN" : "YELLOW",
