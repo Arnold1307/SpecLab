@@ -70,6 +70,9 @@ public class ApiTokenService {
                 throw new DomainRuleViolation("Ungültiger Scope: " + scope);
             }
         }
+        if (scopes.contains("spec:export") && projectId == null) {
+            throw new DomainRuleViolation("Der Scope spec:export braucht ein Projekt.");
+        }
         if (expiresAt != null && expiresAt.isBefore(Instant.now())) {
             throw new DomainRuleViolation("Ablaufdatum darf nicht in der Vergangenheit liegen.");
         }

@@ -202,4 +202,11 @@ class ApiTokenServiceTest {
         assertThat(token.isRevoked()).isTrue();
         verify(tokenRepository).save(token);
     }
+
+    @Test
+    void specExportTokenWithoutProjectIsRejected() {
+        assertThatThrownBy(() -> service.createToken("Export", "tom", null, Set.of("spec:export"), null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Der Scope spec:export braucht ein Projekt.");
+    }
 }

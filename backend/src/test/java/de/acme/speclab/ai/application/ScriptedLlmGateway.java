@@ -19,6 +19,17 @@ public class ScriptedLlmGateway implements LlmBackend {
         String ticket = r.hints().getOrDefault("ticketKey", "");
         String prefix = "PROJ-347".equals(ticket) ? "proj-347" : "generic";
         JsonNode node;
+        if (r.purpose() == LlmPurpose.RETRO) {
+            String file = prefix + "-retro.json";
+            if (!new ClassPathResource("scripted/" + file).exists()) file = "generic-retro.json";
+            String trailRefs = r.hints().getOrDefault("trailRefs", "");
+            String[] refs = trailRefs.isBlank() ? new String[0] : trailRefs.split(",");
+            String text = load(file).toString();
+            for (int i = 0; i < 10; i++) {
+                text = text.replace("{{ref:" + i + "}}", i < refs.length ? refs[i].trim() : "missing:" + i);
+            }
+            return new LlmResult<>(JSON.readValue(text, type), 0, 0);
+        }
         if (r.purpose() == LlmPurpose.SPEC_GENERATE) {
             node = load(prefix + "-spec.json");
         } else {

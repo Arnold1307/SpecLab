@@ -80,8 +80,18 @@ public class ApprovalService implements Gate1Approvals {
     }
 
     @Transactional(readOnly = true)
-    public List<ApprovalView> approvalsFor(UUID specVersionId) {
+    public List<ApprovalView> approvalViewsFor(UUID specVersionId) {
         SpecVersion spec = em.getReference(SpecVersion.class, specVersionId);
         return getApprovalsFor(spec).stream().map(ApprovalView::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<de.acme.speclab.approval.Gate1ApprovalView> approvalsFor(UUID specVersionId) {
+        return approvals.findBySpecVersionId(specVersionId).stream()
+                .map(a -> new de.acme.speclab.approval.Gate1ApprovalView(a.getId(), specVersionId, a.getRole().name(),
+                        a.getPersona().getId(), a.getComment(),
+                        a.getApprovedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()))
+                .toList();
     }
 }

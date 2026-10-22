@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SpecTab from './SpecTab';
 
 const submit = vi.fn(async () => ({}));
@@ -8,6 +9,7 @@ let spec: Record<string, unknown>;
 let quality: Record<string, unknown>;
 
 vi.mock('./WorkItemLayout', () => ({ useItemContext: () => ({ item: { key: 'PROJ-347', stage: 'DRAFT' } }) }));
+vi.mock('@/features/spec/DependencyEditor', () => ({ DependencyEditor: () => null }));
 vi.mock('@/api/useEventStream', () => ({ useEventStream: () => ({ run: vi.fn(), status: null, running: false, error: null }) }));
 vi.mock('@/api/hooks', () => ({
   useSpec: () => ({ data: spec, isLoading: false, error: null }),
@@ -68,9 +70,11 @@ beforeEach(() => {
 
 const renderTab = () =>
   render(
-    <MemoryRouter>
-      <SpecTab />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <SpecTab />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 test('zeigt Szenarien mit Angenommen/Wenn/Dann und die Ampel mit Text', () => {
@@ -98,6 +102,6 @@ test('eingereichte Version ist nur lesbar', () => {
 
 test('Repo-Ansicht zeigt die OpenSpec-Dateien', async () => {
   renderTab();
-  await userEvent.click(screen.getByRole('button', { name: 'Als Dateien im Repo ansehen' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Exportdateien ansehen' }));
   expect(screen.getByText('openspec/changes/x/proposal.md')).toBeInTheDocument();
 });

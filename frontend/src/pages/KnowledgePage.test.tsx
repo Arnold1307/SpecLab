@@ -1,13 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnowledgePage from './KnowledgePage';
 import * as knowledgeApi from '@/api/knowledgeApi';
+
+vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ admin: true }) }));
+vi.mock('@/api/projectApi', () => ({ getProject: vi.fn(async () => ({ myRoles: ['PROJECT_ADMIN'] })) }));
 
 vi.mock('@/app/ProjectProvider', () => ({
   useProject: () => ({
     activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
   }),
 }));
+
+function Providers({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+}
 
 describe('KnowledgePage', () => {
   beforeEach(() => {
@@ -19,7 +34,7 @@ describe('KnowledgePage', () => {
     vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
     vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
 
-    render(<KnowledgePage />);
+    render(<KnowledgePage />, { wrapper: Providers });
 
     await waitFor(() => {
       expect(screen.getByText(/Noch keine aktiven Quellen/)).toBeInTheDocument();
@@ -41,7 +56,7 @@ describe('KnowledgePage', () => {
     vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
     vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
 
-    render(<KnowledgePage />);
+    render(<KnowledgePage />, { wrapper: Providers });
 
     await waitFor(() => {
       expect(screen.getByText('Glossar-Begriffe')).toBeInTheDocument();
@@ -64,7 +79,7 @@ describe('KnowledgePage', () => {
       createdAt: '2026-10-18T11:00:00Z',
     });
 
-    render(<KnowledgePage />);
+    render(<KnowledgePage />, { wrapper: Providers });
 
     const save = screen.getByRole('button', { name: 'Wissensquelle speichern' });
     expect(save).toBeDisabled();
@@ -76,7 +91,7 @@ describe('KnowledgePage', () => {
     fireEvent.click(save);
 
     await waitFor(() => {
-      expect(add).toHaveBeenCalledWith('proj-1', { title: 'Architektur', content: 'Schichten', kind: 'TEXT' });
+      expect(add).toHaveBeenCalledWith('proj-1', { title: 'Architektur', content: 'Schichten' });
     });
   });
 
@@ -116,7 +131,7 @@ describe('KnowledgePage', () => {
       content: '### Warenkorb Anforderungen\n\n- Rabatt ab 50 EUR',
     });
 
-    render(<KnowledgePage />);
+    render(<KnowledgePage />, { wrapper: Providers });
 
     // Check tab header has count
     await waitFor(() => {
@@ -180,7 +195,7 @@ describe('KnowledgePage', () => {
       createdAt: '2026-10-18T15:30:00Z',
     });
 
-    render(<KnowledgePage />);
+    render(<KnowledgePage />, { wrapper: Providers });
 
     // Proposals tab count
     await waitFor(() => {
@@ -198,7 +213,7 @@ describe('KnowledgePage', () => {
     fireEvent.click(acceptBtn);
 
     await waitFor(() => {
-      expect(accept).toHaveBeenCalledWith('proj-1', 'prop-1');
+      expect(accept).toHaveBeenCalledWith('proj-1', 'prop-1', undefined);
     });
 
     // Create a new proposal
@@ -213,5 +228,30 @@ describe('KnowledgePage', () => {
         content: 'BTree Indexes für Foreign Keys',
       });
     });
+  });
+
+  it('shows the retro origin of a proposal', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([
+      {
+        id: 'prop-9',
+        title: 'Rundung auf Cent',
+        kind: 'DECISION',
+        status: 'PROPOSED',
+        fileName: null,
+        sizeChars: 40,
+        createdBy: 'tom',
+        createdAt: '2026-10-21T10:00:00Z',
+        originRetroId: 'retro-1',
+        originWorkItemKey: 'PROJ-347',
+      },
+    ]);
+    render(<KnowledgePage />, { wrapper: Providers });
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Vorschläge & Eingang/ })).toHaveTextContent('(1)');
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Vorschläge & Eingang/ }));
+    expect(screen.getByText('Aus Retro zu PROJ-347')).toBeInTheDocument();
   });
 });

@@ -561,6 +561,9 @@ function ProjectKnowledge() {
                     <Badge variant="outline">Vorschlag · noch kein KI-Kontext</Badge>
                     {p.originWorkItemId && <p className="break-all text-xs text-muted-foreground">Herkunft: Work Item {p.originWorkItemId}</p>}
                     {p.originSpecVersionId && <p className="break-all text-xs text-muted-foreground">Spec-Version: {p.originSpecVersionId}</p>}
+                    {p.originRetroId && p.originWorkItemKey && (
+                      <p className="text-xs text-muted-foreground">Aus Retro zu {p.originWorkItemKey}</p>
+                    )}
                     <KnowledgeContent projectId={projectId} id={p.id} content={p.content} />
                     {canReview(p.kind) && p.content !== undefined && <details className="text-sm">
                       <summary className="cursor-pointer text-primary">Vor Annahme bearbeiten</summary>
