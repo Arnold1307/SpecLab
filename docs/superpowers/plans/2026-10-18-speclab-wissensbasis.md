@@ -42,7 +42,7 @@
 - Produces: `KnowledgeSource` mit `getId()`, `getProjectId()`, `getTitle()`, `getKind()` (`KnowledgeKind.FILE|TEXT`), `getFileName()`, `getContent()`, `getSizeChars()`, `getCreatedBy()`, `getCreatedAt()`; Konstruktor `KnowledgeSource(UUID projectId, String title, KnowledgeKind kind, String fileName, String content, String createdBy)`.
 - Produces: `KnowledgeSourceRepository extends JpaRepository<KnowledgeSource, UUID>` mit `List<KnowledgeSource> findByProjectIdOrderByCreatedAtDesc(UUID projectId)` und `Optional<KnowledgeSource> findByIdAndProjectId(UUID id, UUID projectId)`.
 
-- [ ] **Step 1: Migration schreiben**
+- [x] **Step 1: Migration schreiben**
 
 ```sql
 CREATE TABLE knowledge_source (
@@ -59,25 +59,25 @@ CREATE TABLE knowledge_source (
 CREATE INDEX idx_knowledge_source_project ON knowledge_source(project_id, created_at);
 ```
 
-- [ ] **Step 2: Test für Repository-Abfragen schreiben**
+- [x] **Step 2: Test für Repository-Abfragen schreiben**
 
 Test: Speichere zwei Quellen in Projekt A und eine in Projekt B. `findByProjectIdOrderByCreatedAtDesc(A)` liefert genau zwei, neueste zuerst. `findByIdAndProjectId(idVonB, A)` ist leer.
 
-- [ ] **Step 3: Test laufen lassen, Fehlschlag prüfen**
+- [x] **Step 3: Test laufen lassen, Fehlschlag prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeSourceRepositoryTest`
 Expected: FAIL (Klassen fehlen).
 
-- [ ] **Step 4: Entity, Enum und Repository implementieren**
+- [x] **Step 4: Entity, Enum und Repository implementieren**
 
 `KnowledgeKind` als Enum neben der Entity. Entity mit `@Entity @Table(name = "knowledge_source")`, `@Id UUID`, Konstruktor setzt `createdAt = Instant.now()` und `sizeChars = content.length()`. `package-info.java` mit `@org.springframework.modulith.ApplicationModule` wie in `project/package-info.java`.
 
-- [ ] **Step 5: Test laufen lassen, Erfolg prüfen**
+- [x] **Step 5: Test laufen lassen, Erfolg prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeSourceRepositoryTest`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/src/main/resources/db/migration/V14__knowledge.sql backend/src/main/java/de/acme/speclab/knowledge backend/src/test/java/de/acme/speclab/knowledge
@@ -100,7 +100,7 @@ git commit -m "feat(knowledge): add knowledge source table and entity"
 - Produces: `KnowledgeContext.forProject(UUID projectId, int maxChars) : String` (öffentlich; Implementierung im Service).
 - Fehler: `DomainRuleViolation` für Validierung (→ 400 über `GlobalExceptionHandler`, Prüfung in Task 2 Step 1).
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 Testfälle in `KnowledgeServiceTest` (Unit, Repository per Mockito oder In-Memory-Fake):
 - `addText` mit leerem Titel → `DomainRuleViolation`.
@@ -113,21 +113,21 @@ Testfälle in `KnowledgeServiceTest` (Unit, Repository per Mockito oder In-Memor
 - `forProject` mit zwei Quellen und `maxChars = 40000` → Text enthält `<wissensbasis>`, beide Titel und `</wissensbasis>`.
 - `forProject` mit `maxChars = 50` und einer längeren Quelle → Inhalt wird gekürzt, Text enthält `[gekürzt]`, Gesamtlänge ≤ 50 plus Tags.
 
-- [ ] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
+- [x] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeServiceTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Service implementieren**
+- [x] **Step 3: Service implementieren**
 
 Validierung: Titel getrimmt, nicht leer, max. 200 Zeichen. Text: getrimmt nicht leer, max. 200 KB. Datei: Endung `.md` oder `.txt` (case-insensitive), Größe ≤ 200 × 1024 Bytes, Dekodierung mit `StandardCharsets.UTF_8.newDecoder()` und `CodingErrorAction.REPORT`. Titel aus Dateiname ohne Endung. `forProject`: Quellen neueste zuerst, jeder Eintrag als `### <titel>\n<inhalt>`, bis das Budget erreicht ist; letzter Eintrag wird auf den Rest gekürzt und mit `\n[gekürzt]` markiert. Umschlossen von `<wissensbasis>\n…\n</wissensbasis>`. Ohne Quellen → `""`.
 
-- [ ] **Step 4: Tests laufen lassen, Erfolg prüfen**
+- [x] **Step 4: Tests laufen lassen, Erfolg prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeServiceTest`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/knowledge backend/src/test/java/de/acme/speclab/knowledge
@@ -151,7 +151,7 @@ git commit -m "feat(knowledge): add service with validation and context budget"
   - `POST /upload` (multipart Feld `file`) → `201 KnowledgeView`
   - `DELETE /{id}` → `204`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 In `KnowledgeApiTest` (MockMvc, Login über `AsPersona` wie in bestehenden API-Tests):
 - Persona `dev` (nur Rolle DEV im Projekt) → `POST` 403, `GET` 200.
@@ -161,21 +161,21 @@ In `KnowledgeApiTest` (MockMvc, Login über `AsPersona` wie in bestehenden API-T
 - `DELETE` durch `re` → 204, danach `GET /{id}` → 404.
 - Quelle aus Projekt B über Projekt A aufrufen → 404.
 
-- [ ] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
+- [x] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeApiTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Controller implementieren**
+- [x] **Step 3: Controller implementieren**
 
 Lesen: `projectAccess.checkAccess(projectId, personaId, isOrgAdmin)`. Schreiben und Löschen: `if (!projectAccess.hasRole(projectId, personaId, RE, admin) && !…PO… && !…PROJECT_ADMIN…) throw new AccessDeniedException(…)`. `isOrgAdmin` über `ROLE_ADMIN` wie in `ProjectController`. Uploads über `@RequestParam("file") MultipartFile`, Bytes via `file.getBytes()`.
 
-- [ ] **Step 4: Tests laufen lassen, Erfolg prüfen**
+- [x] **Step 4: Tests laufen lassen, Erfolg prüfen**
 
 Run: `./backend/mvnw test -Dtest=KnowledgeApiTest`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/knowledge/api backend/src/test/java/de/acme/speclab/knowledge/api
@@ -198,25 +198,25 @@ git commit -m "feat(knowledge): add project-scoped REST API with role checks"
 - Consumes: `KnowledgeContext.forProject(UUID, int)` (Task 2), `WorkItemView.projectId()`.
 - Produces: `TurnContext` mit neuem Feld `UUID projectId`, am Ende der Komponenten angefügt, damit bestehende Aufrufe klein bleiben. Alle Konstruktoraufrufe vorher per Grep prüfen.
 
-- [ ] **Step 1: Test schreiben**
+- [x] **Step 1: Test schreiben**
 
 `SpecGenerationKnowledgeTest` (Unit): Fake `LlmGateway` erfasst `LlmRequest`, Fake `KnowledgeContext` liefert `"<wissensbasis>\nGLOSSAR\n</wissensbasis>"`. Nach `generate` enthält `request.user()` den Text `GLOSSAR`, und er steht vor `<ticket>`. Zweiter Test: Kontext leer → `request.user()` beginnt mit `<ticket>`.
 
-- [ ] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
+- [x] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
 
 Run: `./backend/mvnw test -Dtest=SpecGenerationKnowledgeTest`
 Expected: FAIL.
 
-- [ ] **Step 3: Implementieren**
+- [x] **Step 3: Implementieren**
 
 In `SpecGenerationService`: `String kb = knowledge.forProject(item.projectId(), 40_000);` und `user = (kb.isEmpty() ? "" : kb + "\n") + "<ticket>…"`. Gleiches Muster in `QuestionEngine.userPrompt` mit `ctx.projectId()`. `TurnContext` um `UUID projectId` erweitern und in `WorkshopService` setzen. Prompt-Regel in `generate-spec.md` ergänzen.
 
-- [ ] **Step 4: Tests laufen lassen, Erfolg prüfen**
+- [x] **Step 4: Tests laufen lassen, Erfolg prüfen**
 
 Run: `./backend/mvnw test -Dtest=SpecGenerationKnowledgeTest,WorkshopTest`
 Expected: PASS (bestehende Werkstatt-Tests müssen weiter grün sein).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main backend/src/test
@@ -238,25 +238,25 @@ git commit -m "feat(knowledge): feed project knowledge into spec generation and 
 **Interfaces:**
 - Produces in `knowledgeApi.ts`: `listKnowledge(projectId)`, `getKnowledge(projectId, id)`, `addKnowledgeText(projectId, {title, content})`, `uploadKnowledgeFile(projectId, file)`, `deleteKnowledge(projectId, id)`; Typen `KnowledgeView`, `KnowledgeDetailView`. Fehlerbehandlung wie in `projectApi.ts` (`ApiError`), Upload über `apiFetch` mit `FormData` (kein `Content-Type` setzen).
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 `KnowledgePage.test.tsx` (Vitest, mit gemockten API-Funktionen): Liste zeigt Titel und Typ. Leerer Zustand zeigt Hinweistext „Noch keine Quellen“. Formular mit leerem Titel deaktiviert den Speichern-Button. `AppLayout.test.tsx` erwartet „Wissensbasis“.
 
-- [ ] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
+- [x] **Step 2: Tests laufen lassen, Fehlschlag prüfen**
 
 Run: `cd frontend && npm run test -- KnowledgePage AppLayout`
 Expected: FAIL.
 
-- [ ] **Step 3: Implementieren**
+- [x] **Step 3: Implementieren**
 
 `KnowledgePage` nutzt `useProject()` für `activeProject`. Oben Formular (Titel, Textfeld, Datei-Input mit `accept=".md,.txt"`), darunter Liste mit Löschen-Button. Nutzt vorhandene UI-Komponenten `Button`, `Input`, `Label`, `Alert`. Route `{ path: '/wissen', element: <KnowledgePage /> }`. Sidebar-Eintrag `<NavItem to="/wissen" label="Wissensbasis" icon={BookOpen} />` vor „Projekte“.
 
-- [ ] **Step 4: Tests und Lint laufen lassen**
+- [x] **Step 4: Tests und Lint laufen lassen**
 
 Run: `cd frontend && npm run test && npm run lint && npm run build`
 Expected: PASS für alle drei.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src
@@ -267,16 +267,16 @@ git commit -m "feat(frontend): add knowledge base page and sidebar entry"
 
 ### Task 6: Gesamtprüfung
 
-- [ ] **Step 1: Backend vollständig testen**
+- [x] **Step 1: Backend vollständig testen**
 
 Run: `./backend/mvnw verify`
 Expected: BUILD SUCCESS, inklusive `ModularityTest`.
 
-- [ ] **Step 2: Frontend prüfen**
+- [x] **Step 2: Frontend prüfen**
 
 Run: `cd frontend && npm run lint && npm run test && npm run build`
 Expected: alle grün.
 
-- [ ] **Step 3: Ergebnisse festhalten**
+- [x] **Step 3: Ergebnisse festhalten**
 
 Ergebnisse (Testzahlen, Fehler) im Abschlussbericht wörtlich nennen. Nicht gelaufene Schritte ausdrücklich benennen.

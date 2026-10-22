@@ -5,13 +5,13 @@ Spec: `../specs/2026-10-17-speclab-stufe4-ki-governance-design.md`.
 
 ## Umfang
 
-- [ ] Konfigurierbare Anbieter-Registry: bestehendes Anthropic, OpenAI-kompatible Chat-Completions-Endpunkte und ausschließlich im Demo-Profil Scripted. Secrets ausschließlich als Umgebungsreferenz; keine stillen Anbieterwechsel in Produktion.
-- [ ] Organisationsvorgaben und strengere Projektrichtlinien: Datenklasse, Anbieter/Modelle, Zweck-Routing, PII-Modus, Funktionen, Kill-Switch, Budget/Warnschwelle, Aufbewahrungsfrist.
-- [ ] PII-Prüfung vor Versand (E-Mail, IBAN mit Prüfsumme, Telefon, Steuer-ID mit Prüfsumme, konfigurierbare Fachmuster); stabile Platzhalter pro Aufruf, Wiederherstellung nur in der Nutzerausgabe. Audit speichert ausschließlich maskierte Inhalte bzw. Trefferzahlen.
-- [ ] Projektbezogene Aufrufmetadaten, konfigurierbare EUR-Preise je Modell, konservative Kostenreservierung unter PostgreSQL-Zeilensperre, dauerhafte Erfassung unbekannter Kosten und reservierter Beträge bei unklarem Ausgang. Kein hartes Budget ohne Preiskonfiguration.
-- [ ] Projektbezogene Retention für neue Aufrufe; historische Aufrufe behalten die bisherige globale Frist.
-- [ ] Geschützte Richtlinien-/Nutzungs-API und Projektoberfläche; transparente Anzeige des ausgewählten Anbieters/Modells je Zweck.
-- [ ] Unit-/PostgreSQL-/HTTP-Adapter-/Frontend-Tests, vollständige Regression, Build/Lint und Betriebsdokumentation.
+- [x] Konfigurierbare Anbieter-Registry: bestehendes Anthropic, OpenAI-kompatible Chat-Completions-Endpunkte und ausschließlich im Demo-Profil Scripted. Secrets ausschließlich als Umgebungsreferenz; keine stillen Anbieterwechsel in Produktion.
+- [x] Organisationsvorgaben und strengere Projektrichtlinien: Datenklasse, Anbieter/Modelle, Zweck-Routing, PII-Modus, Funktionen, Kill-Switch, Budget/Warnschwelle, Aufbewahrungsfrist.
+- [x] PII-Prüfung vor Versand (E-Mail, IBAN mit Prüfsumme, Telefon, Steuer-ID mit Prüfsumme, konfigurierbare Fachmuster); stabile Platzhalter pro Aufruf, Wiederherstellung nur in der Nutzerausgabe. Audit speichert ausschließlich maskierte Inhalte bzw. Trefferzahlen.
+- [x] Projektbezogene Aufrufmetadaten, konfigurierbare EUR-Preise je Modell, konservative Kostenreservierung unter PostgreSQL-Zeilensperre, dauerhafte Erfassung unbekannter Kosten und reservierter Beträge bei unklarem Ausgang. Kein hartes Budget ohne Preiskonfiguration.
+- [x] Projektbezogene Retention für neue Aufrufe; historische Aufrufe behalten die bisherige globale Frist.
+- [x] Geschützte Richtlinien-/Nutzungs-API und Projektoberfläche; transparente Anzeige des ausgewählten Anbieters/Modells je Zweck.
+- [x] Unit-/PostgreSQL-/HTTP-Adapter-/Frontend-Tests, vollständige Regression, Build/Lint und Betriebsdokumentation.
 
 ## Entscheidungen
 

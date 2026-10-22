@@ -63,12 +63,12 @@ Each line gets its test in the owning task below.
 **Interfaces:**
 - Produces: `@ConfigurationProperties("speclab.jira")` record `JiraProperties(boolean enabled, URI baseUrl, String email, String apiToken, String projectKey, Duration pollInterval, Map<String, String> statusTransitions)`. `enabled` defaults to `false`.
 
-- [ ] **Step 1: Write the failing test.** `ApplicationContextRunner` with `JiraTicketSystemConfig`-style conditions. Assertions: with `speclab.jira.enabled=false` (or unset) the bean `DemoTicketAdapter` exists and no `JiraTicketSystem` bean exists; with `enabled=true` the reverse. With `enabled=true` and blank `apiToken`, context fails with message containing `SPECLAB_JIRA_API_TOKEN`.
-- [ ] **Step 2: Run it, expect FAIL** (`./mvnw test -Dtest=JiraProfileSwitchTest`).
-- [ ] **Step 3: Implement.** `DemoTicketAdapter` gets `@ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "false", matchIfMissing = true)`. `JiraTicketSystem` gets the opposite condition. `JiraProperties` validates `apiToken`, `baseUrl`, `projectKey` when enabled, using `@Validated` and `@NotBlank` / `@Pattern` (`^[A-Z][A-Z0-9]+$`).
+- [x] **Step 1: Write the failing test.** `ApplicationContextRunner` with `JiraTicketSystemConfig`-style conditions. Assertions: with `speclab.jira.enabled=false` (or unset) the bean `DemoTicketAdapter` exists and no `JiraTicketSystem` bean exists; with `enabled=true` the reverse. With `enabled=true` and blank `apiToken`, context fails with message containing `SPECLAB_JIRA_API_TOKEN`.
+- [x] **Step 2: Run it, expect FAIL** (`./mvnw test -Dtest=JiraProfileSwitchTest`).
+- [x] **Step 3: Implement.** `DemoTicketAdapter` gets `@ConditionalOnProperty(prefix = "speclab.jira", name = "enabled", havingValue = "false", matchIfMissing = true)`. `JiraTicketSystem` gets the opposite condition. `JiraProperties` validates `apiToken`, `baseUrl`, `projectKey` when enabled, using `@Validated` and `@NotBlank` / `@Pattern` (`^[A-Z][A-Z0-9]+$`).
   `application.yml`: `speclab.jira.enabled: ${SPECLAB_JIRA_ENABLED:false}`, `base-url: ${SPECLAB_JIRA_BASE_URL:}`, `email: ${SPECLAB_JIRA_EMAIL:}`, `api-token: ${SPECLAB_JIRA_API_TOKEN:}`, `project-key: ${SPECLAB_JIRA_PROJECT_KEY:}`, `poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}`.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(integration): switch ticket adapter by speclab.jira.enabled`
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(integration): switch ticket adapter by speclab.jira.enabled`
 
 ---
 
@@ -88,16 +88,16 @@ Each line gets its test in the owning task below.
   - `List<JiraTransition> transitions(String key)`
   - `void transition(String key, String transitionId)`
 
-- [ ] **Step 1: Write failing tests with `MockRestServiceServer`.** One test per method. Assert the request method, path and header `Authorization: Basic base64(email:token)`:
+- [x] **Step 1: Write failing tests with `MockRestServiceServer`.** One test per method. Assert the request method, path and header `Authorization: Basic base64(email:token)`:
   - `searchByJql` calls `GET /rest/api/3/search/jql?jql=...&maxResults=...&fields=summary,status,issuetype,priority,updated,description`.
   - `getIssue` returns empty on HTTP 404.
   - `transitions` maps `transitions[].id` and `transitions[].to.name`.
   - `transition` sends `POST /rest/api/3/issue/{key}/transitions` with body `{"transition":{"id":"..."}}` and expects 204.
   - A 401 response throws `JiraUnavailableException` (new, in `integration.infrastructure`), message without the token.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** with `RestClient` built from `JiraProperties`. Verify the search endpoint path against current Jira Cloud docs before implementing (the old `/rest/api/3/search` is deprecated); record the verified path in the test comment.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(integration): add Jira Cloud REST client`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** with `RestClient` built from `JiraProperties`. Verify the search endpoint path against current Jira Cloud docs before implementing (the old `/rest/api/3/search` is deprecated); record the verified path in the test comment.
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(integration): add Jira Cloud REST client`
 
 ---
 
@@ -131,15 +131,15 @@ INSERT INTO jira_sync_state (id) VALUES (1);
 ```
 (Check the actual work item table name in `V1__schema.sql` before writing; use it in the FK.)
 
-- [ ] **Step 1: Write failing tests** with a Jira client stub (`@MockitoBean JiraClient`):
+- [x] **Step 1: Write failing tests** with a Jira client stub (`@MockitoBean JiraClient`):
   - `link` twice on the same key throws `DomainRuleViolation`.
   - `listOpen` excludes linked keys (assert with two issues, one linked).
   - `create` throws `DomainRuleViolation`.
   - `updateStatus("PROJ-1", "Done")` calls `transition` with the id from `transitions` whose target name is `Done`; unknown target name throws `DomainRuleViolation`.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** the DDL and the adapter. Transition ids are cached per key for 5 minutes (in-memory `ConcurrentHashMap`, bounded).
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(integration): link-only JiraTicketSystem with SpecLab-side link state`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** the DDL and the adapter. Transition ids are cached per key for 5 minutes (in-memory `ConcurrentHashMap`, bounded).
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(integration): link-only JiraTicketSystem with SpecLab-side link state`
 
 ---
 
@@ -153,11 +153,11 @@ INSERT INTO jira_sync_state (id) VALUES (1);
 - Consumes: `TicketSystem.updateStatus` (Task 3)
 - Produces: a `WorkflowEvent` with `eventType = "JIRA_SYNC_FAILED"`, `toStage = toStageId`, `details` JSON `{"ticketKey": "...", "targetStatus": "...", "error": "<message without token>"}`, written in the same transaction as the stage change.
 
-- [ ] **Step 1: Write failing test.** A `TicketSystem` mock throws `JiraUnavailableException` on `updateStatus`; after `syncToJira`, the workflow event list contains one `JIRA_SYNC_FAILED` for that instance. The SpecLab stage stays at the new stage.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement.** Replace the `catch (Exception e) { log.error(...) }` with a failure event. Keep the log line. Do not catch `Error`.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(workflow): record Jira sync failures in the audit trail`
+- [x] **Step 1: Write failing test.** A `TicketSystem` mock throws `JiraUnavailableException` on `updateStatus`; after `syncToJira`, the workflow event list contains one `JIRA_SYNC_FAILED` for that instance. The SpecLab stage stays at the new stage.
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement.** Replace the `catch (Exception e) { log.error(...) }` with a failure event. Keep the log line. Do not catch `Error`.
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(workflow): record Jira sync failures in the audit trail`
 
 ---
 
@@ -169,11 +169,11 @@ INSERT INTO jira_sync_state (id) VALUES (1);
 
 **Decision (to confirm with owner before implementing):** two listeners write the same Jira status today: `TicketStatusSync` (on `StageChanged`, uses the feature enum's `jiraStatus()`) and `WorkflowTicketSyncListener` (on `WorkflowStageChanged`, uses the template's `syncJiraStatus`). Recommended: keep `WorkflowTicketSyncListener` as the only writer, since the template is the configured mapping and the workflow engine is the source of truth (spec "Approval unification"). Delete `TicketStatusSync`.
 
-- [ ] **Step 1: Write failing test.** One stage change produces exactly one `updateStatus` call (`verify(ticketSystem, times(1)).updateStatus(...)`).
-- [ ] **Step 2: Run, expect FAIL** (two calls today).
-- [ ] **Step 3: Implement** the decision: delete `TicketStatusSync`; ensure `StageChanged` still has its other listeners.
-- [ ] **Step 4: Run, expect PASS. Run `ModularityTest`.**
-- [ ] **Step 5: Commit** `refactor(feature): drop second Jira status writer`
+- [x] **Step 1: Write failing test.** One stage change produces exactly one `updateStatus` call (`verify(ticketSystem, times(1)).updateStatus(...)`).
+- [x] **Step 2: Run, expect FAIL** (two calls today).
+- [x] **Step 3: Implement** the decision: delete `TicketStatusSync`; ensure `StageChanged` still has its other listeners.
+- [x] **Step 4: Run, expect PASS. Run `ModularityTest`.**
+- [x] **Step 5: Commit** `refactor(feature): drop second Jira status writer`
 
 ---
 
@@ -194,15 +194,15 @@ Logic:
 - Cursor: `jira_sync_state.last_updated` is set to the max `updated` only after the whole batch finished. A failure mid-batch leaves the cursor unchanged.
 - Backoff: on `JiraUnavailableException` or HTTP 429, the next run is skipped and the delay doubles up to 5 minutes; a `JIRA_POLL_FAILED` event is written once per failing streak.
 
-- [ ] **Step 1: Write failing tests:**
+- [x] **Step 1: Write failing tests:**
   - A manual transition to a mapped status moves the workflow (`transitioned == true`).
   - A transition to an unmapped status writes `JIRA_DIVERGENCE` and does not change the stage.
   - Two stages with the same `syncJiraStatus` write `JIRA_DIVERGENCE` with both candidates.
   - A poll where `searchByJql` throws keeps `last_updated` unchanged.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** the job and the divergence recording.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(workflow): poll Jira for linked tickets with forward-only divergence`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** the job and the divergence recording.
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(workflow): poll Jira for linked tickets with forward-only divergence`
 
 ---
 
@@ -215,11 +215,11 @@ Logic:
 
 Spec 6.2 requires the inbound endpoint to check an HMAC-SHA256 signature from env (`SPECLAB_JIRA_WEBHOOK_SECRET`). Today it is only session-protected. Keep the session check and add the signature check when the secret is configured. Without a secret, the endpoint stays off (`404`) when `speclab.jira.enabled=false`.
 
-- [ ] **Step 1: Write failing tests:** valid signature header `X-SpecLab-Signature: sha256=<hex>` over the raw body passes; wrong or missing signature returns `401` ProblemDetail; with Jira disabled the endpoint returns `404`.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** with `MessageDigest.isEqual` for the comparison. Read the raw body once (no double-read of the stream).
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(workflow): require HMAC signature on inbound Jira sync`
+- [x] **Step 1: Write failing tests:** valid signature header `X-SpecLab-Signature: sha256=<hex>` over the raw body passes; wrong or missing signature returns `401` ProblemDetail; with Jira disabled the endpoint returns `404`.
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** with `MessageDigest.isEqual` for the comparison. Read the raw body once (no double-read of the stream).
+- [x] **Step 4: Run, expect PASS.**
+- [x] **Step 5: Commit** `feat(workflow): require HMAC signature on inbound Jira sync`
 
 ---
 
@@ -228,10 +228,10 @@ Spec 6.2 requires the inbound endpoint to check an HMAC-SHA256 signature from en
 **Files:**
 - Modify: `docs/08-operations.md` (new section "Jira-Anbindung"), `README.md` (one line linking the section)
 
-- [ ] **Step 1: Document** the env variables (`SPECLAB_JIRA_ENABLED`, `_BASE_URL`, `_EMAIL`, `_API_TOKEN`, `_PROJECT_KEY`, `_POLL_INTERVAL`, `SPECLAB_JIRA_WEBHOOK_SECRET`), the link-only scope, and the divergence and failure events.
-- [ ] **Step 2: Run the full backend suite**: `./mvnw clean test`. Expected: all green, count reported.
-- [ ] **Step 3: Sandbox check (owner-run, needs the fresh token):** start with `SPECLAB_JIRA_ENABLED=true`, link one sandbox ticket, change its stage in SpecLab, confirm the status on the sandbox ticket within `poll-interval`; change the status in Jira, confirm the stage in SpecLab or a divergence event. Kill network or revoke the token, confirm a `JIRA_SYNC_FAILED` or `JIRA_POLL_FAILED` event is visible.
-- [ ] **Step 4: Commit** `docs(ops): document Jira integration and sandbox verification`
+- [x] **Step 1: Document** the env variables (`SPECLAB_JIRA_ENABLED`, `_BASE_URL`, `_EMAIL`, `_API_TOKEN`, `_PROJECT_KEY`, `_POLL_INTERVAL`, `SPECLAB_JIRA_WEBHOOK_SECRET`), the link-only scope, and the divergence and failure events.
+- [x] **Step 2: Run the full backend suite**: `./mvnw clean test`. Expected: all green, count reported.
+- [x] **Step 3: Sandbox check (owner-run, needs the fresh token):** start with `SPECLAB_JIRA_ENABLED=true`, link one sandbox ticket, change its stage in SpecLab, confirm the status on the sandbox ticket within `poll-interval`; change the status in Jira, confirm the stage in SpecLab or a divergence event. Kill network or revoke the token, confirm a `JIRA_SYNC_FAILED` or `JIRA_POLL_FAILED` event is visible.
+- [x] **Step 4: Commit** `docs(ops): document Jira integration and sandbox verification`
 
 ---
 

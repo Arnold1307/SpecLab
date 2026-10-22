@@ -32,7 +32,7 @@
 - Modify: `backend/src/test/java/de/acme/speclab/review/ReviewFlowTest.java`
 - Modify: `backend/src/test/java/de/acme/speclab/release/ReleaseRepositoryTest.java`
 
-- [ ] **Step 1: Write failing tests for legacy `410 Gone` endpoints, workflow approval event bridge, and honest release SHA**
+- [x] **Step 1: Write failing tests for legacy `410 Gone` endpoints, workflow approval event bridge, and honest release SHA**
   - Update `ReviewFlowTest.java`:
     - Assert that `POST /api/specs/{vid}/approvals` returns `410 Gone`.
     - Assert that `POST /api/specs/{vid}/gate1-approvals` returns `410 Gone`.
@@ -40,7 +40,7 @@
     - Test that rejecting `PROJ-347` via `POST /api/features/PROJ-347/workflow/approve` as `tom` (`REJECTED`, comment `"Retry-Grenze fehlt"`) transitions the `WorkItem` back to `Stage.DRAFT`, creates `SpecVersion` `versionNo == 2` (`DRAFT`), and records `previousChangeRequest` on `GET /api/specs/{v2}/review`.
   - Add a test in `ReleaseRepositoryTest.java` (or a new test method) verifying that `ReleaseService.releaseToProduction` sets `status` to `PRODUCTION` and leaves `mergeCommitSha` as `null` (not `"abcd1234"`).
 
-- [ ] **Step 2: Implement the workflow approval event bridge & `410 Gone` legacy endpoints**
+- [x] **Step 2: Implement the workflow approval event bridge & `410 Gone` legacy endpoints**
   - In `de.acme.speclab.workflow.application.ApprovalService`:
     - Inject `Specs` (`de.acme.speclab.spec.Specs`) and `ApplicationEventPublisher`.
     - In `recordApproval(UUID workflowInstanceId, String personaId, Decision decision, String comment)`:
@@ -68,7 +68,7 @@
   - In `DemoSimulationService.java`:
     - Allow `startDemoSimulation` when `item.getStage() == Stage.APPROVED || item.getStage() == Stage.IMPLEMENTATION`.
 
-- [ ] **Step 3: Run backend test suite and verify green**
+- [x] **Step 3: Run backend test suite and verify green**
   - Run: `./mvnw.cmd test` in `backend/`
   - Expected: All backend test classes pass with 0 failures.
 
@@ -88,7 +88,7 @@
 - Modify: `frontend/src/api/workflowHooks.test.tsx`
 - Modify: `frontend/src/features/board/BoardCard.test.tsx`
 
-- [ ] **Step 1: Reconcile `Stage` and workflow types with backend contracts**
+- [x] **Step 1: Reconcile `Stage` and workflow types with backend contracts**
   - In `frontend/src/api/types.ts`:
     - Replace hand-typed `export type Stage = ...` with `export type Stage = S['WorkItemView']['stage'];`.
   - In `frontend/src/features/board/StagePath.tsx` and `frontend/src/features/board/planMove.ts`:
@@ -96,13 +96,13 @@
   - In `frontend/src/api/workflowTypes.ts`:
     - Update `WorkflowStatusView`, `ApprovalGateStatus`, `StageInfoView`, `CreateTemplatePayload`, and `CloneTemplatePayload` so they match the backend `WorkflowViews` / `WorkflowDtos` contracts (`currentGate`, `decisions`, `newTemplateKey`, `definition`) while keeping optional compatibility properties for existing unit test fixtures (`gateStatus`, `latestDecisions`, `newKey`, `stages`).
 
-- [ ] **Step 2: Fix test file TypeScript errors**
+- [x] **Step 2: Fix test file TypeScript errors**
   - Replace `global.` with `globalThis.` in `src/__tests__/setup.ts`, `src/api/useEventStream.test.ts`, and `src/api/workflowApi.test.ts`.
   - Remove unused variables (`controller` in `setup.ts`, `rest` in `useEventStream.test.ts`, `vi` in `workflowHooks.test.tsx`).
   - Remove invalid `ok:` property from `new Response(..., { status: ... })` calls in `src/api/client.test.ts`.
   - Remove extraneous `stage: 'DRAFT'` property from `card: CardView` in `src/features/board/BoardCard.test.tsx`.
 
-- [ ] **Step 3: Verify `npm run build`, `npm run lint`, and `npm test`**
+- [x] **Step 3: Verify `npm run build`, `npm run lint`, and `npm test`**
   - Run in `frontend/`: `npm run build && npm run lint && npx vitest run`
   - Expected: 0 TypeScript errors, 0 ESLint errors, all Vitest suites pass.
 
@@ -119,7 +119,7 @@
 - Modify: `frontend/src/pages/workitem/OverviewTab.tsx`
 - Modify: `frontend/src/pages/WorkflowBoardPage.tsx`
 
-- [ ] **Step 1: Normalize `WorkflowStatus`, `WorkflowTimeline`, and `TemplateSelector` for real backend data**
+- [x] **Step 1: Normalize `WorkflowStatus`, `WorkflowTimeline`, and `TemplateSelector` for real backend data**
   - In `WorkflowStatus.tsx`:
     - Read gate metrics from `status.currentGate ?? status.gateStatus`:
       - `isGateMet = Boolean(status.currentGate?.met ?? status.gateStatus?.gateMet)`
@@ -131,7 +131,7 @@
   - In `TemplateSelector.tsx`:
     - Pass `newTemplateKey: newKey.trim()` (and `newKey: newKey.trim()` for backward compatibility) in `cloneMutation.mutateAsync`.
 
-- [ ] **Step 2: Replace legacy approval card in `ReviewTab.tsx` and wire workflow components into `OverviewTab.tsx` and `WorkflowBoardPage.tsx`**
+- [x] **Step 2: Replace legacy approval card in `ReviewTab.tsx` and wire workflow components into `OverviewTab.tsx` and `WorkflowBoardPage.tsx`**
   - In `frontend/src/api/hooks.ts`:
     - Remove `useApprove` (which called the `410 Gone` endpoint `/api/specs/{vid}/approvals`).
     - Update `useSubmitSpec` `onSuccess` to also invalidate `['workflows']` so submitting a spec refreshes the workflow status on the Freigabe tab.
@@ -143,7 +143,7 @@
   - In `WorkflowBoardPage.tsx`:
     - Add a collapsible/dialog "Vorlagen verwalten" section mounting `TemplateSelector` so users can inspect and clone workflow templates directly from the Workflow Board.
 
-- [ ] **Step 3: Run frontend build, lint, and tests**
+- [x] **Step 3: Run frontend build, lint, and tests**
   - Run in `frontend/`: `npm run build && npm run lint && npx vitest run`
   - Expected: All builds and tests pass.
 
@@ -159,17 +159,17 @@
 - Modify: `frontend/src/pages/workitem/AcceptanceTab.tsx`
 - Modify: `frontend/src/pages/workitem/ReleaseTab.tsx`
 
-- [ ] **Step 1: Remove hardcoded fake strings and fabricated objects**
+- [x] **Step 1: Remove hardcoded fake strings and fabricated objects**
   - `BoardPage.tsx`: Remove `<span className="ml-auto text-sm text-muted-foreground">Mit JIRA abgeglichen vor 2 Min.</span>`.
   - `AskCodePage.tsx`: Replace `useState('PROJ-347')` with `useState('')` and derive `const activeKey = selectedKey || allCards[0]?.key || '';`. Render an honest `EmptyState` if `allCards.length === 0` after loading, and an error banner if `useBoard` fails.
   - `VersionsPage.tsx`: Replace `useState('PROJ-347')` with `useState('')` and derive `const activeKey = selectedKey || allCards[0]?.key || '';`. Stop fabricating a client-side `Release` object with `id: specId.slice(0, 8)` when `phases.length > 0`; only show release phase details from real `/api/items/{id}/releases/demo-status` responses and label the section honestly.
   - `AcceptanceTab.tsx`: Remove the fabricated `<AcceptanceCard acceptance={{ id: 'pending-...', ... }} />` when `acceptances.length === 0`; render an honest `EmptyState` ("Noch keine Abnahme-Entscheidungen für diese Spec-Version protokolliert.") while keeping the QA / PO action buttons above it.
   - `ReleaseTab.tsx`: Remove the fabricated `Release` object (`id: specId.slice(0, 8)`) when `phases.length === 0`. Label the simulation trigger honestly as "Demo-Simulation starten" and show an honest `EmptyState` when no simulation has been started.
 
-- [ ] **Step 2: Eliminate N+1 queries on `AcceptancesPage.tsx`**
+- [x] **Step 2: Eliminate N+1 queries on `AcceptancesPage.tsx`**
   - Refactor `AcceptancesPage.tsx` so the left column lists the candidate features (`acceptanceItems`) from the single `useBoard('ALL')` query (showing each card's key, title, and current board stage badge without calling `useSpec` + `useAcceptances` for every card in the list), and the right column (`FeatureAcceptanceDetail`) fetches `useSpec(activeKey)` + `useAcceptances(spec?.id)` only for the currently selected feature `activeKey` (plus any explicit Error/EmptyState handling).
 
-- [ ] **Step 3: Run frontend build, lint, and tests**
+- [x] **Step 3: Run frontend build, lint, and tests**
   - Run in `frontend/`: `npm run build && npm run lint && npx vitest run`
   - Expected: 0 errors, all tests green.
 
@@ -183,11 +183,11 @@
 - Create: `frontend/src/__tests__/phaseBTruth.test.tsx`
 - Modify: `frontend/src/features/workflow/WorkflowStatus.test.tsx`
 
-- [ ] **Step 1: Add `axe-core` helper for Vitest (`jsdom`)**
+- [x] **Step 1: Add `axe-core` helper for Vitest (`jsdom`)**
   - Install `axe-core` in `frontend` devDependencies (or use `@axe-core/playwright`'s `axe-core` dependency if already resolved; add `axe-core` explicitly in `devDependencies` for clean imports).
   - Create `frontend/src/__tests__/a11y.ts` exporting `expectNoA11yViolations(container: HTMLElement)` which runs `axe.run(container, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }, rules: { 'color-contrast': { enabled: false } } })` (since jsdom has no layout engine for computed contrast, while Playwright tests real contrast in Chromium) and asserts 0 serious/critical violations.
 
-- [ ] **Step 2: Write unit/integration + a11y tests for Phase B truth & workflow unification**
+- [x] **Step 2: Write unit/integration + a11y tests for Phase B truth & workflow unification**
   - Create `frontend/src/__tests__/phaseBTruth.test.tsx` testing:
     1. `BoardPage` does not render `"Mit JIRA abgeglichen vor 2 Min."` and passes `expectNoA11yViolations`.
     2. `AcceptanceTab` renders an honest empty state (no fabricated `pending-` card) when `acceptances` is `[]`, and passes `expectNoA11yViolations`.
@@ -196,7 +196,7 @@
     5. `ReviewTab` renders the unified `WorkflowStatus` and opens `ApprovalModal` instead of calling the legacy `/api/specs/{vid}/approvals` endpoint, and passes `expectNoA11yViolations`.
     6. `OverviewTab` renders `WorkflowStatus` when a workflow exists, or `TemplateSelector` when no workflow is started yet.
 
-- [ ] **Step 3: Run Vitest, build, and lint**
+- [x] **Step 3: Run Vitest, build, and lint**
   - Run in `frontend/`: `npm run build && npm run lint && npx vitest run`
   - Expected: All test suites and `axe-core` checks pass.
 
@@ -209,7 +209,7 @@
 - Modify: `frontend/e2e/stufe2.spec.ts`
 - Modify: `frontend/playwright.config.ts`
 
-- [ ] **Step 1: Rewrite `frontend/e2e/stufe1.spec.ts` for session auth & unified workflow approval**
+- [x] **Step 1: Rewrite `frontend/e2e/stufe1.spec.ts` for session auth & unified workflow approval**
   - Add helper `loginAs(page, username, password = 'speclab-demo')` that logs in via the `/login` page (or `/api/auth/login` + page reload) and `resetDemo(page)` that calls `POST /api/demo/reset` using the authenticated session.
   - Test the complete Stufe 1 flow:
     - Log in as `lena` (`lena` / `speclab-demo`), verify `Mein Tag` heading & run `a11y(page, 'Mein Tag')`.
@@ -220,11 +220,11 @@
     - Log in as `paul` (Product Owner) and approve via the unified Workflow `ApprovalModal`.
     - Verify `PROJ-347` is now in `Umsetzung` (`IMPLEMENTATION`) on the `Board` page, and run `a11y(page, 'Board')`.
 
-- [ ] **Step 2: Rewrite `frontend/e2e/stufe2.spec.ts` for real Stufe 3 routes, rejection flow, and Workflow Board**
+- [x] **Step 2: Rewrite `frontend/e2e/stufe2.spec.ts` for real Stufe 3 routes, rejection flow, and Workflow Board**
   - Test 1: `Workflow Board & Approval Modal` — Log in as `paul`, open `/workflows/board`, run `a11y(page, 'Workflow Board')`, filter by `Meine Freigaben`, open `ApprovalModal` on `PROJ-365`, submit approval, verify modal closes and gate updates.
   - Test 2: `Workflow Rejection returns Spec to DRAFT` — Log in as `tom`, open a submitted spec on `/items/PROJ-347/freigabe` (or `PROJ-365`), open `ApprovalModal`, select `Nachbessern` (`REJECTED`) with comment `"Retry-Grenze fehlt"`, submit, and verify workflow shows `Pausiert (Nachbesserung)`.
   - Test 3: `Main Routes Honest State & Accessibility` — Navigate through `/abnahmen`, `/ask-code`, and `/versions`, verifying headings, honest state rendering, and `a11y(page, ...)` on each route.
 
-- [ ] **Step 3: Run Playwright E2E against live backend + frontend**
+- [x] **Step 3: Run Playwright E2E against live backend + frontend**
   - Start backend with `demo` profile and frontend dev/preview server, run `npx playwright test` in `frontend/`.
   - Expected: All Playwright E2E tests and `@axe-core/playwright` checks pass with 0 violations.

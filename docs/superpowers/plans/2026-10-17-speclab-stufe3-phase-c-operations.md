@@ -39,7 +39,7 @@
 - Create: `backend/src/test/java/de/acme/speclab/migration/ProductionFlywayMigrationTest.java`
 - Create: `backend/src/test/java/de/acme/speclab/migration/DemoFlywayMigrationTest.java`
 
-- [ ] **Step 1: Move demo seeds to `db/demo` and configure Flyway locations**
+- [x] **Step 1: Move demo seeds to `db/demo` and configure Flyway locations**
   - Create directory `backend/src/main/resources/db/demo`.
   - Move `V2__demo_seed.sql` to `backend/src/main/resources/db/demo/V2__demo_seed.sql`.
   - Move `V5__demo_workflow_seed.sql` to `backend/src/main/resources/db/demo/V5__demo_workflow_seed.sql`.
@@ -50,12 +50,12 @@
   - In `backend/src/main/java/de/acme/speclab/identity/application/BootstrapAdminRunner.java`:
     - If the persona referenced by `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` does not yet exist in `persona` table (which is empty in a fresh non-demo database), auto-provision a default Persona with role `RE` (e.g. `new Persona(personaId, username, Role.RE, "#4f46e5")`) via `PersonaRepository` so that non-demo installations bootstrap cleanly without manual database seeding.
 
-- [ ] **Step 2: Ensure test suite handles the Flyway split gracefully**
+- [x] **Step 2: Ensure test suite handles the Flyway split gracefully**
   - In `backend/src/test/java/de/acme/speclab/TestcontainersConfig.java` or `application-test.yml`:
     - Ensure integration tests that rely on the seeded demo personas and demo work items (`PROJ-347`, `lena`, `tom`, etc.) activate the `demo` profile or include `classpath:db/demo` in Flyway locations so existing domain and feature tests continue to pass.
     - Set default test profile property `spring.flyway.locations=classpath:db/migration,classpath:db/demo` for tests by default, or annotate integration tests with `@ActiveProfiles("demo")`.
 
-- [ ] **Step 3: Write tests verifying production schema cleanliness and demo seed separation**
+- [x] **Step 3: Write tests verifying production schema cleanliness and demo seed separation**
   - Create `ProductionFlywayMigrationTest.java`:
     - Run against Testcontainers with ONLY `spring.flyway.locations=classpath:db/migration` (no demo profile).
     - Assert migration succeeds to version 6.
@@ -70,7 +70,7 @@
     - Assert personas `lena`, `tom`, `sara`, `paul` exist.
     - Assert `workflow_templates` contains `standard-approval`, `fast-track`, `security-review`.
 
-- [ ] **Step 4: Verify test suite execution**
+- [x] **Step 4: Verify test suite execution**
   - Run `./mvnw test -Dtest=ProductionFlywayMigrationTest,DemoFlywayMigrationTest`
   - Run `./mvnw test` to ensure no regression across all 337 tests.
 
@@ -88,13 +88,13 @@
 - Modify: `backend/src/main/resources/application-demo.yml`
 - Create: `backend/src/test/java/de/acme/speclab/ai/AiConfigFailFastTest.java`
 
-- [ ] **Step 1: Write failing tests for fail-fast behavior in production profile and demo fallback**
+- [x] **Step 1: Write failing tests for fail-fast behavior in production profile and demo fallback**
   - Create `AiConfigFailFastTest.java`:
     - Test 1: In production mode (`!demo`), when `speclab.ai.provider=anthropic` and `ANTHROPIC_API_KEY` is missing, blank, or `"missing"`, application context startup fails with `IllegalStateException` containing a clear error message explaining that a valid Anthropic API key is required in production.
     - Test 2: In production mode (`!demo`), when `speclab.ai.provider=scripted`, application context startup fails because scripted AI is prohibited outside of the demo profile.
     - Test 3: In `demo` profile, missing API key logs a warning and falls back to `ScriptedLlmGateway` without failing startup.
 
-- [ ] **Step 2: Implement authoritative `AiStatus` and fail-fast startup checks**
+- [x] **Step 2: Implement authoritative `AiStatus` and fail-fast startup checks**
   - In `de.acme.speclab.ai.AiStatus`:
     - Enrich with status metadata: `record AiStatus(String provider, String model, boolean scripted, String description)`.
   - In `de.acme.speclab.ai.application.AiConfig`:
@@ -113,7 +113,7 @@
   - In `de.acme.speclab.workshop.application.AskTheCodeService`:
     - Replace the hardcoded `@Value("${speclab.ai.provider:scripted}") String aiProvider` with `llm.status().scripted()` so it no longer duplicates AI mode checks.
 
-- [ ] **Step 3: Run and verify AI status tests**
+- [x] **Step 3: Run and verify AI status tests**
   - Run `./mvnw test -Dtest=AiConfigFailFastTest,ScriptedLlmGatewayTest,AuditingLlmGatewayTest`
 
 ---
@@ -125,7 +125,7 @@
 - Modify: `backend/src/main/resources/application.yml`
 - Create: `backend/src/test/java/de/acme/speclab/actuator/ActuatorHealthTest.java`
 
-- [ ] **Step 1: Add Spring Boot Actuator dependency to `backend/pom.xml`**
+- [x] **Step 1: Add Spring Boot Actuator dependency to `backend/pom.xml`**
   - Add:
     ```xml
     <dependency>
@@ -134,7 +134,7 @@
     </dependency>
     ```
 
-- [ ] **Step 2: Configure Actuator liveness and readiness probes in `application.yml`**
+- [x] **Step 2: Configure Actuator liveness and readiness probes in `application.yml`**
   - In `backend/src/main/resources/application.yml`:
     ```yaml
     management:
@@ -158,14 +158,14 @@
     - Allow unauthenticated access to `/actuator/health/**` (needed for container orchestrator/healthcheck probes).
     - Protect `/actuator/metrics` and `/actuator/info` (accessible to `ADMIN` or restricted to internal network).
 
-- [ ] **Step 3: Write test for Actuator health endpoints**
+- [x] **Step 3: Write test for Actuator health endpoints**
   - Create `ActuatorHealthTest.java`:
     - Verify `GET /actuator/health` returns `200 OK` with `status: "UP"`.
     - Verify `GET /actuator/health/liveness` returns `200 OK` with `status: "UP"`.
     - Verify `GET /actuator/health/readiness` returns `200 OK` with `status: "UP"`.
     - Verify `GET /actuator/metrics` requires authentication or returns 401/403 for anonymous requests.
 
-- [ ] **Step 4: Verify test execution**
+- [x] **Step 4: Verify test execution**
   - Run `./mvnw test -Dtest=ActuatorHealthTest`
 
 ---
@@ -178,7 +178,7 @@
 - Modify: `frontend/Dockerfile`
 - Create: `frontend/.dockerignore`
 
-- [ ] **Step 1: Create `.dockerignore` for backend and frontend**
+- [x] **Step 1: Create `.dockerignore` for backend and frontend**
   - Create `backend/.dockerignore`:
     ```
     target/
@@ -202,7 +202,7 @@
     .worktrees/
     ```
 
-- [ ] **Step 2: Harden `backend/Dockerfile`**
+- [x] **Step 2: Harden `backend/Dockerfile`**
   - Implement multi-stage build with dependency pre-fetch layer and non-root execution:
     ```dockerfile
     # Stage 1: Build & Dependencies
@@ -236,7 +236,7 @@
     ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/urandom", "-jar", "app.jar"]
     ```
 
-- [ ] **Step 3: Harden `frontend/Dockerfile`**
+- [x] **Step 3: Harden `frontend/Dockerfile`**
   - Implement multi-stage build with cached `npm ci` and non-root Nginx execution:
     ```dockerfile
     # Stage 1: Build
@@ -260,7 +260,7 @@
     CMD ["nginx", "-g", "daemon off;"]
     ```
 
-- [ ] **Step 4: Verify Dockerfiles syntax and build**
+- [x] **Step 4: Verify Dockerfiles syntax and build**
   - Test building both images locally:
     `docker build -t speclab-backend:test ./backend`
     `docker build -t speclab-frontend:test ./frontend`
@@ -274,7 +274,7 @@
 - Modify: `frontend/nginx.conf`
 - Create: `backend/src/test/java/de/acme/speclab/compose/DockerComposeValidationTest.java`
 
-- [ ] **Step 1: Harden `frontend/nginx.conf`**
+- [x] **Step 1: Harden `frontend/nginx.conf`**
   - Configure:
     - Immutable caching for hashed static assets (`location /assets/` with `expires 1y; add_header Cache-Control "public, max-age=31536000, immutable";`).
     - Standard security headers:
@@ -285,7 +285,7 @@
     - Reverse proxy for `/actuator/health` to allow container health checks.
     - Fallback `try_files $uri /index.html;` for client-side React routing.
 
-- [ ] **Step 2: Harden `docker-compose.yml`**
+- [x] **Step 2: Harden `docker-compose.yml`**
   - Add named volume `postgres_data` mounted to `/var/lib/postgresql/data` (prevents data loss on `docker compose down`).
   - Add `restart: unless-stopped` to all services.
   - Backend: Change from published `ports: ["8080:8080"]` to internal `expose: ["8080"]` (Nginx is the single published ingress point).
@@ -295,7 +295,7 @@
     - `backend`: `test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/readiness || exit 1"]`, `interval: 10s`, `timeout: 5s`, `retries: 10`, `start_period: 20s`.
     - `frontend`: `depends_on: { backend: { condition: service_healthy } }`.
 
-- [ ] **Step 3: Validate Docker Compose syntax**
+- [x] **Step 3: Validate Docker Compose syntax**
   - Run `docker compose config` to verify the configuration syntax is completely valid without errors.
 
 ---
@@ -307,12 +307,12 @@
 - Create: `docs/08-operations.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Add Docker validation step to GitHub Actions CI**
+- [x] **Step 1: Add Docker validation step to GitHub Actions CI**
   - In `.github/workflows/ci.yml`:
     - Add a step to validate `docker compose config`.
     - Add a step to test-build the backend and frontend Docker images on push / PR to `main` and `stufe-3`.
 
-- [ ] **Step 2: Write Operations Runbook (`docs/08-operations.md`)**
+- [x] **Step 2: Write Operations Runbook (`docs/08-operations.md`)**
   - Document:
     - **Single-command Demo Mode:** `docker compose --profile demo up` / `SPRING_PROFILES_ACTIVE=demo docker compose up` (pre-seeded with lena, tom, sara, paul; scripted AI fallback).
     - **Production Mode:** Required environment variables (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `ANTHROPIC_API_KEY`, optional `SPECLAB_BOOTSTRAP_ADMIN_*`).
@@ -320,7 +320,7 @@
     - **Health & Probes:** Actuator endpoints (`/actuator/health/liveness`, `/actuator/health/readiness`).
     - **Nginx & HTTPS:** Recommending reverse-proxy HTTPS termination (Caddy, Traefik, or Cloudflare/AWS ALB) in front of the Nginx container.
 
-- [ ] **Step 3: Full Verification of Phase C**
+- [x] **Step 3: Full Verification of Phase C**
   - Execute backend test suite: `./mvnw test` (assert all tests pass).
   - Execute frontend tests and lint: `npm run lint && npm run build && npx vitest run`.
   - Validate git status and ensure clean commits.
@@ -328,11 +328,11 @@
 ---
 
 ### Definition of Done for Phase C
-- [ ] Flyway locations are split: `db/migration` contains only schema DDL; `db/demo` contains all demo seeds.
-- [ ] In production profile without `demo`: database starts clean without fake data; missing `ANTHROPIC_API_KEY` fails fast with an explanatory error.
-- [ ] In `demo` profile: demo accounts and work items are seeded; scripted AI mode works seamlessly with no API key; reset endpoint clears and reseeds.
-- [ ] Spring Boot Actuator is active with liveness/readiness probes.
-- [ ] Dockerfiles use multi-stage builds, dependency caching, and run as unprivileged users.
-- [ ] `docker compose down && docker compose up` preserves database state in `postgres_data`.
-- [ ] Nginx serves static assets with 1-year immutable caching and standard security headers.
-- [ ] CI pipeline validates Docker compose configuration and builds.
+- [x] Flyway locations are split: `db/migration` contains only schema DDL; `db/demo` contains all demo seeds.
+- [x] In production profile without `demo`: database starts clean without fake data; missing `ANTHROPIC_API_KEY` fails fast with an explanatory error.
+- [x] In `demo` profile: demo accounts and work items are seeded; scripted AI mode works seamlessly with no API key; reset endpoint clears and reseeds.
+- [x] Spring Boot Actuator is active with liveness/readiness probes.
+- [x] Dockerfiles use multi-stage builds, dependency caching, and run as unprivileged users.
+- [x] `docker compose down && docker compose up` preserves database state in `postgres_data`.
+- [x] Nginx serves static assets with 1-year immutable caching and standard security headers.
+- [x] CI pipeline validates Docker compose configuration and builds.
