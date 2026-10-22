@@ -127,7 +127,7 @@ frontend/
 - Consumes: Existing schema (users, features tables)
 - Produces: workflow_templates, workflow_instances, workflow_approvals, workflow_events tables
 
-- [ ] **Step 1: Write failing schema test**
+- [x] **Step 1: Write failing schema test**
 
 ```java
 @DataJpaTest
@@ -190,14 +190,14 @@ class WorkflowSchemaTest {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowSchemaTest
 # Expected: FAIL — tables don't exist yet
 ```
 
-- [ ] **Step 3: Write migration SQL**
+- [x] **Step 3: Write migration SQL**
 
 Create file `backend/src/main/resources/db/migration/V20260927_001__create_workflow_tables.sql`:
 
@@ -262,14 +262,14 @@ CREATE INDEX idx_workflow_events_workflow_instance_id ON workflow_events(workflo
 CREATE INDEX idx_workflow_events_created_at ON workflow_events(created_at);
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowSchemaTest
 # Expected: PASS
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/resources/db/migration/V20260927_001__create_workflow_tables.sql \
@@ -298,7 +298,7 @@ Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>
 - Consumes: Spring Data JPA, workflow_templates/instances/approvals/events tables
 - Produces: Repository interfaces used by WorkflowService, ApprovalService, TemplateService
 
-- [ ] **Step 1: Write failing repository test**
+- [x] **Step 1: Write failing repository test**
 
 ```java
 @DataJpaTest
@@ -378,14 +378,14 @@ class WorkflowRepositoriesTest {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowRepositoriesTest
 # Expected: FAIL — repository interfaces don't exist yet
 ```
 
-- [ ] **Step 3: Create repository interfaces**
+- [x] **Step 3: Create repository interfaces**
 
 ```java
 // WorkflowTemplateRepository.java
@@ -419,14 +419,14 @@ public interface WorkflowEventRepository extends JpaRepository<WorkflowEvent, UU
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowRepositoriesTest
 # Expected: PASS
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/workflow/infrastructure/*.java \
@@ -456,7 +456,7 @@ Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>
 - Consumes: Jackson JSON, Spring Data JPA annotations
 - Produces: Domain entities used by repositories and services
 
-- [ ] **Step 1: Write failing domain test**
+- [x] **Step 1: Write failing domain test**
 
 ```java
 class WorkflowDomainTest {
@@ -521,14 +521,14 @@ class WorkflowDomainTest {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowDomainTest
 # Expected: FAIL — domain classes don't exist yet
 ```
 
-- [ ] **Step 3: Create domain entities**
+- [x] **Step 3: Create domain entities**
 
 ```java
 // WorkflowTemplate.java (immutable, record or entity)
@@ -799,14 +799,14 @@ public class ApprovalDenied extends ApplicationEvent {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 ```bash
 ./backend/mvnw test -Dtest=WorkflowDomainTest
 # Expected: PASS
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/main/java/de/acme/speclab/workflow/domain/*.java \

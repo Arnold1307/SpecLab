@@ -1,6 +1,6 @@
 # Projekt-Repo-Anbindung – Design
 
-Stand: 2026-10-18 · Status: Entwurf, wartet auf Freigabe
+Stand: 2026-10-18 · Status: umgesetzt (als KI-SDLC Welle 2; Plan vollständig abgearbeitet, Rückfluss seit `cfe5902` in `main`)
 
 ## Intention
 

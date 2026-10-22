@@ -61,15 +61,31 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 - ✅ Multi-stage, non-root Dockerfiles; Compose with named volume, healthchecks, internal backend
 - ✅ GitHub Actions CI (backend, frontend, Docker), operations runbook (`08-operations.md`)
 
-**D) Real Jira Integration — open**
-- [ ] Outbound status sync and inbound status polling against a live Jira Cloud sandbox
-- [ ] Adapter selectable by profile without code changes (local adapters stay as fallback)
-- [ ] Signed/authenticated inbound sync
+**D) Real Jira Integration — code done, live check open**
+- [x] Outbound status sync via `JiraTicketSystem`/`JiraClient` (Jira REST v3, Basic auth, link-only writes)
+- [x] Adapter selectable by profile without code changes (`SPECLAB_JIRA_ENABLED`, local adapters stay as fallback)
+- [x] Authenticated inbound sync via `JiraPoller` + `WorkflowJiraSyncService.syncFromJira`, divergence recorded as workflow event
+- [ ] Live check against a real Jira Cloud sandbox (needs credentials from the operator; never run so far)
 
 **Follow-ups**
-- [ ] Playwright E2E suite in CI (needs a running stack)
-- [ ] DB credentials via environment instead of fixed values in `docker-compose.yml`
-- [ ] k6 load test in CI
+- [ ] Playwright E2E suite in CI — the suite (7 tests incl. axe) runs API-mocked against a served frontend and is locally green, but CI has no e2e job yet
+- [ ] DB credentials via environment instead of fixed values in `docker-compose.yml` (`speclab/speclab` still hard-coded)
+- [ ] k6 load test in CI (runbook exists in `docs/LOAD_TEST.md`, not wired into the pipeline)
+
+---
+
+### KI-SDLC Wellen 1–6 ✅ (2026-10-18 … 2026-10-22)
+
+Blueprint: `docs/superpowers/specs/2026-10-18-speclab-ki-sdlc-workflow-design.md` (section 8). Each wave got its own design and plan in `docs/superpowers/`.
+
+- ✅ **Welle 1 — Modellfreiheit & Governance:** model catalog (`ModelCatalog`, `ModelChoices`), selection per AI purpose, admin restriction, `modelRef` in `llm_call` audit; plus SSO-style project roles (PO/BA/RE/DEV/QA/VIEWER, org admin) and audit trail with retention (V10–V12)
+- ✅ **Welle 2 — Projekt-Repo & Rückfluss:** GitLab merge detection, released specs flow back as `SPEC` knowledge (`ReleasedSpecBackflow`), version view for PO/BA; settings menu with encrypted AI connection settings
+- ✅ **Welle 3 — Wissensbasis 2.0 & `/ask`:** knowledge kinds, proposals with origin/status lifecycle (propose → accept/reject), `/ask` with cited sources (V14, V18)
+- ✅ **Welle 4 — Grill & Spec mit Quellen:** recommended answers in the workshop grill (`challenge.md`, purpose `GRILL`), sources and assumptions in generated specs
+- ✅ **Welle 5 — Ticket-Ableitung & Übergabe:** ticket plan from requirements (blocking dependencies, confirm-before-create), read-only repo access, Markdown handoff package, spec questions (`purpose=TICKETS`, V20)
+- ✅ **Welle 6 — Spec-Retro:** retro reads the work item trail, max. 5 grounded findings, proposals into the knowledge base (module `retro`, V21); verified 2026-10-22: backend 639 tests BUILD SUCCESS, frontend lint/182 tests/build green, e2e 7/7, CI success
+
+**Bewusst außerhalb (blueprint section 10):** repository write operations, coding agents and code review are not SpecLab waves — SpecLab steuert nur Spezifikationsarbeit.
 
 ---
 
@@ -78,13 +94,9 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 #### Authentication & Authorization
 - [x] Session-based authentication with accounts (Stufe 3 A)
 - [ ] OAuth2/OpenID Connect integration (SSO)
-- [ ] Role-based access control (RBAC) beyond admin / persona roles
-  - Organization admin
-  - Team lead
-  - Contributor
-  - Viewer
-- [ ] API key management for integrations
-- [ ] Audit logging of user actions
+- [x] Role-based access control (RBAC) beyond admin / persona roles — project roles PO/BA/RE/DEV/QA/VIEWER plus org admin (KI-SDLC Welle 1, identity + project modules)
+- [x] API key management for integrations (`api_tokens` V10, `ApiTokenPrincipal`, token UI)
+- [x] Audit logging of user actions (hash-chained `audit_log` V11, verify/export UI, retention Welle 1)
 
 #### Advanced Analytics
 - [ ] Specification quality metrics
@@ -106,12 +118,11 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 
 #### Integration Ecosystem
 - [ ] Real Jira REST/Webhook integration
-  - Live bi-directional sync with external Jira Cloud/Server
+  - [x] Bi-directional sync implemented (`JiraTicketSystem` outbound, `JiraPoller` inbound) — live check against a real sandbox still open (Phase 3 D)
   - Custom field mapping
-- [ ] GitHub/GitLab integration
-  - Auto-create branches
-  - Generate pull requests
-  - Spec-as-code
+- [x] GitLab merge detection feeding the knowledge base (KI-SDLC Welle 2)
+- [ ] GitHub/GitLab integration beyond merge detection
+  - Auto-create branches / generate pull requests / spec-as-code — **out of scope per KI-SDLC blueprint** (SpecLab stays read-only on code)
 - [ ] Confluence/Wiki integration
   - Publish specs to wiki
   - Link to design docs
@@ -126,8 +137,8 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
   - Organization-specific templates
   - Domain-specific language
 - [ ] Multi-model support
-  - Claude Sonnet (latest)
-  - Alternative models (Gemini, GPT-4)
+  - [x] Per-purpose model choice from an admin-restricted catalog, `modelRef` audited (KI-SDLC Welle 1) — Anthropic-only by design
+  - Alternative models (Gemini, GPT-4) — contrary to blueprint decision "provider other than anthropic aborts startup"
   - Model comparison
 - [ ] Prompt optimization
   - A/B testing
@@ -293,4 +304,4 @@ Target:
 
 ---
 
-Last Updated: 2026-10-17
+Last Updated: 2026-10-22
