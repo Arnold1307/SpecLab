@@ -46,5 +46,5 @@ public class Decision {
     public UUID getId() { return id; }
     public UUID getSessionId() { return sessionId; }
     public boolean isOpen() { return "OPEN".equals(status); }
-    public DecisionView view() { return new DecisionView(id, topic, text, status); }
+    public DecisionView view() { return new DecisionView(id, topic, text, status, createdAt); }
 }

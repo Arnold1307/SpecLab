@@ -31,24 +31,26 @@ class WorkshopController {
     SessionView view(@PathVariable UUID id) { return workshop.view(id); }
 
     @PostMapping("/api/workshops/{id}/next")
-    SseEmitter next(@PathVariable UUID id, @RequestBody(required = false) ModelRequest request) {
+    SseEmitter next(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean withDocs,
+                   @RequestBody(required = false) ModelRequest request) {
         PersonaView who = persona.get();
         if (request != null && request.modelRef() != null)
             modelChoices.choose(who.id(), de.acme.speclab.ai.LlmPurpose.GRILL, request.modelRef());
         return sse.run(status -> {
             status.accept("liest Ticket und Code-Wissen …");
-            return workshop.nextQuestion(id, who);
+            return workshop.nextQuestion(id, who, withDocs);
         });
     }
 
     @PostMapping("/api/workshops/{id}/answers")
-    SseEmitter answer(@PathVariable UUID id, @Valid @RequestBody Dtos.AnswerRequest r) {
+    SseEmitter answer(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean withDocs,
+                      @Valid @RequestBody Dtos.AnswerRequest r) {
         PersonaView who = persona.get();
         if (r.modelRef() != null) modelChoices.choose(who.id(), de.acme.speclab.ai.LlmPurpose.GRILL, r.modelRef());
         workshop.recordAnswer(id, r.questionId(), r.text(), who);   // 400/409 als JSON, bevor der Stream startet
         return sse.run(status -> {
             status.accept("Antwort gespeichert – KI denkt nach …");
-            return workshop.nextQuestion(id, who);
+            return workshop.nextQuestion(id, who, withDocs);
         });
     }
 

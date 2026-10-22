@@ -55,11 +55,15 @@ public class SecurityConfig {
                 .requestMatchers("/api/audit/**", "/api/audit", "/api/compliance/**").hasAnyRole("ADMIN", "AUDITOR")
                 // Gate approval endpoints MUST NEVER be called via API tokens (fail-closed).
                 .requestMatchers("/api/features/*/workflow/approve", "/api/work-items/*/workflow/approve").hasRole("USER")
+                // API tokens never read or change spec content through the ordinary routes; export and MCP are their only spec paths.
+                .requestMatchers("/api/specs/**", "/api/spec-questions/**", "/api/work-items/*/spec", "/api/work-items/*/spec/**").hasRole("USER")
                 // Dedicated auditors have no ordinary write authority.
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/**").hasAnyRole("USER", "API_CLIENT")
+                // Read-only MCP endpoint: only API tokens with the spec:export scope.
+                .requestMatchers("/mcp").hasAuthority("SCOPE_spec:export")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw

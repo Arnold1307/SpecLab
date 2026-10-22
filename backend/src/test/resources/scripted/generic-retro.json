@@ -1,0 +1,23 @@
+{
+  "findings": [
+    {
+      "text": "Der Begriff Soft Decline wurde in der Rückfrage verwendet, ist aber nirgends erklärt.",
+      "refs": ["{{ref:0}}"],
+      "proposal": {
+        "kind": "GLOSSARY",
+        "title": "Soft Decline",
+        "text": "Soft Decline: Eine vorübergehend abgelehnte Zahlung, die später erneut versucht werden darf."
+      }
+    },
+    {
+      "text": "Diese Lücke verweist nur auf eine Rückfrage, die nicht zu diesem Arbeitspunkt gehört.",
+      "refs": ["question:00000000-0000-0000-0000-000000000000"],
+      "proposal": null
+    },
+    {
+      "text": "Die Spec ließ offen, wer die Freigabe bei Änderungen erneut erteilt.",
+      "refs": ["{{ref:1}}"],
+      "proposal": null
+    }
+  ]
+}

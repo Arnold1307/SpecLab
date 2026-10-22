@@ -91,6 +91,43 @@ Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
 > **API-Tokens dürfen unter keinen Umständen Freigaben in Gateways erteilen.**
 > Der Endpunkt `/api/workflow/approve` verlangt zwingend eine aktive menschliche Benutzersitzung. Aufrufe mit API-Tokens werden serverseitig mit HTTP `403 Forbidden` / `DomainRuleViolation` abgewiesen.
 
+### Spec-Export und MCP (lesend)
+
+Freigegebene Spec-Versionen (Status `APPROVED`, `SUPERSEDED`) sind für Entwickler-Werkzeuge lesbar:
+
+- **Markdown-Paket:** `GET /api/export/specs/{versionId}` mit Token, liefert eine Datei mit Versions-ID, Anforderungen, Quellen, Szenarien, Annahmen, Entscheidungen, Glossar und Standards.
+- **MCP-Server:** `POST /mcp` (JSON-RPC 2.0, Streamable HTTP mit einer JSON-Antwort je Anfrage). Werkzeuge `search_specs` und `get_spec`, Ressourcen `speclab://spec/{versionId}`. Liefert dasselbe Paket wie der Export.
+
+Regeln:
+- Das Token braucht den Scope `spec:export` und ein **Projekt**. Ein Token mit `spec:export` ohne Projekt wird beim Anlegen abgelehnt.
+- Der Ersteller des Tokens muss die Rolle **DEV** oder **QA** haben. Die Rolle wird bei jedem Zugriff geprüft; verliert die Person sie, verliert das Token den Zugriff.
+- Fremde Projekte und Entwürfe, Versionen in Prüfung oder archivierte Versionen erscheinen als „nicht gefunden“.
+- Der MCP-Server ist ausschließlich lesend. Er schreibt nichts ins Repository und nicht nach Jira.
+
+### Ticket-Ableitung (nur lokal)
+
+Die Ticket-Vorschau (`GET /api/specs/{versionId}/ticket-plan`) zeigt je Anforderung Titel, Szenarien, „Blockiert durch“ und die Aktion. Erst `POST /api/specs/{versionId}/tickets` mit `{"confirm": true}` legt Tickets an.
+
+- Tickets entstehen in der lokalen Ticket-Tabelle (`local_ticket`). SpecLab legt **keine** Issues in Jira an und setzt dort keine Verknüpfungen. „Blockiert durch“ steht in der Ticket-Beschreibung.
+- Ein Wiederholungslauf nach einem Abbruch legt kein zweites Ticket an: jedes Ticket trägt den Marker `speclab:<requirementKey>` in der Beschreibung.
+- Eine geänderte Anforderung aktualisiert ihr Ticket; eine entfernte Anforderung schließt es (Status `Done`), ohne es zu löschen.
+
+### Rückfragen zur Spec
+
+Eine Entwicklerin oder ein Entwickler (Rolle DEV) stellt eine Rückfrage zur **aktuellen, freigegebenen** Version (`POST /api/specs/{versionId}/questions`). PO und BA beantworten sie (`POST /api/spec-questions/{id}/answer`). Rückfragen ändern keine freigegebene Version; eine Änderung läuft über eine neue Version und Freigabe.
+
+### Spec-Retro (Welle 6)
+
+Eine Retro liest den Verlauf eines Arbeitspunkts und schlägt Wissenseinträge vor (`POST /api/work-items/{key}/retros`; `GET /api/work-items/{key}/retros` listet die bisherigen Läufe).
+
+- Starten dürfen PO, BA, RE, DEV und QA. Die Rolle VIEWER darf keine Retro starten.
+- Voraussetzung ist mindestens eine Spec-Version mit Status `APPROVED`. `SUPERSEDED` und `ARCHIVED` zählen nicht; sonst antwortet der Server mit 409 und einer verständlichen Meldung.
+- Externe Notizen sind reiner Text: bis zu 5 Notizen, je höchstens 4.000 Zeichen, die Quelle höchstens 500 Zeichen.
+- Jede Feststellung verweist auf den Verlauf (Spec-Versionen, Rückfragen, Reviews usw.). Der Server prüft diese Verweise; Feststellungen ohne gültigen Beleg werden verworfen.
+- Vorschläge haben den Status `PROPOSED`, bis eine Kuratorin oder ein Kurator sie annimmt. Erst angenommene Einträge gelangen in Prompts.
+- Ein abgelehnter oder entfernter Vorschlag wird an der Retro als „abgelehnt oder entfernt“ angezeigt.
+- Jeder Lauf schreibt die Audit-Aktion `RETRO_COMPLETED`.
+
 ---
 
 ## Multi-Projekt-Betrieb & Rollen
@@ -164,6 +201,11 @@ docker compose config -q
 docker build -t speclab-backend:ci backend
 docker build -t speclab-frontend:ci frontend
 ```
+
+## Repository-Anbindung
+
+SpecLab liest nur aus dem Code-Repository (Branches, Codesuche). Es öffnet und merged keine Merge-Requests und schreibt nicht ins Repository.
+Das Dienstkonto der Repository-Anbindung braucht daher nur Leserechte.
 
 ## Jira-Anbindung
 

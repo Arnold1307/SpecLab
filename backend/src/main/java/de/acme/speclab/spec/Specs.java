@@ -9,6 +9,7 @@ public interface Specs {
     Optional<SpecSummary> latestFor(UUID workItemId);
     List<SpecSummary> versionsOf(UUID workItemId);
     List<SpecProvenance> provenanceOf(UUID workItemId);
+    List<SpecQuestionSummary> questionsOf(UUID workItemId);
     /** Spec-Version als Markdown-Text, z. B. für die Wissensbasis. */
     String renderedMarkdown(UUID specVersionId);
 }

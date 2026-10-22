@@ -49,8 +49,8 @@ public class SpecGenerationService {
         status.accept("Anforderungen werden formuliert …");
         String kb = knowledge.forProject(item.projectId(), KnowledgeContext.DEFAULT_MAX_CHARS);
         String user = (kb.isEmpty() ? "" : kb + "\n")
-                + "<ticket source=\"ticket:" + item.key() + "\">\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
-                + "<entscheidungen>\n" + decided.stream().map(d -> "- [decision:" + d.id() + "] " + d.topic() + ": " + d.text()).collect(Collectors.joining("\n"))
+                + "<ticket>\n" + item.key() + ": " + item.title() + "\n" + item.description() + "\n</ticket>\n"
+                + "<entscheidungen>\n" + decided.stream().map(d -> "- " + d.topic() + ": " + d.text()).collect(Collectors.joining("\n"))
                 + "\n</entscheidungen>\n<offene_punkte>\n"
                 + all.stream().filter(d -> "OPEN".equals(d.status())).map(d -> "- " + d.text()).collect(Collectors.joining("\n"))
                 + "\n</offene_punkte>";
@@ -66,7 +66,7 @@ public class SpecGenerationService {
             if (!valid(draft)) throw new AiUnavailableException("Die KI konnte keine vollständige Spec erzeugen. Bitte erneut versuchen.", null);
         }
         status.accept("Szenarien und Aufgaben werden gespeichert …");
-        SpecDraft finalDraft = SpecCitations.cite(draft, kb, item, decided, req.modelRef());
+        SpecDraft finalDraft = SpecSourceFilter.sanitize(draft, knowledge.acceptedIds(item.projectId()));
         return tx.execute(s -> specs.applyDraft(item.id(), finalDraft, who.id()));
     }
 

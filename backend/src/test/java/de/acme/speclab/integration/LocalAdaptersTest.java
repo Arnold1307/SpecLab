@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LocalAdaptersTest {
     @Autowired TicketSystem tickets;
     @Autowired CodeWiki wiki;
+    @Autowired CodeRepository repo;
 
     @Test
     void listsOpenUnlinkedTicketsFilteredAndSearched() {
@@ -48,4 +49,8 @@ class LocalAdaptersTest {
         assertThat(wiki.search("   ", "dev", 3)).isEmpty();
     }
 
+    @Test
+    void readsBranchesWithoutWritingToRepository() {
+        assertThat(repo.listBranches()).contains("main", "dev");
+    }
 }

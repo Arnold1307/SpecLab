@@ -131,9 +131,16 @@ public class ReviewService implements Reviews {
         return approvals.findBySpecVersionIdInAndVerdictOrderByAtDesc(older, "CHANGES_REQUESTED").stream().findFirst().map(this::view);
     }
 
+    @Override @Transactional(readOnly = true)
+    public List<de.acme.speclab.review.ReviewCommentView> commentsFor(UUID specVersionId) {
+        return comments.findBySpecVersionIdOrderByCreatedAtAsc(specVersionId).stream()
+                .map(c -> new de.acme.speclab.review.ReviewCommentView(c.getId(), c.getSpecVersionId(), c.getPersonaId(),
+                        c.getText(), c.isResolved(), c.getCreatedAt())).toList();
+    }
+
     private ApprovalView view(Approval a) {
         String name = personas.find(a.getPersonaId()).map(PersonaView::name).orElse(a.getPersonaId());
-        return new ApprovalView(a.getPersonaId(), name, a.getRole().name(), a.getVerdict(), a.getComment(), a.getAt());
+        return new ApprovalView(a.getId(), a.getPersonaId(), name, a.getRole().name(), a.getVerdict(), a.getComment(), a.getAt());
     }
 
     private ReviewView.CommentView view(ReviewComment c) {

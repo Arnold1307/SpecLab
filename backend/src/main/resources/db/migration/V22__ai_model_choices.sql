@@ -5,7 +5,6 @@ CREATE TABLE ai_model_choice (
     model varchar(255) NOT NULL,
     PRIMARY KEY (persona_id, purpose)
 );
-ALTER TABLE workshop_message ADD COLUMN recommended_answer text;
 ALTER TABLE workshop_message ADD COLUMN model_provider varchar(100);
 ALTER TABLE workshop_message ADD COLUMN model_name varchar(255);
 

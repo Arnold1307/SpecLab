@@ -119,7 +119,7 @@ class KnowledgeServiceTest {
         String ctx = service.forProject(PROJECT, 40_000);
 
         assertThat(ctx).startsWith("<wissensbasis>").endsWith("</wissensbasis>");
-        assertThat(ctx).contains("] [TEXT] Glossar", "Order = Bestellung", "] [FILE] Architektur", "Schichten");
+        assertThat(ctx).contains("### [TEXT] Glossar", "Order = Bestellung", "### [FILE] Architektur", "Schichten");
         assertThat(ctx).doesNotContain("[gekürzt]");
     }
 
@@ -131,7 +131,7 @@ class KnowledgeServiceTest {
 
         String ctx = service.forProject(PROJECT, 120);
 
-        String sources = ctx.substring(ctx.indexOf("### [kb:"), ctx.indexOf("</wissensbasis>"));
+        String sources = ctx.substring(ctx.indexOf("### [TEXT] Lang"), ctx.indexOf("</wissensbasis>"));
         assertThat(ctx).contains("[gekürzt]");
         assertThat(sources.length()).isLessThanOrEqualTo(120);
     }

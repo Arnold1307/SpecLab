@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AcceptancesPage from './AcceptancesPage';
 import AskCodePage from './AskCodePage';
 import VersionsPage from './VersionsPage';
@@ -9,6 +10,17 @@ vi.mock('@/app/PersonaProvider', () => ({
   usePersona: () => ({
     persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
   }),
+}));
+
+vi.mock('@/app/ProjectProvider', () => ({
+  useProjectOptional: () => ({ activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' } }),
+}));
+
+vi.mock('@/features/ai/ModelSelector', () => ({ ModelSelector: () => null }));
+
+vi.mock('@/api/knowledgeApi', () => ({
+  askProject: (...args: unknown[]) => mutateAsk(...args),
+  listReleasedSpecs: vi.fn(async () => []),
 }));
 
 const mutateAccept = vi.fn().mockResolvedValue([]);
@@ -126,24 +138,28 @@ describe('Stufe 2 Pages', () => {
 
   it('renders AskCodePage and submits question', async () => {
     render(
-      <MemoryRouter>
-        <AskCodePage />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <AskCodePage />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
-    expect(screen.getByRole('heading', { name: /Frag den Code/i })).toBeInTheDocument();
-    const exampleBtn = screen.getByRole('button', { name: /Wie funktioniert die Payment Retry-Logik\?/i });
-    fireEvent.click(exampleBtn);
+    expect(screen.getByRole('heading', { name: /Code & Wissensbasis/i })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Frage zum Projekt'), { target: { value: ' Wie funktioniert die Payment Retry-Logik? ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fragen' }));
     await waitFor(() => {
-      expect(mutateAsk).toHaveBeenCalledWith('Wie funktioniert die Payment Retry-Logik?');
+      expect(mutateAsk).toHaveBeenCalledWith('proj-1', { question: 'Wie funktioniert die Payment Retry-Logik?', specVersionId: undefined });
       expect(screen.getByText('Die Klasse Payment implementiert bis zu 3 Versuche.')).toBeInTheDocument();
     });
   });
 
   it('renders VersionsPage with release card and changelog', () => {
     render(
-      <MemoryRouter>
-        <VersionsPage />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <VersionsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
     expect(screen.getByRole('heading', { name: /Versionen, Releases & Archiv/i })).toBeInTheDocument();
     expect(screen.getByText('Initiale Archivierung')).toBeInTheDocument();

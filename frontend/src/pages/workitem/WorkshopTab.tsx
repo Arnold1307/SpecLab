@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useChangeStep, useEditDecision, useSession, useStartWorkshop } from '@/api/hooks';
 import { useEventStream } from '@/api/useEventStream';
@@ -9,6 +9,7 @@ import { InfoTip } from '@/shared/InfoTip';
 import { StepPath } from '@/features/workshop/StepPath';
 import { Conversation } from '@/features/workshop/Conversation';
 import { AnswerBox } from '@/features/workshop/AnswerBox';
+import { workshopStreamUrl } from '@/features/workshop/streamUrl';
 import { LiveSpecPanel } from '@/features/workshop/LiveSpecPanel';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { useModelSelectionPending } from '@/api/aiModels';
@@ -31,6 +32,7 @@ export default function WorkshopTab() {
   const editDecision = useEditDecision(sessionId ?? '');
   const autoStarted = useRef<string | null>(null);
   const modelSaving = useModelSelectionPending();
+  const [withDocs, setWithDocs] = useState(false);
 
   const editable = item.stage === 'DRAFT';
   const step = (session?.step ?? 'UNDERSTAND') as Step;
@@ -41,7 +43,7 @@ export default function WorkshopTab() {
     const next = async () => {
       if (!sessionId) return;
       try {
-        await stream.run(`/api/workshops/${sessionId}/next`);
+        await stream.run(workshopStreamUrl(sessionId, 'next', withDocs));
       } catch {
         // The stream exposes the error next to the dialog.
       } finally {
@@ -54,12 +56,12 @@ export default function WorkshopTab() {
     if (autoStarted.current === marker) return;
     autoStarted.current = marker;
     next();
-  }, [session, editable, asking, stream.running, sessionId, refetch, stream, modelSaving]);
+  }, [session, editable, asking, stream.running, sessionId, refetch, stream, modelSaving, withDocs]);
 
   async function next() {
     if (!sessionId || modelSaving) return;
     try {
-      await stream.run(`/api/workshops/${sessionId}/next`);
+      await stream.run(workshopStreamUrl(sessionId, 'next', withDocs));
     } catch {
       // The stream exposes the error next to the dialog.
     } finally {
@@ -70,7 +72,7 @@ export default function WorkshopTab() {
   async function answer(text: string) {
     if (!sessionId || !session?.pendingQuestionId || modelSaving) return;
     try {
-      await stream.run(`/api/workshops/${sessionId}/answers`, { questionId: session.pendingQuestionId, text });
+      await stream.run(workshopStreamUrl(sessionId, 'answers', withDocs), { questionId: session.pendingQuestionId, text });
     } catch {
       // Refetch below preserves the saved answer and pending question state.
     } finally {
@@ -132,7 +134,13 @@ export default function WorkshopTab() {
           <ErrorNote error={stream.error} onRetry={next} />
           <ErrorNote error={changeStep.error as never} />
           {editable && asking && pending && (
-            <AnswerBox key={pending.id} choices={pending.choices ?? []} recommendedAnswer={pending.recommendedAnswer} disabled={stream.running || modelSaving || changeStep.isPending} onAnswer={answer} />
+            <AnswerBox
+              key={pending.id}
+              choices={pending.choices ?? []}
+              disabled={stream.running || modelSaving || changeStep.isPending}
+              recommendation={pending.recommendedAnswer}
+              onAnswer={answer}
+            />
           )}
           {editable && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
@@ -142,6 +150,16 @@ export default function WorkshopTab() {
               {asking && (
                 <Button variant="outline" disabled={stream.running || !pending} onClick={() => answer(MORE)}>
                   Weitere Frage
+                </Button>
+              )}
+              {asking && (
+                <Button
+                  variant={withDocs ? 'default' : 'outline'}
+                  aria-pressed={withDocs}
+                  disabled={stream.running}
+                  onClick={() => setWithDocs((v) => !v)}
+                >
+                  Mit Doku (grill-with-docs)
                 </Button>
               )}
               {step === 'UNDERSTAND' && (
