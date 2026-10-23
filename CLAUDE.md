@@ -110,7 +110,13 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **overview** — Dashboard/board views (Kanban board, timeline, my day)
 - **ai** — AI/LLM integration layer using Spring AI with Anthropic Claude; `AiStatus` is the single source of truth for the AI mode
 - **retro** — Spec retro: reads the work item trail and proposes knowledge entries (LLM purpose `RETRO`)
-- **integration** — External system adapters (ticket system, wiki, code repository). Currently local implementations (`LocalTicketAdapter`, `LocalWikiAdapter`, `LocalRepoAdapter`) backed by `local_*` tables; a real Jira adapter is planned (Stufe 3 Phase D)
+- **integration** — External system adapters (ticket system, wiki, code repository). Jira (`JiraTicketSystem`, `JiraClient`, `JiraPoller`) is selected by `SPECLAB_JIRA_ENABLED`; local fallbacks (`LocalTicketAdapter`, `LocalWikiAdapter`, `LocalRepoAdapter`) are backed by `local_*` tables. A live check against a real Jira sandbox is still open (Stufe 3 Phase D)
+- **project** — Projects, memberships, project roles (PO/BA/RE/DEV/QA/VIEWER) and IdP group mappings (`ProjectAccess`, `ProjectRole`)
+- **access** — Work item access checks (`WorkItemAccessService`) combining project roles and API token scopes
+- **knowledge** — Project knowledge base (kinds, proposals with propose → accept/reject lifecycle); other modules use only `KnowledgeContext`
+- **audit** — Hash-chained `audit_log` (`AuditEvent`, `AuditTrail`), verify/export
+- **retention** — Scheduled retention job (`RetentionJob`): prunes old LLM prompts and pseudonymizes departed personas
+- **settings** — Connection values edited in the app (AI, Jira); secrets are encrypted at rest and admin-only
 
 **Key architectural patterns:**
 - **Event-driven**: Domain events (`WorkItemCreated`, `SpecSubmitted`, `SpecApproved`, `SpecReleased`, `ChangesRequested`, `StageChanged`, `DecisionsChanged`, `WorkflowStageChanged`, `ApprovalRequired`, `ApprovalDenied`) flow between modules
