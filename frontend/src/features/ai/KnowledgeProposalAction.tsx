@@ -20,7 +20,7 @@ export function KnowledgeProposalAction({ endpoint, disabled = false, projectId 
   const membership = useQuery({ queryKey: ['project-detail', projectId], enabled: !!projectId,
     queryFn: () => getProject(projectId!),
   });
-  const allowedRoles = ['PO', 'BA', 'RE', 'DEV'];
+  const allowedRoles = ['PO', 'BA', 'RE', 'DEV', 'PROJECT_ADMIN'];
   const allowed = admin || membership.data?.myRoles.some((role) => allowedRoles.includes(role));
   const generate = useMutation({
     mutationFn: () => aiRequest<ProposalResult>(endpoint, {}),

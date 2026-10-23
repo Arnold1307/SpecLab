@@ -8,7 +8,7 @@ import { usePersona } from '@/app/PersonaProvider';
 import { Button } from '@/components/ui/button';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 
-const RETRO_ROLES = ['PO', 'BA', 'RE', 'DEV', 'QA'];
+const RETRO_ROLES = ['PO', 'BA', 'RE', 'DEV', 'QA', 'PROJECT_ADMIN'];
 
 /**
  * Slash-Befehl /retro im Arbeitspunkt: startet eine echte Retro über
@@ -25,7 +25,8 @@ export function RetroCommand({ workItemKey, projectId }: { workItemKey: string; 
     queryFn: () => getProject(projectId!),
   });
   const allowed = admin || membership.data?.myRoles.some((role) => RETRO_ROLES.includes(role));
-  if (projectId && membership.data && !allowed) return null;
+  // Fail closed: nothing is shown until the membership answer says the person may start a retro.
+  if (projectId && (membership.isPending || !allowed)) return null;
 
   const hasApproved = !!spec?.versions?.some((v) => v.status === 'APPROVED');
   return (
