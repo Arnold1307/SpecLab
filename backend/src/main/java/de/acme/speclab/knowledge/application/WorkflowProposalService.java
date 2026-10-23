@@ -34,7 +34,8 @@ public class WorkflowProposalService {
         var item = items.get(key);
         var selected = requested == null ? choices.selected(personaId, LlmPurpose.GRILL)
             : choices.choose(personaId, LlmPurpose.GRILL, requested);
-        StringBuilder context = new StringBuilder("Ticket: " + item.key() + " " + item.title() + "\n" + item.description());
+        StringBuilder context = new StringBuilder("Ticket: " + item.key() + " " + item.title() + "\n"
+            + Objects.toString(item.description(), ""));
         context.append("\n<werkstatt>\n");
         workshop.transcript(item.id()).forEach(e -> context.append(e.toString()).append('\n'));
         workshop.decisionsFor(item.id()).forEach(d -> context.append(d.toString()).append('\n'));

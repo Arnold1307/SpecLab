@@ -84,6 +84,22 @@ class RetroApiTest {
     }
 
     @Test
+    void projectAdminWithoutOtherRoleCanStartRetro() throws Exception {
+        // ProjectAccess.hasAnyRole admits PROJECT_ADMIN to every role; the UI must offer the same.
+        setRoles("sara", "PROJECT_ADMIN");
+        mvc.perform(post(URL).with(AsPersona.as("sara")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isCreated());
+    }
+
+    @Test
+    void legacyWorkflowRetroRouteIsGone() throws Exception {
+        // The retro start moved to /retros; the old /retro route from the workflow proposal controller is removed.
+        mvc.perform(post("/api/work-items/PROJ-365/retro").with(AsPersona.as("tom"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isNotFound());
+    }
+
+    @Test
     void viewerCannotStartRetro() throws Exception {
         setRoles("sara", "VIEWER");
         mvc.perform(post(URL).with(AsPersona.as("sara")).contentType(MediaType.APPLICATION_JSON).content("{}"))
