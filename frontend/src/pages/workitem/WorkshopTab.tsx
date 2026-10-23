@@ -124,7 +124,7 @@ export default function WorkshopTab() {
         </p>
       )}
 
-      {editable && sessionId && <KnowledgeProposalAction key={sessionId} purpose="GRILL" projectId={item.projectId} endpoint={`/api/workshops/${sessionId}/grill-with-docs`} disabled={stream.running} />}
+      {editable && sessionId && <KnowledgeProposalAction key={sessionId} projectId={item.projectId} endpoint={`/api/workshops/${sessionId}/grill-with-docs`} disabled={stream.running} />}
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section aria-label="Dialog mit dem KI-Sparringpartner" className="space-y-4">
           <Conversation messages={session.messages ?? []} pendingId={session.pendingQuestionId} />
