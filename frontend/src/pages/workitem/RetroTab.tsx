@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useSpec } from '@/api/hooks';
 import { useRetros, useStartRetro, type ProposalState, type RetroView } from '@/api/retroApi';
+import { useModelSelectionPending } from '@/api/aiModels';
+import { ModelSelector } from '@/features/ai/ModelSelector';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -84,6 +86,7 @@ export default function RetroTab() {
   const { data: spec } = useSpec(key);
   const { data: retros = [] } = useRetros(key);
   const start = useStartRetro(key);
+  const modelSaving = useModelSelectionPending();
   const [notes, setNotes] = useState<NoteDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,6 +113,7 @@ export default function RetroTab() {
       <h2 className="text-lg font-semibold">Retro</h2>
 
       <section aria-label="Retro starten" className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <ModelSelector purpose="RETRO" disabled={start.isPending} />
         {notes.map((n, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-3">
             <div className="space-y-1 sm:col-span-2">
@@ -138,7 +142,7 @@ export default function RetroTab() {
           >
             Externe Rückmeldung hinzufügen
           </Button>
-          <Button type="button" size="sm" disabled={!hasApproved || start.isPending} onClick={handleStart}>
+          <Button type="button" size="sm" disabled={!hasApproved || start.isPending || modelSaving} onClick={handleStart}>
             Retro starten
           </Button>
         </div>

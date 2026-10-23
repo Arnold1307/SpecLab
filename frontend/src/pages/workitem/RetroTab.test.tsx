@@ -25,12 +25,22 @@ vi.mock('@/api/retroApi', () => ({
   useStartRetro: () => ({ mutateAsync, isPending: false }),
 }));
 
+vi.mock('@/features/ai/ModelSelector', () => ({
+  ModelSelector: ({ purpose }: { purpose: string }) => <p>Modellwahl {purpose}</p>,
+}));
+
+let mockModelSaving = false;
+vi.mock('@/api/aiModels', () => ({
+  useModelSelectionPending: () => mockModelSaving,
+}));
+
 const approved = { versions: [{ id: 'v1', versionNo: 1, status: 'APPROVED' }] };
 
 beforeEach(() => {
   mutateAsync.mockReset();
   mockRetros = [];
   mockSpec = approved;
+  mockModelSaving = false;
 });
 
 describe('RetroTab', () => {
@@ -52,6 +62,17 @@ describe('RetroTab', () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       notes: [{ text: 'Kunde meldet doppelte Abbuchung', source: 'Support 4711' }],
     });
+  });
+
+  it('rendersRetroModelSelector', () => {
+    render(<RetroTab />);
+    expect(screen.getByText('Modellwahl RETRO')).toBeInTheDocument();
+  });
+
+  it('disablesStartWhileModelChoiceSaves', () => {
+    mockModelSaving = true;
+    render(<RetroTab />);
+    expect(screen.getByRole('button', { name: 'Retro starten' })).toBeDisabled();
   });
 
   it('showsFindingsWithRefsAndState', () => {
