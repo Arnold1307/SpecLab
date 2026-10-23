@@ -22,23 +22,21 @@ import java.util.UUID;
 @RestController
 class SpecController {
     public record ModelRequest(de.acme.speclab.ai.ModelRef modelRef) {}
-    public record TicketBreakdownConfirmRequest(UUID previewId) {}
     private final de.acme.speclab.ai.ModelChoices modelChoices;
     private final SpecService specs;
     private final SpecGenerationService generation;
     private final CurrentPersona persona;
     private final SseSupport sse;
     private final WorkItemAccess access;
-    private final TicketBreakdownService ticketBreakdowns;
     private final TicketPlanService tickets;
     private final TicketCreationService ticketCreation;
 
     SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
-                   WorkItemAccess access, TicketBreakdownService ticketBreakdowns,
+                   WorkItemAccess access,
                    de.acme.speclab.ai.ModelChoices modelChoices,
                    TicketPlanService tickets, TicketCreationService ticketCreation) {
         this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.access = access;
-        this.ticketBreakdowns = ticketBreakdowns; this.modelChoices = modelChoices; this.tickets = tickets;
+        this.modelChoices = modelChoices; this.tickets = tickets;
         this.ticketCreation = ticketCreation;
     }
 
@@ -136,20 +134,6 @@ class SpecController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(bytes.toByteArray());
-    }
-
-    @PostMapping("/api/specs/{vid}/ticket-breakdown")
-    TicketBreakdownService.Preview ticketBreakdown(@PathVariable UUID vid, @RequestBody(required = false) ModelRequest request) {
-        ticketAccess(vid);
-        return ticketBreakdowns.preview(vid, persona.get().id(), request == null ? null : request.modelRef());
-    }
-
-    @PostMapping("/api/specs/{vid}/ticket-breakdown/confirm")
-    TicketBreakdownService.Confirmation confirmTicketBreakdown(@PathVariable UUID vid, @RequestBody TicketBreakdownConfirmRequest request) {
-        ticketAccess(vid);
-        access.requireTokenScope("workflow:trigger");
-        if (request == null || request.previewId() == null) throw new org.springframework.security.access.AccessDeniedException("Ticketvorschau fehlt.");
-        return ticketBreakdowns.confirm(vid, request.previewId(), persona.get().id());
     }
 
     private void read(UUID vid) {
