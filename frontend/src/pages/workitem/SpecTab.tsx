@@ -30,7 +30,7 @@ import { RepoFilesView } from '@/features/spec/RepoFilesView';
 import { SubmitDialog } from '@/features/spec/SubmitDialog';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { SpecHandoff } from '@/features/spec/SpecHandoff';
-import { KnowledgeProposalAction } from '@/features/ai/KnowledgeProposalAction';
+import { RetroCommand } from '@/features/retro/RetroCommand';
 import { TicketBreakdown } from '@/features/spec/TicketBreakdown';
 import { TicketPlanPanel } from '@/features/spec/TicketPlanPanel';
 import { SpecQuestions } from '@/features/spec/SpecQuestions';
@@ -302,7 +302,7 @@ export default function SpecTab() {
         </p>
       )}
 
-      <KnowledgeProposalAction key={item.key} purpose="RETRO" projectId={item.projectId} endpoint={`/api/work-items/${encodeURIComponent(item.key!)}/retro`} />
+      {item.key && <RetroCommand key={item.key} workItemKey={item.key} projectId={item.projectId} />}
       <ScenarioDialog
         key={scenario?.id ?? scenario?.requirementId ?? 'none'}
         initial={scenario}
