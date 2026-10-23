@@ -31,7 +31,6 @@ import { SubmitDialog } from '@/features/spec/SubmitDialog';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { SpecHandoff } from '@/features/spec/SpecHandoff';
 import { RetroCommand } from '@/features/retro/RetroCommand';
-import { TicketBreakdown } from '@/features/spec/TicketBreakdown';
 import { TicketPlanPanel } from '@/features/spec/TicketPlanPanel';
 import { SpecQuestions } from '@/features/spec/SpecQuestions';
 import { useItemContext } from './WorkItemLayout';
@@ -160,7 +159,6 @@ export default function SpecTab() {
       {quality.data && <QualityLight report={quality.data} />}
       {item.projectId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(item.projectId)}&specVersionId=${encodeURIComponent(spec.id!)}`}>/ask · Diese Spec-Version fragen</Link>}
       {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} />}
-      {spec.status === 'APPROVED' && <TicketBreakdown key={`tickets-${spec.id}`} specId={spec.id!} projectId={item.projectId} requirements={spec.requirements ?? []} available={true} />}
 
       {showFiles ? (
         files.isLoading ? <p role="status">Exportdateien werden geladen …</p> : files.error ? <ErrorNote error={files.error as ApiError} /> : <RepoFilesView key={spec.id} files={files.data ?? []} />
