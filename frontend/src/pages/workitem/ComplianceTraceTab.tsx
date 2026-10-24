@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getTrace, downloadTrace } from '@/api/auditApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 export default function ComplianceTraceTab() {
   const { key = '' } = useParams();

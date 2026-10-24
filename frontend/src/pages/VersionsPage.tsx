@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/shared/EmptyState';
-import { useProjectOptional } from '@/app/ProjectProvider';
+import { useProjectOptional } from '@/app/projectContext';
 import { listReleasedSpecs } from '@/api/knowledgeApi';
 import { useQuery } from '@tanstack/react-query';
 

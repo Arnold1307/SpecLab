@@ -2,7 +2,7 @@ import { Outlet } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { usePersona } from './PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { ProjectProvider } from './ProjectProvider';
 import LoginPage from '@/pages/LoginPage';
 

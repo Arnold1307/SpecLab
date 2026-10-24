@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { ApiError } from '@/api/problem';
 import { useAdminPersonas, useAdminUsers, useCreateAccount, useToggleAccountEnabled } from '@/features/admin/adminHooks';
 

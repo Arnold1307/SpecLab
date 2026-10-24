@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/api/problem';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { getSsoStatus } from '@/api/ssoApi';
 import type { SsoProviderView } from '@/api/types';
 import { LogIn } from 'lucide-react';

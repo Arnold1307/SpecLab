@@ -16,7 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+// The flow starts from a draft spec: SpecSubmitted must move it to proposal, so auto-approve is on here.
+@SpringBootTest(properties = "workflow.auto-approve=true")
 // Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @AutoConfigureMockMvc

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ProjectSwitcher } from './ProjectSwitcher';
-import * as ProjectProviderModule from '@/app/ProjectProvider';
+import * as ProjectContextModule from '@/app/projectContext';
 
 describe('ProjectSwitcher', () => {
   it('renders loading pulse when loading', () => {
-    vi.spyOn(ProjectProviderModule, 'useProject').mockReturnValue({
+    vi.spyOn(ProjectContextModule, 'useProject').mockReturnValue({
       projects: [],
       activeProject: null,
       setActiveProjectId: vi.fn(),
@@ -19,7 +19,7 @@ describe('ProjectSwitcher', () => {
 
   it('renders select with accessible label and options when projects exist', () => {
     const setActiveProjectId = vi.fn();
-    vi.spyOn(ProjectProviderModule, 'useProject').mockReturnValue({
+    vi.spyOn(ProjectContextModule, 'useProject').mockReturnValue({
       projects: [
         {
           id: 'proj-1',

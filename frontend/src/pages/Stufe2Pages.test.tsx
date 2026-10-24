@@ -6,13 +6,13 @@ import AcceptancesPage from './AcceptancesPage';
 import AskCodePage from './AskCodePage';
 import VersionsPage from './VersionsPage';
 
-vi.mock('@/app/PersonaProvider', () => ({
+vi.mock('@/app/personaContext', () => ({
   usePersona: () => ({
     persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
   }),
 }));
 
-vi.mock('@/app/ProjectProvider', () => ({
+vi.mock('@/app/projectContext', () => ({
   useProjectOptional: () => ({ activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' } }),
 }));
 

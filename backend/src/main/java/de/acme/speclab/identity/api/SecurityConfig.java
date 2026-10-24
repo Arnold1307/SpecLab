@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -126,12 +127,16 @@ public class SecurityConfig {
             .orElseThrow(() -> new BadCredentialsException("Anmeldung fehlgeschlagen"));
     }
 
+    private static final JsonMapper PROBLEM_JSON = JsonMapper.builder().build();
+
     private static void writeProblem(HttpServletResponse res, HttpStatus status, String title, String detail)
             throws IOException {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        res.getWriter().write("{\"status\":" + status.value() + ",\"title\":\"" + title
-            + "\",\"detail\":\"" + detail + "\"}");
+        res.getWriter().write(PROBLEM_JSON.writeValueAsString(new ProblemBody(status.value(), title, detail)));
     }
+
+    /** Same field names as ProblemDetail, serialized by Jackson so quotes in the text cannot break the JSON. */
+    private record ProblemBody(int status, String title, String detail) {}
 }

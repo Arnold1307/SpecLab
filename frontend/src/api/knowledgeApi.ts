@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
+import type { ProblemBody } from './problem';
 import type { ModelRef } from './aiModels';
 
 export type KnowledgeKind =
@@ -58,7 +59,7 @@ export interface AskResponse {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let errBody: any;
+    let errBody: ProblemBody | undefined;
     try {
       errBody = await res.json();
     } catch {
@@ -68,7 +69,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
       res.status,
       errBody?.title ?? 'API-Fehler',
       errBody?.detail ?? `Anfrage fehlgeschlagen (${res.status})`,
-      errBody?.code,
+      errBody?.fields,
     );
   }
   if (res.status === 204) {

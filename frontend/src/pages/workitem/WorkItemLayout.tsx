@@ -3,7 +3,7 @@ import { useWorkItem } from '@/api/hooks';
 import type { WorkItemView } from '@/api/types';
 import { StagePath } from '@/shared/StagePath';
 import { ErrorNote } from '@/shared/ErrorNote';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 const TABS = [
   { to: '', label: 'Überblick', end: true },

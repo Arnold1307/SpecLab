@@ -4,7 +4,7 @@ import { useSpec } from '@/api/hooks';
 import { useStartRetro } from '@/api/retroApi';
 import { useModelSelectionPending } from '@/api/aiModels';
 import { getProject } from '@/api/projectApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { Button } from '@/components/ui/button';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 

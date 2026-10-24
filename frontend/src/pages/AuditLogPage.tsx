@@ -4,7 +4,7 @@ import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { listAudit, verifyAudit, downloadAudit } from '@/api/auditApi';
 import { listProjects } from '@/api/projectApi';
 import type { AuditFilters } from '@/api/types';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 export default function AuditLogPage() {
   const { admin, auditor } = usePersona();
