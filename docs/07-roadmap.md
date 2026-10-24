@@ -304,4 +304,10 @@ Target:
 
 ---
 
-Last Updated: 2026-10-22
+## Modernisierung und Befunde (2026-10-24)
+
+Ist-Check mit Befunden nach Priorität und Feature-Ideen: [`09-verbesserungen-und-befunde.md`](./09-verbesserungen-und-befunde.md). Umsetzungsplan: [`superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md`](superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md).
+
+Erledigt: Login-Sperre (pro Client-IP und Benutzername), Auto-Approve standardmäßig aus. Offen aus dem Check: Major-Updates (TypeScript 7, Anthropic SDK 3, Flyway 13 mit Boot-Update, Java 25 Evaluation).
+
+Last Updated: 2026-10-24

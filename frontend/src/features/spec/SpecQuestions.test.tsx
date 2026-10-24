@@ -13,7 +13,7 @@ vi.mock('@/api/specPlanApi', () => ({
   useAskQuestion: () => ({ mutateAsync: ask, isPending: false, error: null }),
   useAnswerQuestion: () => ({ mutateAsync: answer, isPending: false, error: null }),
 }));
-vi.mock('@/app/PersonaProvider', () => ({
+vi.mock('@/app/personaContext', () => ({
   usePersona: () => ({ persona: role ? { id: 'p', name: 'P', role, avatarColor: '#000' } : undefined }),
 }));
 

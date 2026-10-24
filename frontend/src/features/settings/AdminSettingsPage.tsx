@@ -28,14 +28,23 @@ export default function AdminSettingsPage() {
   const [items, setItems] = useState<SettingView[] | null>(null);
   const [loadError, setLoadError] = useState(false);
 
-  async function load() {
+  async function fetchSettings(): Promise<SettingView[]> {
     const response = await apiFetch('/api/admin/settings');
     if (!response.ok) throw new Error(String(response.status));
-    setItems((await response.json()) as SettingView[]);
+    return (await response.json()) as SettingView[];
   }
 
+  async function load() {
+    setItems(await fetchSettings());
+  }
+
+  // Initial load in promise callbacks: the effect body itself sets no state.
   useEffect(() => {
-    load().catch(() => setLoadError(true));
+    let active = true;
+    fetchSettings()
+      .then((list) => { if (active) setItems(list); })
+      .catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
   }, []);
 
   if (loadError) return <p role="alert">Einstellungen konnten nicht geladen werden.</p>;

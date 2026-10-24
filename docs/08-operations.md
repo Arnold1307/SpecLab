@@ -23,6 +23,7 @@ ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
 | `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` | nein (Standard `true`) | Steuert die lokale Passwort-Anmeldung. Wenn `false`, ist regulären Nutzern nur SSO gestattet; Notfall-Admins können sich weiterhin lokal anmelden. |
+| `SPECLAB_WORKFLOW_AUTO_APPROVE` | nein (Standard `false`) | `true` führt Stufenwechsel automatisch aus (Entwurf → Vorschlag nach `SpecSubmitted`, Freigabe-Folgeschritte). Für lokale Demos auf `true` setzen; in Produktion bewusst entscheiden. |
 | `SPECLAB_DB_USER` | ja | Datenbank-Benutzer; fehlt er, bricht `docker compose` mit einer Meldung ab, die die Variable nennt. |
 | `SPECLAB_DB_PASSWORD` | ja | Datenbank-Passwort; Pflicht wie oben. Ohne Compose (z. B. Backend direkt gegen eine lokale DB) gilt der Default `speclab` aus `application.yml`. |
 | `SPECLAB_DB_NAME` | nein (Standard `speclab`) | Name der Datenbank. |
@@ -189,6 +190,15 @@ docker compose ps
 - Der Frontend-Container (Nginx) veröffentlicht Port `8081` des Hosts und leitet `/api/` an das Backend weiter.
 - Nginx setzt `X-Frame-Options`, `X-Content-Type-Options` und `Referrer-Policy`. Gehashte Assets unter `/assets/` werden ein Jahr lang gecacht (`immutable`).
 - SSE-Streams (`/api/events`) werden ungepuffert durchgereicht.
+- Nginx setzt eine Content-Security-Policy (`script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `connect-src 'self'`, `frame-ancestors 'self'`). Scripts kommen nur aus dem eigenen Build. Neue Drittquellen (Fonts, CDN, Analytics) müssen hier freigegeben werden.
+- Nginx setzt `X-Forwarded-For` auf die Client-IP. Die Login-Sperre (siehe unten) braucht diesen Header, sonst teilen sich alle Nutzer die Adresse des Frontend-Containers. Der Backend-Port ist in Compose nicht veröffentlicht, daher kann der Header nur über Nginx ankommen. Bei einem vorgeschalteten Load Balancer muss dieser ebenfalls `X-Forwarded-For` setzen.
+
+## Login-Sperre
+
+- Nach 5 fehlgeschlagenen Anmeldungen innerhalb von 15 Minuten ist die Kombination aus Client-IP und Benutzername 15 Minuten gesperrt. Die Antwort ist `429` mit Header `Retry-After` (Sekunden). Auch das richtige Passwort wird in dieser Zeit nicht geprüft.
+- Eine erfolgreiche Anmeldung setzt den Zähler zurück. Andere Benutzernamen und andere IP-Adressen sind nicht betroffen.
+- Ereignisse landen im Audit-Log als `AUTH_LOGIN_FAILURE` mit Grund `THROTTLED`.
+- Die Zähler liegen im Speicher des Backends. Bei einem Neustart sind sie leer, und bei mehreren Backend-Instanzen zählt jede Instanz für sich. Vor einem horizontalen Ausbau braucht es einen gemeinsamen Speicher (Datenbank oder Redis).
 - Der Container spricht nur HTTP. Für den Betrieb im Internet HTTPS vor dem Container terminieren, zum Beispiel mit
   Caddy, Traefik oder einem Load Balancer (Cloudflare, AWS ALB). Dort gehört auch HSTS hin.
 

@@ -1,3 +1,4 @@
+import { apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Key, Plus, Trash2, Copy, Check, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,15 +37,21 @@ export default function TokensPage() {
     try {
       const data = await listTokens();
       setTokens(data);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der API-Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der API-Tokens');
     } finally {
       setLoading(false);
     }
   }
 
+  // The first load runs in promise callbacks: the effect body itself sets no state.
   useEffect(() => {
-    load();
+    let active = true;
+    listTokens()
+      .then((data) => { if (active) setTokens(data); })
+      .catch((err) => { if (active) setError(apiDetail(err) || 'Fehler beim Laden der API-Tokens'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   async function handleCreate(e: FormEvent) {
@@ -60,8 +67,8 @@ export default function TokensPage() {
       setName('');
       setShowCreateModal(false);
       await load();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Erstellen des Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Erstellen des Tokens');
     }
   }
 
@@ -70,8 +77,8 @@ export default function TokensPage() {
     try {
       await revokeToken(id);
       await load();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Sperren des Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Sperren des Tokens');
     }
   }
 

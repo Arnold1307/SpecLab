@@ -4,7 +4,7 @@ import { aiRequest, type ModelRef } from '@/api/aiModels';
 import type { KnowledgeKind } from '@/api/knowledgeApi';
 import { Button } from '@/components/ui/button';
 import { getProject } from '@/api/projectApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 type ProposalResult = {
   modelRef: ModelRef;

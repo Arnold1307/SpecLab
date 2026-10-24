@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { PersonaContext, type PersonaContextValue } from './personaContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { UNAUTHORIZED_EVENT, apiFetch } from '@/api/client';
 import { toApiError } from '@/api/problem';
@@ -10,28 +11,6 @@ export type Persona = { id: string; name: string; role: Role; avatarColor: strin
 type Me = { personaId: string; username: string; admin: boolean; auditor?: boolean };
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
-
-type Ctx = {
-  status: AuthStatus;
-  personaId: string;
-  username: string;
-  admin: boolean;
-  auditor?: boolean;
-  /** Persona record of the signed-in user (name, role, colour). */
-  persona: Persona | undefined;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-};
-
-const PersonaContext = createContext<Ctx>({
-  status: 'loading',
-  personaId: '',
-  username: '',
-  admin: false,
-  persona: undefined,
-  login: async () => {},
-  logout: async () => {},
-});
 
 async function readJson(res: Response): Promise<unknown> {
   try { return await res.json(); } catch { return null; }
@@ -74,11 +53,14 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
   }, [signIn, signOut]);
 
   useEffect(() => {
-    void checkSession();
+    // Initial session check in promise callbacks: the effect body itself sets no state.
+    fetch('/api/auth/me')
+      .then(async (res) => { if (res.ok) signIn((await res.json()) as Me); else signOut(); })
+      .catch(() => signOut());
     const onUnauthorized = () => { void checkSession(); };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [checkSession]);
+  }, [checkSession, signIn, signOut]);
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await apiFetch('/api/auth/login', {
@@ -100,7 +82,7 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
     signOut();
   }, [signOut]);
 
-  const value = useMemo<Ctx>(() => ({
+  const value = useMemo<PersonaContextValue>(() => ({
     status,
     personaId: me?.personaId ?? '',
     username: me?.username ?? '',
@@ -113,7 +95,3 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
 
   return <PersonaContext.Provider value={value}>{children}</PersonaContext.Provider>;
 }
-
-export const usePersona = () => useContext(PersonaContext);
-
-export const ROLE_LABEL: Record<Role, string> = { RE: 'RE', BA: 'BA', DEV: 'Dev', QA: 'QA', PO: 'PO' };

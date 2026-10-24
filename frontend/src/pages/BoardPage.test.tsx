@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router';
 import BoardPage from './BoardPage';
 
 let role = 'RE';
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ persona: { id: 'x', name: 'X', role, avatarColor: '#000' } }) }));
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ persona: { id: 'x', name: 'X', role, avatarColor: '#000' } }) }));
 vi.mock('@/api/hooks', () => ({
   useMoveCard: () => ({ mutateAsync: vi.fn() }),
   useBoard: () => ({
