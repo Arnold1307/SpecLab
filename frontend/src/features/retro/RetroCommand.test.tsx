@@ -26,7 +26,7 @@ vi.mock('@/api/projectApi', () => ({
   getProject: async () => ({ myRoles: mockRoles }),
 }));
 
-vi.mock('@/app/PersonaProvider', () => ({
+vi.mock('@/app/personaContext', () => ({
   usePersona: () => ({ admin: mockAdmin }),
 }));
 

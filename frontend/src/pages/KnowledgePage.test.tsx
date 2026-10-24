@@ -6,10 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnowledgePage from './KnowledgePage';
 import * as knowledgeApi from '@/api/knowledgeApi';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ admin: true }) }));
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ admin: true }) }));
 vi.mock('@/api/projectApi', () => ({ getProject: vi.fn(async () => ({ myRoles: ['PROJECT_ADMIN'] })) }));
 
-vi.mock('@/app/ProjectProvider', () => ({
+vi.mock('@/app/projectContext', () => ({
   useProject: () => ({
     activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
   }),

@@ -11,7 +11,7 @@ import {
   useSpec,
 } from '@/api/hooks';
 import type { ApiError } from '@/api/problem';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { AcceptanceCard } from '@/features/acceptance/AcceptanceCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

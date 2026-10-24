@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import type { Stage } from '@/api/types';
 
-export const STAGES: { stage: Stage; label: string }[] = [
+const STAGES: { stage: Stage; label: string }[] = [
   { stage: 'DRAFT', label: 'Entwurf' },
   { stage: 'APPROVAL', label: 'Freigabe' },
   { stage: 'IMPLEMENTATION', label: 'Umsetzung' },

@@ -1,5 +1,5 @@
 import { FolderKanban } from 'lucide-react';
-import { useProject } from '@/app/ProjectProvider';
+import { useProject } from '@/app/projectContext';
 
 export function ProjectSwitcher() {
   const { projects, activeProject, setActiveProjectId, loading } = useProject();

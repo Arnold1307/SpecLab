@@ -1,68 +1,56 @@
+import type { ComponentType } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppLayoutWithCounts } from './AppLayoutWithCounts';
-import MyDayPage from '@/pages/MyDayPage';
-import NewFeaturePage from '@/pages/NewFeaturePage';
-import BoardPage from '@/pages/BoardPage';
-import WorkflowBoardPage from '@/pages/WorkflowBoardPage';
-import AdminUsersPage from '@/pages/AdminUsersPage';
-import AdminSettingsPage from '@/features/settings/AdminSettingsPage';
-import ComingSoonPage from '@/pages/ComingSoonPage';
-import AcceptancesPage from '@/pages/AcceptancesPage';
-import AskCodePage from '@/pages/AskCodePage';
-import VersionsPage from '@/pages/VersionsPage';
-import ProjectsPage from '@/pages/ProjectsPage';
-import TokensPage from '@/pages/TokensPage';
-import KnowledgePage from '@/pages/KnowledgePage';
-import WorkItemLayout from '@/pages/workitem/WorkItemLayout';
-import OverviewTab from '@/pages/workitem/OverviewTab';
-import WorkshopTab from '@/pages/workitem/WorkshopTab';
-import SpecTab from '@/pages/workitem/SpecTab';
-import ReviewTab from '@/pages/workitem/ReviewTab';
-import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
-import ReleaseTab from '@/pages/workitem/ReleaseTab';
-import RetroTab from '@/pages/workitem/RetroTab';
-import AuditLogPage from '@/pages/AuditLogPage';
-import ComplianceTraceTab from '@/pages/workitem/ComplianceTraceTab';
+
+// Each page is its own chunk: the first paint only loads the shell and the page that is visited.
+// The Vite build warned about a single 960 kB bundle before this split.
+function page(load: () => Promise<{ default: ComponentType }>) {
+  return async () => ({ Component: (await load()).default });
+}
+
+function comingSoon(title: string) {
+  return page(() => import('@/pages/ComingSoonPage').then((m) => ({ default: () => <m.default title={title} stage={3} /> })));
+}
 
 export const router = createBrowserRouter([
   {
     element: <AppLayoutWithCounts />,
     children: [
-      { path: '/', element: <MyDayPage /> },
-      { path: '/neu/feature', element: <NewFeaturePage /> },
-      { path: '/items/new', element: <NewFeaturePage /> },
-      { path: '/neu/incident', element: <ComingSoonPage title="Neues Incident" stage={3} /> },
-      { path: '/board', element: <BoardPage /> },
-      { path: '/workflows/board', element: <WorkflowBoardPage /> },
+      { path: '/', lazy: page(() => import('@/pages/MyDayPage')) },
+      { path: '/neu/feature', lazy: page(() => import('@/pages/NewFeaturePage')) },
+      { path: '/items/new', lazy: page(() => import('@/pages/NewFeaturePage')) },
+      { path: '/neu/incident', lazy: comingSoon('Neues Incident') },
+      { path: '/board', lazy: page(() => import('@/pages/BoardPage')) },
+      { path: '/workflows/board', lazy: page(() => import('@/pages/WorkflowBoardPage')) },
       {
         path: '/items/:key',
-        element: <WorkItemLayout />,
+        lazy: page(() => import('@/pages/workitem/WorkItemLayout')),
         children: [
-          { index: true, element: <OverviewTab /> },
-          { path: 'werkstatt', element: <WorkshopTab /> },
-          { path: 'spec', element: <SpecTab /> },
-          { path: 'freigabe', element: <ReviewTab /> },
-          { path: 'abnahme', element: <AcceptanceTab /> },
-          { path: 'release', element: <ReleaseTab /> },
-          { path: 'retro', element: <RetroTab /> },
-          { path: 'compliance', element: <ComplianceTraceTab /> },
+          { index: true, lazy: page(() => import('@/pages/workitem/OverviewTab')) },
+          { path: 'werkstatt', lazy: page(() => import('@/pages/workitem/WorkshopTab')) },
+          { path: 'spec', lazy: page(() => import('@/pages/workitem/SpecTab')) },
+          { path: 'freigabe', lazy: page(() => import('@/pages/workitem/ReviewTab')) },
+          { path: 'abnahme', lazy: page(() => import('@/pages/workitem/AcceptanceTab')) },
+          { path: 'release', lazy: page(() => import('@/pages/workitem/ReleaseTab')) },
+          { path: 'retro', lazy: page(() => import('@/pages/workitem/RetroTab')) },
+          { path: 'compliance', lazy: page(() => import('@/pages/workitem/ComplianceTraceTab')) },
         ],
       },
-      { path: '/freigaben', element: <WorkflowBoardPage /> },
-      { path: '/abnahmen', element: <AcceptancesPage /> },
-      { path: '/wissen', element: <KnowledgePage /> },
-      { path: '/projects', element: <ProjectsPage /> },
-      { path: '/tokens', element: <TokensPage /> },
-      { path: '/code', element: <AskCodePage /> },
-      { path: '/ask', element: <AskCodePage /> },
-      { path: '/ask-code', element: <AskCodePage /> },
-      { path: '/versionen', element: <VersionsPage /> },
-      { path: '/versions', element: <VersionsPage /> },
-      { path: '/archiv', element: <ComingSoonPage title="Archiv" stage={3} /> },
-      { path: '/trends', element: <ComingSoonPage title="Trends" stage={3} /> },
-      { path: '/admin/users', element: <AdminUsersPage /> },
-      { path: '/admin/settings', element: <AdminSettingsPage /> },
-      { path: '/audit', element: <AuditLogPage /> },
+      { path: '/freigaben', lazy: page(() => import('@/pages/WorkflowBoardPage')) },
+      { path: '/abnahmen', lazy: page(() => import('@/pages/AcceptancesPage')) },
+      { path: '/wissen', lazy: page(() => import('@/pages/KnowledgePage')) },
+      { path: '/projects', lazy: page(() => import('@/pages/ProjectsPage')) },
+      { path: '/tokens', lazy: page(() => import('@/pages/TokensPage')) },
+      { path: '/code', lazy: page(() => import('@/pages/AskCodePage')) },
+      { path: '/ask', lazy: page(() => import('@/pages/AskCodePage')) },
+      { path: '/ask-code', lazy: page(() => import('@/pages/AskCodePage')) },
+      { path: '/versionen', lazy: page(() => import('@/pages/VersionsPage')) },
+      { path: '/versions', lazy: page(() => import('@/pages/VersionsPage')) },
+      { path: '/archiv', lazy: comingSoon('Archiv') },
+      { path: '/trends', lazy: comingSoon('Trends') },
+      { path: '/admin/users', lazy: page(() => import('@/pages/AdminUsersPage')) },
+      { path: '/admin/settings', lazy: page(() => import('@/features/settings/AdminSettingsPage')) },
+      { path: '/audit', lazy: page(() => import('@/pages/AuditLogPage')) },
     ],
   },
 ]);

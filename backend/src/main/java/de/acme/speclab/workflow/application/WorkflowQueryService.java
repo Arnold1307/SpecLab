@@ -10,6 +10,8 @@ import de.acme.speclab.workflow.api.WorkflowDtos.CloneTemplateRequest;
 import de.acme.speclab.workflow.api.WorkflowDtos.CreateTemplateRequest;
 import de.acme.speclab.workflow.application.WorkflowViews.*;
 import de.acme.speclab.workflow.domain.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import de.acme.speclab.workflow.domain.ApprovalDecision.Decision;
 import de.acme.speclab.workflow.domain.WorkflowEvent.TriggeredBy;
 import de.acme.speclab.workflow.infrastructure.*;
@@ -21,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class WorkflowQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkflowQueryService.class);
 
     private final WorkflowInstanceRepository instances;
     private final WorkflowTemplateRepository templates;
@@ -296,7 +300,10 @@ public class WorkflowQueryService {
                 WorkItemView w = workItems.getById(instance.getWorkItemId());
                 key = w.key();
                 title = w.title();
-            } catch (Exception ignored) {
+            } catch (NotFoundException missing) {
+                // The instance outlived its work item: list it without key and title.
+            } catch (RuntimeException failure) {
+                log.warn("Work item {} of workflow instance {} could not be loaded", instance.getWorkItemId(), instance.getId(), failure);
             }
 
             pending.add(new PendingApprovalView(
@@ -363,7 +370,10 @@ public class WorkflowQueryService {
                 title = w.title();
                 priority = w.priority();
                 category = w.category();
-            } catch (Exception ignored) {
+            } catch (NotFoundException missing) {
+                // The instance outlived its work item: show the card without key, title and labels.
+            } catch (RuntimeException failure) {
+                log.warn("Work item {} of workflow instance {} could not be loaded", instance.getWorkItemId(), instance.getId(), failure);
             }
 
             allCards.add(new BoardCardView(

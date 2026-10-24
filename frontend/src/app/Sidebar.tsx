@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router';
 import { Home, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { usePersona } from './PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 type Item = { to: string; label: string; icon: ComponentType<{ className?: string }>; count?: number };
 

@@ -6,7 +6,7 @@ import ComplianceTraceTab from './ComplianceTraceTab';
 import * as auditApi from '@/api/auditApi';
 import type { ComplianceTrace } from '@/api/types';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ admin: false, auditor: true }) }));
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ admin: false, auditor: true }) }));
 
 function mount() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

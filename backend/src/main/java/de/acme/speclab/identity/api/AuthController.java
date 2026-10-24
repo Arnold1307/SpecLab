@@ -5,14 +5,18 @@ import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.AuthProperties;
 import de.acme.speclab.identity.application.InvalidAccountInput;
+import de.acme.speclab.identity.application.LoginThrottle;
 import de.acme.speclab.identity.application.SessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -48,6 +52,7 @@ public class AuthController {
     private final AuthProperties authProperties;
     private final Optional<ClientRegistrationRepository> clientRegistrations;
     private final ApplicationEventPublisher events;
+    private final LoginThrottle loginThrottle;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AccountService accounts, SessionRevocation revocation,
@@ -55,7 +60,7 @@ public class AuthController {
                           SecurityContextRepository contextRepository, CsrfTokenRepository csrfTokenRepository,
                           AuthProperties authProperties,
                           Optional<ClientRegistrationRepository> clientRegistrations,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, LoginThrottle loginThrottle) {
         this.accounts = accounts;
         this.revocation = revocation;
         this.authenticationManager = authenticationManager;
@@ -64,6 +69,7 @@ public class AuthController {
         this.authProperties = authProperties;
         this.clientRegistrations = clientRegistrations;
         this.events = events;
+        this.loginThrottle = loginThrottle;
     }
 
     public record StatusResponse(boolean accountsExist) {}
@@ -102,11 +108,24 @@ public class AuthController {
 
     @PostMapping("/api/auth/login")
     public MeResponse login(@RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
+        String throttleKey = loginThrottleKey(req, body.username());
+        Optional<Duration> locked = loginThrottle.lockedFor(throttleKey);
+        if (locked.isPresent()) {
+            // A locked key gets no password check at all, so a correct password does not bypass the lock.
+            res.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, locked.get().toSeconds())));
+            if (events != null) {
+                events.publishEvent(new AuditEvent("anonymous", ActorKind.USER, null, "AUTH_LOGIN_FAILURE",
+                        "USER", "anonymous", Map.of("reason", "THROTTLED")));
+            }
+            throw problem(HttpStatus.TOO_MANY_REQUESTS, "Zu viele Anmeldeversuche",
+                    "Die Anmeldung ist vorübergehend gesperrt. Bitte später erneut versuchen.");
+        }
         Authentication auth;
         try {
             auth = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(body.username(), body.password()));
         } catch (AuthenticationException e) {
+            loginThrottle.recordFailure(throttleKey);
             if (events != null) {
                 events.publishEvent(new AuditEvent(
                         "anonymous",
@@ -121,6 +140,7 @@ public class AuthController {
             // Same body for unknown user, wrong password and disabled account: no account enumeration.
             throw problem(HttpStatus.UNAUTHORIZED, "Anmeldung fehlgeschlagen", "Benutzername oder Passwort ist falsch.");
         }
+        loginThrottle.reset(throttleKey);
         SpeclabPrincipal principal = (SpeclabPrincipal) auth.getPrincipal();
         if (!authProperties.isLocalLoginEnabled() && !principal.admin()) {
             if (events != null) {
@@ -187,6 +207,12 @@ public class AuthController {
     @ExceptionHandler(InvalidAccountInput.class)
     ProblemDetail invalid(InvalidAccountInput e) {
         return IdentityProblems.invalidInput(e);
+    }
+
+    /** Client address plus normalized username: see {@link LoginThrottle} for why the address is part of the key. */
+    private static String loginThrottleKey(HttpServletRequest req, String username) {
+        String normalized = username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
+        return req.getRemoteAddr() + "|" + normalized;
     }
 
     private static ErrorResponseException problem(HttpStatus status, String title, String detail) {
