@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -169,7 +170,7 @@ function FeatureAcceptanceDetail({
 }
 
 export default function AcceptancesPage() {
-  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL');
+  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError, refetch: refetchBoard } = useBoard('ALL');
   const { data: inbox = [] } = useInbox();
   const [selectedKey, setSelectedKey] = useState<string>('');
 
@@ -209,9 +210,7 @@ export default function AcceptancesPage() {
       )}
 
       {isBoardError && (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Fehler beim Laden des Boards: {(boardError as ApiError)?.message ?? 'Unbekannter Fehler'}
-        </div>
+        <ErrorNote error={boardError as Error} onRetry={() => void refetchBoard()} />
       )}
 
       {isBoardLoading ? (

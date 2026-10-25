@@ -41,6 +41,23 @@ describe('ComplianceTraceTab', () => {
     expect(download).toHaveBeenCalledWith('SPEC-1');
   });
 
+  it('offers a retry after a failed trace load', async () => {
+    const trace = {
+      workItem: { key: 'SPEC-1', title: 'SSO', ticketStatus: 'OPEN' },
+      specVersions: [], specProvenance: [], workshopDecisions: [], workshopTranscript: [], approvals: [],
+      release: null, auditEvents: [], transitions: [], gaps: [],
+      auditHeadHash: 'a'.repeat(64), generatedAt: '2026-10-18T11:00:00Z',
+    } as ComplianceTrace;
+    const getTrace = vi.spyOn(auditApi, 'getTrace')
+      .mockRejectedValueOnce(new Error('Trace gerade nicht erreichbar'))
+      .mockResolvedValueOnce(trace);
+    mount();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trace gerade nicht erreichbar');
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('button', { name: 'Trace herunterladen' })).toBeInTheDocument();
+    expect(getTrace).toHaveBeenCalledTimes(2);
+  });
+
   it('shows server errors instead of an empty trace', async () => {
     vi.spyOn(auditApi, 'getTrace').mockRejectedValue(new Error('Zugriff verweigert'));
     mount();

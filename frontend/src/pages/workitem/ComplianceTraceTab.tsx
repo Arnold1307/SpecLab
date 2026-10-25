@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -8,9 +9,9 @@ export default function ComplianceTraceTab() {
   const { key = '' } = useParams();
   const { admin, auditor } = usePersona();
   const [exportError, setExportError] = useState('');
-  const { data: trace, error, isLoading } = useQuery({ queryKey: ['compliance-trace', key], queryFn: () => getTrace(key), enabled: (admin || auditor) && !!key });
+  const { data: trace, error, isLoading, refetch } = useQuery({ queryKey: ['compliance-trace', key], queryFn: () => getTrace(key), enabled: (admin || auditor) && !!key });
   if (!admin && !auditor) return <p role="alert">Compliance-Zugriff erfordert die Rolle Admin oder Auditor.</p>;
-  if (error) return <p role="alert">{error.message}</p>;
+  if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
   if (isLoading || !trace) return <p role="status">Trace wird geladen …</p>;
   return <section className="space-y-5">
     <header className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-semibold">Compliance & Trace</h2>
