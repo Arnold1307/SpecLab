@@ -3,6 +3,8 @@ import type { ProjectView } from '@/api/types';
 import { listProjects } from '@/api/projectApi';
 import { ProjectContext } from './projectContext';
 
+const PROJECTS_LOAD_ERROR = 'Projekte konnten nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen.';
+
 const STORAGE_KEY = 'speclab:active-project-id';
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
@@ -11,6 +13,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   function applyProjects(list: ProjectView[]) {
     setProjects(list);
@@ -36,8 +39,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   async function refreshProjects() {
     try {
       applyProjects(await listProjects());
+      setError(null);
     } catch {
-      // Keeps the last known list; the switcher then shows what it had before.
+      setError(PROJECTS_LOAD_ERROR);
     } finally {
       setLoading(false);
     }
@@ -47,8 +51,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     listProjects()
-      .then((list) => { if (active) applyProjects(list); })
-      .catch(() => {})
+      .then((list) => {
+        if (active) {
+          applyProjects(list);
+          setError(null);
+        }
+      })
+      .catch(() => { if (active) setError(PROJECTS_LOAD_ERROR); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -71,6 +80,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         activeProject,
         setActiveProjectId,
         loading,
+        error,
         refreshProjects,
       }}
     >

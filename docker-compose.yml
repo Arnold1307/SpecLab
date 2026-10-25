@@ -24,6 +24,9 @@ services:
       SPECLAB_DB_NAME: ${SPECLAB_DB_NAME:-speclab}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SPECLAB_AI_PROVIDER: ${SPECLAB_AI_PROVIDER:-anthropic}
+      SPECLAB_BOOTSTRAP_ADMIN_USERNAME: ${SPECLAB_BOOTSTRAP_ADMIN_USERNAME:-}
+      SPECLAB_BOOTSTRAP_ADMIN_PASSWORD: ${SPECLAB_BOOTSTRAP_ADMIN_PASSWORD:-}
+      SPECLAB_BOOTSTRAP_ADMIN_PERSONA: ${SPECLAB_BOOTSTRAP_ADMIN_PERSONA:-}
     expose: ["8080"]                  # reachable only through the frontend proxy
     depends_on:
       db: { condition: service_healthy }
