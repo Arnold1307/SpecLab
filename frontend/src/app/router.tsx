@@ -39,6 +39,7 @@ export const router = createBrowserRouter([
       { path: '/freigaben', lazy: page(() => import('@/pages/WorkflowBoardPage')) },
       { path: '/abnahmen', lazy: page(() => import('@/pages/AcceptancesPage')) },
       { path: '/wissen', lazy: page(() => import('@/pages/KnowledgePage')) },
+      { path: '/suche', lazy: page(() => import('@/pages/SearchPage')) },
       { path: '/projects', lazy: page(() => import('@/pages/ProjectsPage')) },
       { path: '/tokens', lazy: page(() => import('@/pages/TokensPage')) },
       { path: '/code', lazy: page(() => import('@/pages/AskCodePage')) },
