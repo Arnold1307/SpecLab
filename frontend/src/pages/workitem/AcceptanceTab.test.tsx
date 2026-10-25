@@ -8,7 +8,7 @@ vi.mock('./WorkItemLayout', () => ({
   }),
 }));
 
-vi.mock('@/app/PersonaProvider', () => ({
+vi.mock('@/app/personaContext', () => ({
   usePersona: () => ({
     persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
   }),

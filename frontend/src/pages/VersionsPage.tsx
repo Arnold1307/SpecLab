@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -20,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/shared/EmptyState';
-import { useProjectOptional } from '@/app/ProjectProvider';
+import { useProjectOptional } from '@/app/projectContext';
 import { listReleasedSpecs } from '@/api/knowledgeApi';
 import { useQuery } from '@tanstack/react-query';
 
@@ -233,7 +234,7 @@ export default function VersionsPage() {
   );
 }
 
-function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
+export function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
   const specs = useQuery({ queryKey: ['released-specs', projectId], enabled: !!projectId,
     queryFn: () => listReleasedSpecs(projectId!),
   });
@@ -241,7 +242,7 @@ function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
     <h2 id="versions-specs-title" className="flex items-center gap-2 text-lg font-semibold"><BookOpen className="size-5" aria-hidden /> Specs &amp; Versionsnachweise</h2>
     <p className="text-sm text-muted-foreground">Merge und Veröffentlichung sind getrennte Nachweise. Eine Release-ID ist keine Produktversion.</p>
     {!projectId ? <p>Bitte wähle ein Projekt aus.</p> : specs.isPending ? <p role="status">Versionsnachweise werden geladen …</p>
-      : specs.error ? <p role="alert" className="text-destructive">{specs.error.message}</p>
+      : specs.error ? <ErrorNote error={specs.error} onRetry={() => void specs.refetch()} />
         : !specs.data?.length ? <p className="text-sm text-muted-foreground">Noch keine Specs mit Versionsnachweisen vorhanden.</p>
           : <div className="grid gap-3 sm:grid-cols-2">{specs.data.map((spec) => <Card key={spec.id}><CardContent className="space-y-2 pt-4">
             <h3 className="font-medium">{spec.title}</h3>

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useBoard, useMoveCard } from '@/api/hooks';
 import type { ApiError } from '@/api/problem';
 import type { Stage } from '@/api/types';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
 import { planMove } from '@/features/board/planMove';

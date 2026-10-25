@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { PersonaProvider, usePersona } from './PersonaProvider';
+import { PersonaProvider } from './PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const personas = [

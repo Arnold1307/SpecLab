@@ -1,3 +1,4 @@
+import { errorMessage } from '@/api/problem';
 import { useState } from 'react';
 import { Copy, Check, FileCode, Layers } from 'lucide-react';
 import { useWorkflowTemplates, useCloneWorkflowTemplate } from '@/api/workflowHooks';
@@ -59,8 +60,8 @@ export function TemplateSelector({
       });
       setCloneTarget(null);
       onSelectTemplate(cloned.templateKey);
-    } catch (err: any) {
-      setCloneError(err?.message || 'Fehler beim Klonen des Templates.');
+    } catch (err) {
+      setCloneError(errorMessage(err) || 'Fehler beim Klonen des Templates.');
     }
   };
 

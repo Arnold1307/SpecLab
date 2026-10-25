@@ -1,6 +1,6 @@
 import { useMyDay } from '@/api/hooks';
 import { AppLayout } from './AppLayout';
-import { usePersona } from './PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
 /** Loads the counts only for a signed-in user; AppLayout handles loading and login otherwise. */
 export function AppLayoutWithCounts() {

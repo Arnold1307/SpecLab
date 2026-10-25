@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { useAcceptances, useRecordAcceptance, useRequestRetest, useSpec } from '@/api/hooks';
 import type { ApiError } from '@/api/problem';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { AcceptanceCard } from '@/features/acceptance/AcceptanceCard';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/shared/EmptyState';

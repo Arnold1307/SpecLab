@@ -1,10 +1,11 @@
+import { apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FolderKanban, Plus, Users, Shield, Trash2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useProject } from '@/app/ProjectProvider';
+import { useProject } from '@/app/projectContext';
 import {
   listProjects,
   createProject,
@@ -54,15 +55,21 @@ export default function ProjectsPage() {
     try {
       const data = await listProjects();
       setProjects(data);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der Projekte');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der Projekte');
     } finally {
       setLoading(false);
     }
   }
 
+  // The first load runs in promise callbacks: the effect body itself sets no state.
   useEffect(() => {
-    load();
+    let active = true;
+    listProjects()
+      .then((data) => { if (active) setProjects(data); })
+      .catch((err) => { if (active) setError(apiDetail(err) || 'Fehler beim Laden der Projekte'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   async function handleSelectProject(project: ProjectView) {
@@ -75,8 +82,8 @@ export default function ProjectsPage() {
       ]);
       setMembers(m);
       setMappings(g);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der Projektdetails');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der Projektdetails');
     } finally {
       setLoadingDetails(false);
     }
@@ -98,8 +105,8 @@ export default function ProjectsPage() {
       setDescription('');
       await load();
       await refreshProjects();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Erstellen des Projekts');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Erstellen des Projekts');
     }
   }
 
@@ -115,8 +122,8 @@ export default function ProjectsPage() {
       setNewMemberPersonaId('');
       const updated = await getProjectMembers(selectedProject.id);
       setMembers(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Hinzufügen des Mitglieds');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Hinzufügen des Mitglieds');
     }
   }
 
@@ -126,8 +133,8 @@ export default function ProjectsPage() {
       await removeProjectMember(selectedProject.id, personaId);
       const updated = await getProjectMembers(selectedProject.id);
       setMembers(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Entfernen des Mitglieds');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Entfernen des Mitglieds');
     }
   }
 
@@ -143,8 +150,8 @@ export default function ProjectsPage() {
       setNewIdpGroup('');
       const updated = await getProjectMappings(selectedProject.id);
       setMappings(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Hinzufügen des IdP-Mappings');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Hinzufügen des IdP-Mappings');
     }
   }
 
@@ -154,8 +161,8 @@ export default function ProjectsPage() {
       await removeProjectMapping(selectedProject.id, idpGroup);
       const updated = await getProjectMappings(selectedProject.id);
       setMappings(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Entfernen des Mappings');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Entfernen des Mappings');
     }
   }
 

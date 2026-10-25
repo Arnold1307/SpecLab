@@ -2,6 +2,7 @@ package de.acme.speclab.identity;
 
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.application.AccountService;
+import de.acme.speclab.identity.application.LoginThrottle;
 import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ class AuthApiTest {
 
     @BeforeEach
     void ensureAccount() {
+        jdbc.update("DELETE FROM login_throttle_state");
         if (users.findByUsername("lena").isEmpty()) {
             accounts.create("lena", PASSWORD, "lena", false);
         }
@@ -135,6 +137,40 @@ class AuthApiTest {
            .andExpect(status().isUnauthorized())
            .andReturn().getResponse().getContentAsString();
         assertThat(unknownUser).isEqualTo(wrongPassword);
+    }
+
+    @Test void repeatedFailuresLockTheAddressUserPairEvenForTheCorrectPassword() throws Exception {
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            login("lena", "wrong").andExpect(status().isUnauthorized());
+        }
+        login("lena", PASSWORD)
+           .andExpect(status().isTooManyRequests())
+           .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+           .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.title").value("Zu viele Anmeldeversuche"));
+    }
+
+    @Test void lockDoesNotAffectOtherUsernames() throws Exception {
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            login("lena", "wrong").andExpect(status().isUnauthorized());
+        }
+        login("nobody", "x").andExpect(status().isUnauthorized());
+    }
+
+    @Test void lockIsPerClientAddressBehindTheProxy() throws Exception {
+        Cookie xsrf = xsrfCookie();
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            loginFrom("10.1.1.1", xsrf, "lena", "wrong").andExpect(status().isUnauthorized());
+        }
+        loginFrom("10.1.1.1", xsrf, "lena", PASSWORD).andExpect(status().isTooManyRequests());
+        loginFrom("10.1.1.2", xsrf, "lena", PASSWORD).andExpect(status().isOk());
+    }
+
+    private ResultActions loginFrom(String clientAddress, Cookie xsrf, String username, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").header("X-Forwarded-For", clientAddress)
+                .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"));
     }
 
     @Test void meWithoutSessionReturns401() throws Exception {

@@ -108,8 +108,8 @@ export const useTaskDelete = (vid: string) => useSpecMutation((tid: string) =>
 export const useSubmitSpec = (vid: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (confirmWarnings: boolean) =>
-      unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } }, body: { confirmWarnings } })),
+    mutationFn: ({ confirmWarnings, overrideReason }: { confirmWarnings: boolean; overrideReason?: string }) =>
+      unwrap<T.SpecView>(api.POST('/api/specs/{vid}/submit', { params: { path: { vid } }, body: { confirmWarnings, overrideReason } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['spec'] });
       qc.invalidateQueries({ queryKey: ['spec-version'] });

@@ -1,3 +1,5 @@
+import { ErrorNote } from '@/shared/ErrorNote';
+import { apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   BookOpen,
@@ -21,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { useProject } from '@/app/ProjectProvider';
+import { useProject } from '@/app/projectContext';
 import {
   listKnowledge,
   listReleasedSpecs,
@@ -40,7 +42,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getProject } from '@/api/projectApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { useSearchParams } from 'react-router';
 
 export default function KnowledgePage() {
@@ -67,8 +69,15 @@ function ProjectKnowledge() {
   const [sources, setSources] = useState<KnowledgeView[]>([]);
   const [proposals, setProposals] = useState<KnowledgeView[]>([]);
   const [releasedSpecs, setReleasedSpecs] = useState<ReleasedSpecView[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(projectId !== null);
   const [error, setError] = useState<string | null>(null);
+  // Project switch: reset loading and error while rendering, not in an effect.
+  const [loadedProjectId, setLoadedProjectId] = useState(projectId);
+  if (projectId !== loadedProjectId) {
+    setLoadedProjectId(projectId);
+    setLoading(projectId !== null);
+    setError(null);
+  }
 
   // New text source state
   const [title, setTitle] = useState('');
@@ -101,17 +110,27 @@ function ProjectKnowledge() {
       setSources(kList);
       setReleasedSpecs(sList);
       setProposals(pList);
-    } catch (err: any) {
-      setError(err?.detail || 'Wissensquellen konnten nicht geladen werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Wissensquellen konnten nicht geladen werden.');
     } finally {
       setLoading(false);
     }
   }
 
+  // Initial load for the active project in promise callbacks; load() stays for actions that reload.
   useEffect(() => {
-    if (projectId) {
-      load(projectId);
-    }
+    if (!projectId) return;
+    let active = true;
+    Promise.all([listKnowledge(projectId), listReleasedSpecs(projectId), listProposals(projectId)])
+      .then(([kList, sList, pList]) => {
+        if (!active) return;
+        setSources(kList);
+        setReleasedSpecs(sList);
+        setProposals(pList);
+      })
+      .catch((err) => { if (active) setError(apiDetail(err) || 'Wissensquellen konnten nicht geladen werden.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [projectId]);
 
   async function handleAddText(e: FormEvent) {
@@ -124,8 +143,8 @@ function ProjectKnowledge() {
       setTitle('');
       setContent('');
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Die Quelle konnte nicht gespeichert werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Die Quelle konnte nicht gespeichert werden.');
     } finally {
       setSaving(false);
     }
@@ -140,8 +159,8 @@ function ProjectKnowledge() {
       await uploadKnowledgeFile(projectId, file);
       setFile(null);
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Die Datei konnte nicht hochgeladen werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Die Datei konnte nicht hochgeladen werden.');
     } finally {
       setSaving(false);
     }
@@ -161,8 +180,8 @@ function ProjectKnowledge() {
       setPropTitle('');
       setPropContent('');
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Vorschlag konnte nicht eingereicht werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Vorschlag konnte nicht eingereicht werden.');
     } finally {
       setSavingProp(false);
     }
@@ -176,8 +195,8 @@ function ProjectKnowledge() {
       await acceptProposal(projectId, id, body);
       await queryClient.invalidateQueries({ queryKey: ['knowledge-detail', projectId, id] });
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Vorschlag konnte nicht angenommen werden (fehlende Berechtigung).');
+    } catch (err) {
+      setError(apiDetail(err) || 'Vorschlag konnte nicht angenommen werden (fehlende Berechtigung).');
     } finally {
       setReviewing(false);
     }
@@ -191,8 +210,8 @@ function ProjectKnowledge() {
       await rejectProposal(projectId, id);
       queryClient.removeQueries({ queryKey: ['knowledge-detail', projectId, id] });
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Vorschlag konnte nicht abgelehnt werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Vorschlag konnte nicht abgelehnt werden.');
     } finally {
       setReviewing(false);
     }
@@ -204,8 +223,8 @@ function ProjectKnowledge() {
     try {
       await deleteKnowledge(projectId, id);
       await load(projectId);
-    } catch (err: any) {
-      setError(err?.detail || 'Die Quelle konnte nicht gelöscht werden.');
+    } catch (err) {
+      setError(apiDetail(err) || 'Die Quelle konnte nicht gelöscht werden.');
     }
   }
 
@@ -220,8 +239,8 @@ function ProjectKnowledge() {
       try {
         const detail = await getKnowledge(projectId, specId);
         setSpecPreviews((prev) => ({ ...prev, [specId]: detail.content }));
-      } catch (err: any) {
-        setError(err?.detail || 'Vorschau der Spec konnte nicht geladen werden.');
+      } catch (err) {
+        setError(apiDetail(err) || 'Vorschau der Spec konnte nicht geladen werden.');
       } finally {
         setLoadingPreview(false);
       }
@@ -615,7 +634,7 @@ function KnowledgeContent({ projectId, id, content }: { projectId: string; id: s
   return <div className="mt-2 space-y-2">
     <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Inhalt schließen' : 'Inhalt prüfen'}</Button>
     {open && <div className="prose prose-sm max-h-96 max-w-none overflow-auto rounded bg-muted p-3 text-sm">
-      {detail.isFetching ? <p role="status">Inhalt wird geladen …</p> : detail.error ? <p role="alert">{detail.error.message}</p>
+      {detail.isFetching ? <p role="status">Inhalt wird geladen …</p> : detail.error ? <ErrorNote error={detail.error} onRetry={() => detail.refetch()} />
         : <ReactMarkdown>{content ?? detail.data?.content ?? ''}</ReactMarkdown>}
     </div>}
   </div>;

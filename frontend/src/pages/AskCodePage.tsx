@@ -2,7 +2,7 @@
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { askProject, listReleasedSpecs, type AskResponse } from '@/api/knowledgeApi';
-import { useProjectOptional } from '@/app/ProjectProvider';
+import { useProjectOptional } from '@/app/projectContext';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { useModelSelectionPending } from '@/api/aiModels';
 import { Button } from '@/components/ui/button';

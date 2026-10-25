@@ -6,7 +6,7 @@ import ComplianceTraceTab from './ComplianceTraceTab';
 import * as auditApi from '@/api/auditApi';
 import type { ComplianceTrace } from '@/api/types';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ admin: false, auditor: true }) }));
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ admin: false, auditor: true }) }));
 
 function mount() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -39,6 +39,23 @@ describe('ComplianceTraceTab', () => {
     expect(screen.getByText('Inhaltsdiff v2 · Autor: Autorin')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Trace herunterladen' }));
     expect(download).toHaveBeenCalledWith('SPEC-1');
+  });
+
+  it('offers a retry after a failed trace load', async () => {
+    const trace = {
+      workItem: { key: 'SPEC-1', title: 'SSO', ticketStatus: 'OPEN' },
+      specVersions: [], specProvenance: [], workshopDecisions: [], workshopTranscript: [], approvals: [],
+      release: null, auditEvents: [], transitions: [], gaps: [],
+      auditHeadHash: 'a'.repeat(64), generatedAt: '2026-10-18T11:00:00Z',
+    } as ComplianceTrace;
+    const getTrace = vi.spyOn(auditApi, 'getTrace')
+      .mockRejectedValueOnce(new Error('Trace gerade nicht erreichbar'))
+      .mockResolvedValueOnce(trace);
+    mount();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trace gerade nicht erreichbar');
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('button', { name: 'Trace herunterladen' })).toBeInTheDocument();
+    expect(getTrace).toHaveBeenCalledTimes(2);
   });
 
   it('shows server errors instead of an empty trace', async () => {
