@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -633,7 +634,7 @@ function KnowledgeContent({ projectId, id, content }: { projectId: string; id: s
   return <div className="mt-2 space-y-2">
     <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Inhalt schließen' : 'Inhalt prüfen'}</Button>
     {open && <div className="prose prose-sm max-h-96 max-w-none overflow-auto rounded bg-muted p-3 text-sm">
-      {detail.isFetching ? <p role="status">Inhalt wird geladen …</p> : detail.error ? <p role="alert">{detail.error.message}</p>
+      {detail.isFetching ? <p role="status">Inhalt wird geladen …</p> : detail.error ? <ErrorNote error={detail.error} onRetry={() => detail.refetch()} />
         : <ReactMarkdown>{content ?? detail.data?.content ?? ''}</ReactMarkdown>}
     </div>}
   </div>;
