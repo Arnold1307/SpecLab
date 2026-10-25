@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { Sidebar } from './Sidebar';
+import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
 import { usePersona } from '@/app/personaContext';
 import { ProjectProvider } from './ProjectProvider';
@@ -30,6 +31,7 @@ export function AppLayout({ approvals = 0 }: { approvals?: number }) {
           Zum Inhalt springen
         </a>
         <Sidebar approvals={approvals} />
+        <CommandPalette />
         <div className="flex min-w-0 flex-1 flex-col">
           <Header />
           <main id="main" tabIndex={-1} className="flex-1 overflow-auto p-6">

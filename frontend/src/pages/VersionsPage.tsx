@@ -234,7 +234,7 @@ export default function VersionsPage() {
   );
 }
 
-function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
+export function ProjectReleasedSpecs({ projectId }: { projectId?: string }) {
   const specs = useQuery({ queryKey: ['released-specs', projectId], enabled: !!projectId,
     queryFn: () => listReleasedSpecs(projectId!),
   });
