@@ -21,15 +21,17 @@
 
 ### P0 – Qualitätsregeln belastbar machen
 
-1. **Vollständige Spec-Prüfung ausbauen:** fehlende Akzeptanzszenarien, unaufgelöste Anforderungen-Abhängigkeiten und unbelegte Annahmen als konkrete, verlinkte Befunde anzeigen. Regeln müssen deterministisch bleiben und dürfen redaktionelle Hinweise nicht als Fakten darstellen.
+1. ~~**Vollständige Spec-Prüfung ausbauen:**~~ **umgesetzt:** `DEPENDENCIES` (unaufgelöste oder selbstreferenzierende Abhängigkeiten, RED, verlinkt auf die Anforderung) und `ASSUMPTIONS` (leere oder unter 15 Zeichen kurze Annahmen, GELB) ergänzt; Fehlende Szenarien und Begriffe waren bereits Checks (`TESTABILITY`, `CLARITY`). Tests in `SpecQualityServiceTest`. Offen laut Plan: Begründung der Annahmen gegen Quellen. Ursprünglicher Text: fehlende Akzeptanzszenarien, unaufgelöste Anforderungen-Abhängigkeiten und unbelegte Annahmen als konkrete, verlinkte Befunde anzeigen. Regeln müssen deterministisch bleiben und dürfen redaktionelle Hinweise nicht als Fakten darstellen.
 2. **Qualitätsregeln fachlich validieren:** Schwellenwerte gemeinsam mit Product Ownern definieren; Quellenquote nicht als pauschales Qualitätsurteil verwenden, weil nicht jede Anforderung eine externe Quelle benötigt.
-3. **Review-Sperren erklären:** vor Statuswechsel die blockierenden Befunde mit Fundstelle und nächster Aktion zeigen; bewusste Ausnahme begründen und revisionssicher protokollieren.
+3. ~~**Review-Sperren erklären:**~~ **umgesetzt:** Die Ablehnung nennt die offenen Befunde mit Begründung. Eine bewusste Einreichung trotz Hinweisen braucht eine Begründung (mind. 10 Zeichen), die im Audit-Log als `SPEC_SUBMITTED_WITH_FINDINGS` mit Befundcodes steht. Die Dialogmaske verlangt die Begründung. Ursprünglicher Text: vor Statuswechsel die blockierenden Befunde mit Fundstelle und nächster Aktion zeigen; bewusste Ausnahme begründen und revisionssicher protokollieren.
 
 ### P1 – Spezifikationsarbeit und Frontend
 
 4. **Versionsvergleich:** Änderungen an Zweck, Anforderungen und Szenarien zwischen freigegebenen Versionen als Diff mit Quelle/Änderungsgrund markieren.
+   - **Umgesetzt (Stufe 1):** `GET /api/specs/{vid}/compare/{otherVid}` mit strukturiertem Vergleich (Zweck, Umfang, Anforderungen nach Schlüssel, geänderte Felder, Annahmen); Panel im Spec-Tab mit deutschen Hinweisen. Tests: `SpecComparisonTest`, `SpecApiTest`, `SpecComparePanel.test.tsx`. Offen: Zeichenweise Diff einzelner Texte und Verlinkung der Änderungsgründe/Quellen (Abnahme laut Plan).
 5. **Suche über freigegebene Specs und Projektwissen:** PostgreSQL-Volltextsuche, Ausschnitt und Version im Treffer, Projektberechtigungen in jeder Suchabfrage durchsetzen.
 6. **Frontend-Lade- und Fehlerzustände vereinheitlichen:** Seiteninventar erstellen, Retry und leere Zustände standardisieren und Projektwechsel gegen verspätete Antworten absichern.
+   - **Teilweise umgesetzt:** Einstellungsseite und Wissens-Detailansicht zeigen Ladefehler über die gemeinsame `ErrorNote` mit „Erneut versuchen“ (Test für den Wiederholen-Ablauf). Außerdem auf `ErrorNote` mit Wiederholen umgestellt: Auditprotokoll, Versionen (Freigegebene Specs) und Admin-Benutzerliste; Tests für Wiederholen in `AdminUsersPage.test.tsx` und `AdminSettingsPage.test.tsx`. Ebenfalls `ErrorNote` mit Wiederholen: Board-Fehler in `AcceptancesPage` und Ladefehler der Compliance-Ansicht (Test im `ComplianceTraceTab.test.tsx`). `RetroTab` zeigt bewusst einen Aktionsfehler (Start der Retro) als Textzeile. Projektwechsel-Schutz: Alle projektabhängigen React-Query-Abfragen führen die Projekt-ID im Key (geprüft). Die einzige Effekt-basierte Projektladung (Wissensseite) verwirft verspätete Antworten über ein `active`-Flag. Regressionstest `src/api/projectScopedQueries.test.ts` scannt den Quellcode nach Abfragen ohne Projekt im Key.
 7. **Tastaturbedienung und Barrierefreiheit:** Fokusreihenfolge, Dialogfokus, Kontrast und Screenreader-Namen prüfen; danach Such-/Aktionspalette mit `Strg/Cmd+K` ergänzen.
 
 ### P2 – Team- und Betriebsfunktionen
@@ -54,4 +56,5 @@
 - [x] Frontend Lint, TypeScript-Build und Vitest grün (Playwright E2E nicht erneut ausgeführt).
 - [x] npm Audit ohne Schwachstellen; Trivy-Gate läuft unverändert in CI.
 - [x] Frontend- und Backend-Container bauen erfolgreich.
-- [ ] API-Schema/Frontend-Typen bleiben kompatibel.
+- [x] API-Schema/Frontend-Typen bleiben kompatibel (Submit-Request und Vergleich sind in `schema.d.ts` bzw. `specCompareApi.ts` nachgeführt).
+- [x] Doku aktualisiert: Befundliste, Roadmap, API-Referenz, Betriebsdoku.

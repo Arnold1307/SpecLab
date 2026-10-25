@@ -87,9 +87,10 @@ Long-running AI calls (spec generation, workshop questions) answer as **Server-S
 | `DELETE /api/specs/{vid}/tasks/{tid}` | Delete task |
 | `GET /api/specs/{vid}/files` | Affected repository files |
 | `GET /api/specs/{vid}/quality` | Quality report (traffic light) |
-| `POST /api/specs/{vid}/submit` | Submit for review `{ "confirmWarnings": boolean }` |
+| `POST /api/specs/{vid}/submit` | Submit for review `{ "confirmWarnings": boolean, "overrideReason": string }`. With open quality findings the call is refused (409) and names the findings; `confirmWarnings: true` with an `overrideReason` of at least 10 characters submits anyway and writes an audit event `SPEC_SUBMITTED_WITH_FINDINGS` with the reason and finding codes. |
+| `GET /api/specs/{vid}/compare/{otherVid}` | Structural comparison of two versions of the same work item: purpose/scope changes, added and removed requirements (matched by key, title as fallback), changed requirement fields (`TITLE`, `TEXT`, `SOURCES`, `DEPENDENCIES`, `SCENARIOS`) and added or removed assumptions. A version of another work item answers 404. |
 
-The quality report currently contains seven deterministic checks: `COMPLETENESS`, `TESTABILITY`, `CLARITY`, `COVERAGE`, `OPEN_POINTS`, `EDGE_CASES` and `SOURCES`. The overall level is the most severe check level. A spec without requirements is `RED`; a spec missing its purpose (`why`) or scope (`what`) is `YELLOW`. Submission requires `confirmWarnings: true` when the overall level is not green.
+The quality report currently contains nine deterministic checks: `COMPLETENESS`, `TESTABILITY`, `CLARITY`, `COVERAGE`, `OPEN_POINTS`, `EDGE_CASES`, `SOURCES`, `DEPENDENCIES` (a `dependsOn` key that matches no requirement, or a self-reference, is RED and anchored to the requirement) and `ASSUMPTIONS` (blank or under 15 characters is YELLOW). The overall level is the most severe check level. A spec without requirements is `RED`; a spec missing its purpose (`why`) or scope (`what`) is `YELLOW`. Submission requires `confirmWarnings: true` when the overall level is not green.
 
 All spec mutations return the updated spec.
 

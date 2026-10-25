@@ -139,6 +139,10 @@ Eine Retro liest den Verlauf eines Arbeitspunkts und schlägt Wissenseinträge v
 
 ---
 
+### Einreichung mit offenen Befunden
+
+Eine Spec mit gelber oder roter Qualitätsampel lässt sich nur mit `confirmWarnings: true` und einer Begründung in `overrideReason` (mind. 10 Zeichen) einreichen. Die Begründung und die Befundcodes stehen im Audit-Log als `SPEC_SUBMITTED_WITH_FINDINGS` (Zielart `SPEC_VERSION`). Die Kette lässt sich wie bei allen Audit-Einträgen mit `POST /api/audit/verify` prüfen.
+
 ## Multi-Projekt-Betrieb & Rollen
 
 SpecLab trennt Arbeitspakete, Workflows und Freigaben projektbezogen:

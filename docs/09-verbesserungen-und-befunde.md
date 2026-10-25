@@ -9,6 +9,14 @@
 - **Aktualisiert:** Spring AI `2.0.2`, dazu kompatibler Anthropic Java Client `2.72.0`, springdoc `3.2.0`, Maven Dependency Plugin `3.11.0`, Maven Enforcer `3.6.3` und nginx `1.30.6-alpine`. Der Testlauf hat die alte SDK-Pinnung als binär inkompatibel aufgedeckt.
 - **Verifiziert:** Backend `mvn verify` erfolgreich (681 Tests); Frontend Lint und Produktionsbuild erfolgreich; Vitest 199 Tests erfolgreich; `npm audit --audit-level=high` meldet 0 Schwachstellen. Backend- und Frontend-Docker-Images bauen erfolgreich.
 
+- **Spec-Qualität erweitert:** Zwei neue deterministische Regeln. `DEPENDENCIES` meldet eine Abhängigkeit auf eine nicht vorhandene oder die eigene Anforderung (ROT). `ASSUMPTIONS` meldet leere oder unter 15 Zeichen kurze Annahmen (GELB). Neun Prüfungen insgesamt, siehe [06-api-reference](06-api-reference.md).
+- **Einreichung mit Befunden nachvollziehbar:** Die Ablehnung nennt die offenen Befunde. Eine bewusste Einreichung braucht eine Begründung (mind. 10 Zeichen), die als Audit-Aktion `SPEC_SUBMITTED_WITH_FINDINGS` protokolliert wird. Die Dialogmaske verlangt die Begründung.
+- **Versionsvergleich (erste Stufe):** `GET /api/specs/{vid}/compare/{otherVid}` und ein Panel im Spec-Tab zeigen Zweck- und Umfangsänderungen, neue und entfernte Anforderungen, geänderte Felder und Annahmen. Versionen fremder Work Items liefern 404.
+- **Fehlerdarstellung vereinheitlicht:** Ladefehler auf Einstellungs-, Wissens-, Audit-, Versions-, Admin-, Acceptance- und Compliance-Seite zeigen die gemeinsame `ErrorNote` mit „Erneut versuchen“. Aktionsfehler bleiben Textzeilen.
+- **Projektwechsel:** Ein Test prüft, dass verspätete Antworten des vorherigen Projekts nicht angezeigt werden. Die Seite montiert die Projektansicht beim Wechsel neu (`key`); der Schutz im Effekt ist eine zweite Linie. Ein Quelltext-Guard prüft, dass projektabhängige Abfragen die Projekt-ID im Key führen.
+- **Architektur-Fix:** Eine erste Umsetzung der Audit-Aufzeichnung hätte einen Modulzyklus `spec → audit` erzeugt. Die Spec publiziert jetzt ein Shared-Ereignis, das Audit übersetzt.
+- **Verifiziert (2026-10-25, Stand dieses Eintrags):** Backend `./mvnw verify`: 695 Tests, BUILD SUCCESS. Frontend: Lint ohne Warnungen, TypeScript, Vitest 208/208, Build, Playwright-e2e 10/10.
+
 Der folgende Abschnitt ist der historische Audit-Snapshot vom 2026-10-24. Für den aktuellen Status und die neueste Abnahme gelten die Zusammenfassung oben und der Umsetzungsplan vom 2026-10-25.
 
 ## Historischer Rückblick (2026-10-24): damalige Änderungen
