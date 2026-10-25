@@ -62,7 +62,8 @@ class SpecApiTest {
            .andExpect(jsonPath("$[3].path").value("openspec/changes/payment-retry-bei-fehlgeschlagenen/specs/payment/spec.md"));
         mvc.perform(get("/api/specs/" + vid + "/quality").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.checks.length()").value(6));
+           .andExpect(jsonPath("$.checks.length()").value(7))
+           .andExpect(jsonPath("$.checks[0].code").value("COMPLETENESS"));
     }
 
     @Test

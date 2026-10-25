@@ -31,7 +31,28 @@ class SpecQualityServiceTest {
                 List.of("kb:" + UUID.randomUUID()))));
         QualityReport r = quality.assess(s, List.of(decided("A")), 6);
         assertThat(r.overall()).isEqualTo("GREEN");
-        assertThat(r.checks()).hasSize(6);
+        assertThat(r.checks()).hasSize(7);
+        assertThat(level(r, "COMPLETENESS")).isEqualTo("GREEN");
+    }
+
+    @Test
+    void emptySpecCannotPassCompletenessGate() {
+        var empty = new SpecView(UUID.randomUUID(), "K", 1, "DRAFT", "w", "w", "", false,
+                false, null, null, List.of(), List.of(), List.of(), List.of());
+        var report = quality.assess(empty, List.of(), 6);
+        assertThat(level(report, "COMPLETENESS")).isEqualTo("RED");
+        assertThat(report.overall()).isEqualTo("RED");
+    }
+
+    @Test
+    void missingPurposeOrScopeIsFlagged() {
+        var incomplete = new SpecView(UUID.randomUUID(), "K", 1, "DRAFT", " ", null, "", false,
+                false, null, null, List.of(new RequirementView(UUID.randomUUID(), "p", "R", "Das System SHALL x.",
+                List.of(sc("y")))), List.of(), List.of(), List.of());
+        var report = quality.assess(incomplete, List.of(), 6);
+        assertThat(level(report, "COMPLETENESS")).isEqualTo("YELLOW");
+        assertThat(report.checks().stream().filter(c -> c.code().equals("COMPLETENESS")).findFirst().orElseThrow().reason())
+                .contains("Warum und Was");
     }
 
     @Test
@@ -40,7 +61,8 @@ class SpecQualityServiceTest {
         var s = spec(List.of(new RequirementView(id, "p", "R", "Das System SHALL x.", List.of())));
         QualityReport r = quality.assess(s, List.of(), 6);
         assertThat(level(r, "TESTABILITY")).isEqualTo("RED");
-        assertThat(r.checks().get(0).anchorId()).isEqualTo(id);
+        assertThat(r.checks().stream().filter(c -> c.code().equals("TESTABILITY")).findFirst().orElseThrow().anchorId())
+                .isEqualTo(id);
         assertThat(r.overall()).isEqualTo("RED");
     }
 

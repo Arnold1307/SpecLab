@@ -13,11 +13,25 @@ public class SpecQualityService {
             "sollte", "möglichst", "einfach", "intuitiv", "bei bedarf", "zeitnah");
 
     public QualityReport assess(SpecView spec, List<DecisionView> decisions, int areasDone) {
-        List<QualityReport.Check> checks = List.of(testability(spec), clarity(spec), coverage(spec, decisions),
+        List<QualityReport.Check> checks = List.of(completeness(spec), testability(spec), clarity(spec), coverage(spec, decisions),
                 openPoints(decisions), edgeCases(areasDone), sources(spec));
         String overall = checks.stream().map(QualityReport.Check::level)
                 .max(Comparator.comparingInt(l -> List.of("GREEN", "YELLOW", "RED").indexOf(l))).orElse("GREEN");
         return new QualityReport(overall, checks);
+    }
+
+    private QualityReport.Check completeness(SpecView spec) {
+        if (spec.requirements().isEmpty())
+            return check("COMPLETENESS", "Vollständigkeit", "RED",
+                    "Die Spec enthält noch keine Anforderungen.", null);
+        List<String> missing = new ArrayList<>();
+        if (blank(spec.why())) missing.add("Warum");
+        if (blank(spec.what())) missing.add("Was");
+        if (!missing.isEmpty())
+            return check("COMPLETENESS", "Vollständigkeit", "YELLOW",
+                    "Projektkontext fehlt für: " + String.join(" und ", missing) + ".", null);
+        return check("COMPLETENESS", "Vollständigkeit", "GREEN",
+                "Projektkontext und mindestens eine Anforderung sind vorhanden.", null);
     }
 
     private QualityReport.Check sources(SpecView spec) {

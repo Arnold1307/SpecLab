@@ -22,7 +22,7 @@ RUN addgroup -g 10001 -S appgroup && \
 # Install wget for Actuator healthcheck
 RUN apk add --no-cache wget
 
-COPY --from=build --chown=appuser:appgroup /app/target/speclab-0.1.0.jar app.jar
+COPY --from=build --chown=appuser:appgroup /app/target/speclab-0.1.1.jar app.jar
 
 USER appuser:appgroup
 EXPOSE 8080

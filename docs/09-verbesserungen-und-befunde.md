@@ -1,4 +1,13 @@
-# Verbesserungen und Befunde (Stand 2026-10-24)
+# Verbesserungen und Befunde (Stand 2026-10-25)
+
+> Aktueller Umsetzungsplan: [`2026-10-25-speclab-qualitaet-und-wartung.md`](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md). Die folgenden älteren Audit-Abschnitte dokumentieren Historie; bei abweichenden Aussagen gilt der jüngste Nachtrag.
+
+## Aktueller Stand (2026-10-25)
+
+- **Fachlicher Bug behoben:** Die Qualitätsampel behandelte eine Spec ohne Anforderungen als testbar, weil alle vorhandenen Anforderungen (keine) Szenarien hatten. Neue `COMPLETENESS`-Regel stuft fehlende Anforderungen rot ein und fehlenden Zweck/Umfang gelb. Backend-Regressionstests und ein Frontend-Darstellungstest sichern das ab.
+- **Produktversion:** Backend und Frontend sind auf `0.1.1` synchronisiert; Backend-Container verwendet den passenden JAR-Namen.
+- **Aktualisiert:** Spring AI `2.0.2`, dazu kompatibler Anthropic Java Client `2.72.0`, springdoc `3.2.0`, Maven Dependency Plugin `3.11.0`, Maven Enforcer `3.6.3` und nginx `1.30.6-alpine`. Der Testlauf hat die alte SDK-Pinnung als binär inkompatibel aufgedeckt.
+- **Verifiziert:** Backend `mvn verify` erfolgreich (681 Tests); Frontend Lint und Produktionsbuild erfolgreich; Vitest 199 Tests erfolgreich; `npm audit --audit-level=high` meldet 0 Schwachstellen. Backend- und Frontend-Docker-Images bauen erfolgreich.
 
 Ergebnis eines Ist-Checks über Backend, Frontend, Betrieb und Abhängigkeiten. Die Umsetzung der Punkte, die in diesem Lauf erledigt wurden, steht im Plan [`docs/superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md`](superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md).
 
