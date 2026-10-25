@@ -85,12 +85,22 @@ test('zeigt Szenarien mit Angenommen/Wenn/Dann und die Ampel mit Text', () => {
   expect(screen.getByRole('region', { name: 'Qualitätsampel' })).toHaveTextContent('1 offene Punkte.');
 });
 
-test('bei Hinweisen fragt Einreichen nach Bestätigung', async () => {
+test('bei Hinweisen fragt Einreichen nach Bestätigung und Begründung', async () => {
   renderTab();
   await userEvent.click(screen.getByRole('button', { name: 'Zur Freigabe einreichen' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Doppelbestellung?');
-  await userEvent.click(screen.getByRole('button', { name: 'Trotzdem einreichen' }));
-  expect(submit).toHaveBeenCalledWith(true);
+  const confirm = screen.getByRole('button', { name: 'Trotzdem einreichen' });
+  expect(confirm).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Begründung für die Einreichung'), 'Owner hat die Lücke bewusst akzeptiert');
+  await userEvent.click(confirm);
+  expect(submit).toHaveBeenCalledWith({ confirmWarnings: true, overrideReason: 'Owner hat die Lücke bewusst akzeptiert' });
+});
+
+test('eine zu kurze Begründung blockiert die Einreichung trotz Hinweisen', async () => {
+  renderTab();
+  await userEvent.click(screen.getByRole('button', { name: 'Zur Freigabe einreichen' }));
+  await userEvent.type(screen.getByLabelText('Begründung für die Einreichung'), 'zu kurz');
+  expect(screen.getByRole('button', { name: 'Trotzdem einreichen' })).toBeDisabled();
 });
 
 test('eingereichte Version ist nur lesbar', () => {

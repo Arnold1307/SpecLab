@@ -1927,6 +1927,8 @@ export interface components {
         };
         SubmitRequest: {
             confirmWarnings?: boolean;
+            /** Required with confirmWarnings when open quality findings remain; at least 10 characters. */
+            overrideReason?: string;
         };
         QuestionRequest: {
             text?: string;
