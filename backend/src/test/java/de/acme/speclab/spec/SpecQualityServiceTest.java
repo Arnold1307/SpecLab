@@ -31,7 +31,7 @@ class SpecQualityServiceTest {
                 List.of("kb:" + UUID.randomUUID()))));
         QualityReport r = quality.assess(s, List.of(decided("A")), 6);
         assertThat(r.overall()).isEqualTo("GREEN");
-        assertThat(r.checks()).hasSize(7);
+        assertThat(r.checks()).hasSize(9);
         assertThat(level(r, "COMPLETENESS")).isEqualTo("GREEN");
     }
 
@@ -83,5 +83,52 @@ class SpecQualityServiceTest {
         assertThat(level(r, "OPEN_POINTS")).isEqualTo("YELLOW");
         assertThat(level(r, "EDGE_CASES")).isEqualTo("YELLOW");
         assertThat(level(quality.assess(s, List.of(decided("A")), 3), "EDGE_CASES")).isEqualTo("RED");
+    }
+
+    static RequirementView keyed(String key, List<String> dependsOn) {
+        return new RequirementView(UUID.randomUUID(), key, "p", "R", "Das System SHALL x.", List.of(sc("y", "A")),
+                List.of("kb:1"), dependsOn);
+    }
+    static SpecView withAssumptions(List<RequirementView> reqs, List<String> assumptions) {
+        return new SpecView(UUID.randomUUID(), "K", 1, "DRAFT", "w", "w", "", false, false, null, null, reqs,
+                List.of(), List.of(), List.of(), assumptions);
+    }
+
+    @Test
+    void unresolvedDependencyIsRedAndAnchoredToTheRequirement() {
+        var req = keyed("R-2", List.of("R-9"));
+        var r = quality.assess(withAssumptions(List.of(req), List.of("Ein vollständig ausformulierter Satz.")), List.of(decided("A")), 6);
+        assertThat(level(r, "DEPENDENCIES")).isEqualTo("RED");
+        assertThat(r.checks().stream().filter(c -> c.code().equals("DEPENDENCIES")).findFirst().orElseThrow().anchorId())
+                .isEqualTo(req.id());
+    }
+
+    @Test
+    void dependencyOnExistingRequirementIsGreen() {
+        var r = quality.assess(withAssumptions(List.of(keyed("R-1", List.of()), keyed("R-2", List.of("R-1"))),
+                List.of("Ein vollständig ausformulierter Satz.")), List.of(decided("A")), 6);
+        assertThat(level(r, "DEPENDENCIES")).isEqualTo("GREEN");
+    }
+
+    @Test
+    void selfDependencyIsRed() {
+        var r = quality.assess(withAssumptions(List.of(keyed("R-1", List.of("R-1"))), List.of()), List.of(), 6);
+        assertThat(level(r, "DEPENDENCIES")).isEqualTo("RED");
+    }
+
+    @Test
+    void shortOrBlankAssumptionsAreYellow() {
+        var r = quality.assess(withAssumptions(List.of(keyed("R-1", List.of())),
+                List.of("ok", "  ", "Der Nutzer ist im Projekt angemeldet.")), List.of(decided("A")), 6);
+        assertThat(level(r, "ASSUMPTIONS")).isEqualTo("YELLOW");
+        assertThat(r.checks().stream().filter(c -> c.code().equals("ASSUMPTIONS")).findFirst().orElseThrow().reason())
+                .startsWith("2 Annahme(n)");
+    }
+
+    @Test
+    void fullyFormulatedAssumptionsAreGreen() {
+        var r = quality.assess(withAssumptions(List.of(keyed("R-1", List.of())),
+                List.of("Der Nutzer ist im Projekt angemeldet.")), List.of(decided("A")), 6);
+        assertThat(level(r, "ASSUMPTIONS")).isEqualTo("GREEN");
     }
 }

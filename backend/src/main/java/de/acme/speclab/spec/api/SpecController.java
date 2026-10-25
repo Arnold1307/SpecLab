@@ -2,6 +2,7 @@ package de.acme.speclab.spec.api;
 
 import de.acme.speclab.integration.RepoFile;
 import de.acme.speclab.shared.WorkItemAccess;
+import de.acme.speclab.spec.application.SpecComparison;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.shared.SseSupport;
@@ -97,12 +98,13 @@ class SpecController {
     SpecView deleteTask(@PathVariable UUID vid, @PathVariable UUID tid) { write(vid); return specs.deleteTask(vid, tid); }
 
     @GetMapping("/api/specs/{vid}/files") List<RepoFile> files(@PathVariable UUID vid) { read(vid); return specs.files(vid); }
+    @GetMapping("/api/specs/{vid}/compare/{otherVid}") SpecComparison compare(@PathVariable UUID vid, @PathVariable UUID otherVid) { read(vid); return specs.compare(vid, otherVid); }
     @GetMapping("/api/specs/{vid}/quality") QualityReport quality(@PathVariable UUID vid) { read(vid); return specs.quality(vid); }
 
     @PostMapping("/api/specs/{vid}/submit")
     SpecView submit(@PathVariable UUID vid, @RequestBody Dtos.SubmitRequest r) {
         write(vid);
-        return specs.submit(vid, r.confirmWarnings(), persona.get());
+        return specs.submit(vid, r.confirmWarnings(), r.overrideReason(), persona.get());
     }
 
     @GetMapping("/api/specs/{vid}/handoff")
