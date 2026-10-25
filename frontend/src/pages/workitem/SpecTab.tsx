@@ -24,6 +24,7 @@ import { EmptyState } from '@/shared/EmptyState';
 import { ErrorNote } from '@/shared/ErrorNote';
 import { QualityLight } from '@/shared/QualityLight';
 import { DependencyEditor } from '@/features/spec/DependencyEditor';
+import { SpecComparePanel } from '@/features/spec/SpecComparePanel';
 import { SpecDocument } from '@/features/spec/SpecDocument';
 import { ScenarioDialog, type ScenarioForm } from '@/features/spec/ScenarioDialog';
 import { RepoFilesView } from '@/features/spec/RepoFilesView';
@@ -81,9 +82,9 @@ export default function SpecTab() {
   const canToggleTasks = editable;
   const cleanForSubmit = quality.data?.overall === 'GREEN' && (spec.openPoints?.length ?? 0) === 0;
 
-  async function doSubmit(confirmWarnings: boolean) {
+  async function doSubmit(confirmWarnings: boolean, overrideReason?: string) {
     try {
-      await submit.mutateAsync(confirmWarnings);
+      await submit.mutateAsync({ confirmWarnings, overrideReason });
       toast.success('Eingereicht – RE und Dev werden um Freigabe gebeten.');
       navigate(`/items/${item.key}/freigabe`);
     } catch (e) {
@@ -157,6 +158,7 @@ export default function SpecTab() {
       <ErrorNote error={regenerate.error} />
 
       {quality.data && <QualityLight report={quality.data} />}
+      {spec.versions && spec.versions.length > 1 && <SpecComparePanel specId={spec.id} versions={spec.versions} />}
       {item.projectId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(item.projectId)}&specVersionId=${encodeURIComponent(spec.id!)}`}>/ask · Diese Spec-Version fragen</Link>}
       {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} />}
 
@@ -313,7 +315,7 @@ export default function SpecTab() {
         openPoints={spec.openPoints ?? []}
         busy={submit.isPending}
         onCancel={() => setConfirm(false)}
-        onConfirm={() => doSubmit(true)}
+        onConfirm={(reason) => doSubmit(true, reason)}
       />
     </div>
   );
