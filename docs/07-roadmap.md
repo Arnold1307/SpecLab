@@ -310,7 +310,9 @@ Target:
 - ✅ Einreichung mit offenen Befunden verlangt eine Begründung, Audit-Aktion `SPEC_SUBMITTED_WITH_FINDINGS`.
 - ✅ Versionsvergleich, erste Stufe (strukturiert, Panel im Spec-Tab). Offen: zeichenweiser Textdiff, Verlinkung von Änderungsgründen.
 - ✅ Einheitliche Fehler- und Wiederholen-Darstellung auf den Seiten mit Ladefehlern.
-- ⏳ Offen: Schwellenwerte der Qualitätsregeln mit Product Ownern, Volltextsuche, Tastaturbedienung, Benachrichtigungen, Kennzahlen.
+- ✅ Volltextsuche über freigegebene Specs und angenommenes Projektwissen (Stufe 1, `GET /api/projects/{id}/search`, Seite `/suche`). Offen: Wiki- und Repo-Inhalte, Filter.
+- ✅ Befehlspalette mit Strg/Cmd+K: Seiten öffnen per Tastatur, Admin-Seiten nur für Admins.
+- ⏳ Offen: Schwellenwerte der Qualitätsregeln mit Product Ownern, Barrierefreiheitsprüfung (Fokus, Screenreader), Benachrichtigungen, Kennzahlen.
 
 Ist-Check mit Befunden nach Priorität und Feature-Ideen: [`09-verbesserungen-und-befunde.md`](./09-verbesserungen-und-befunde.md). Aktueller Umsetzungsplan für Version 0.1.1: [`superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md`](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md).
 
