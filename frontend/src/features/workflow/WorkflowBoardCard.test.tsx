@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { WorkflowBoardCard, formatTimeInStage } from './WorkflowBoardCard';
+import { WorkflowBoardCard } from './WorkflowBoardCard';
+import { formatTimeInStage } from '@/features/workflow/formatTimeInStage';
 import type { BoardCardView } from '@/api/workflowTypes';
 
 const baseCard: BoardCardView = {

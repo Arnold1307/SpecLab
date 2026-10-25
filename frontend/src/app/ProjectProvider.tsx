@@ -1,16 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ProjectView } from '@/api/types';
 import { listProjects } from '@/api/projectApi';
+import { ProjectContext } from './projectContext';
 
-interface ProjectContextValue {
-  projects: ProjectView[];
-  activeProject: ProjectView | null;
-  setActiveProjectId: (id: string) => void;
-  loading: boolean;
-  refreshProjects: () => Promise<void>;
-}
-
-const ProjectContext = createContext<ProjectContextValue | null>(null);
+const PROJECTS_LOAD_ERROR = 'Projekte konnten nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen.';
 
 const STORAGE_KEY = 'speclab:active-project-id';
 
@@ -20,37 +13,53 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  function applyProjects(list: ProjectView[]) {
+    setProjects(list);
+    if (list.length > 0) {
+      setActiveProjectIdState((prev) => {
+        if (prev && list.some((p) => p.id === prev)) {
+          return prev;
+        }
+        const defaultProj = list[0].id;
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(STORAGE_KEY, defaultProj);
+        }
+        return defaultProj;
+      });
+    } else {
+      setActiveProjectIdState(null);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    }
+  }
 
   async function refreshProjects() {
     try {
-      const list = await listProjects();
-      setProjects(list);
-      if (list.length > 0) {
-        setActiveProjectIdState((prev) => {
-          if (prev && list.some((p) => p.id === prev)) {
-            return prev;
-          }
-          const defaultProj = list[0].id;
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, defaultProj);
-          }
-          return defaultProj;
-        });
-      } else {
-        setActiveProjectIdState(null);
-        if (typeof localStorage !== 'undefined') {
-          localStorage.removeItem(STORAGE_KEY);
-        }
-      }
+      applyProjects(await listProjects());
+      setError(null);
     } catch {
-      // ignore
+      setError(PROJECTS_LOAD_ERROR);
     } finally {
       setLoading(false);
     }
   }
 
+  // Only the promise callbacks set state, never the effect body itself.
   useEffect(() => {
-    refreshProjects();
+    let active = true;
+    listProjects()
+      .then((list) => {
+        if (active) {
+          applyProjects(list);
+          setError(null);
+        }
+      })
+      .catch(() => { if (active) setError(PROJECTS_LOAD_ERROR); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   function setActiveProjectId(id: string) {
@@ -71,22 +80,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         activeProject,
         setActiveProjectId,
         loading,
+        error,
         refreshProjects,
       }}
     >
       {children}
     </ProjectContext.Provider>
   );
-}
-
-export function useProjectOptional() {
-  return useContext(ProjectContext);
-}
-
-export function useProject() {
-  const ctx = useContext(ProjectContext);
-  if (!ctx) {
-    throw new Error('useProject must be used within ProjectProvider');
-  }
-  return ctx;
 }

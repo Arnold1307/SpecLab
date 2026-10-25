@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAnswerQuestion, useAskQuestion, useQuestions } from '@/api/specPlanApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';

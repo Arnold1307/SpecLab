@@ -1927,6 +1927,8 @@ export interface components {
         };
         SubmitRequest: {
             confirmWarnings?: boolean;
+            /** Required with confirmWarnings when open quality findings remain; at least 10 characters. */
+            overrideReason?: string;
         };
         QuestionRequest: {
             text?: string;
@@ -2570,7 +2572,7 @@ export interface components {
             localLoginEnabled?: boolean;
             providers?: components["schemas"]["SsoProviderView"][];
         };
-        PageAuditLogEntry: {
+        AuditPageResponse: {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
@@ -2584,8 +2586,6 @@ export interface components {
             last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"];
-            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
@@ -5186,7 +5186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageAuditLogEntry"];
+                    "*/*": components["schemas"]["AuditPageResponse"];
                 };
             };
         };
