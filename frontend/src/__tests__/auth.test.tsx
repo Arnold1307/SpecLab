@@ -274,13 +274,13 @@ test('failed logout keeps the session and shows an error', async () => {
   const user = userEvent.setup();
 
   await user.click(screen.getByRole('button', { name: 'Abmelden' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Abmelden fehlgeschlagen. Bitte erneut versuchen.');
+  expect(await screen.findByText('Abmelden fehlgeschlagen. Bitte erneut versuchen.')).toHaveAttribute('role', 'alert');
   expect(screen.getByText('Geschützter Inhalt')).toBeInTheDocument();
   expect(screen.queryByLabelText('Benutzername')).not.toBeInTheDocument();
 
   failure = 'network';
   await user.click(screen.getByRole('button', { name: 'Abmelden' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Abmelden fehlgeschlagen. Bitte erneut versuchen.');
+  expect(await screen.findByText('Abmelden fehlgeschlagen. Bitte erneut versuchen.')).toHaveAttribute('role', 'alert');
   expect(screen.getByText('Geschützter Inhalt')).toBeInTheDocument();
   expect(screen.queryByLabelText('Benutzername')).not.toBeInTheDocument();
 });

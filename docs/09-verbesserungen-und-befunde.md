@@ -22,13 +22,13 @@ Verifikation (Stand Sitzung 4): Frontend `lint` ohne Warnungen, `tsc -b` und `vi
 | Komponente | Version jetzt | Neueste stabile | Bewertung |
 |---|---|---|---|
 | Java | 21 (Corretto/Temurin) | 25 LTS | Evaluieren: Spring Boot 4.1 unterstützt Java 25. Eigener Task, nicht in diesem Lauf. |
-| Spring Boot | 4.1.1 | 4.1.x (4.2 nur RC) | Aktuell. Bei 4.2-GA umstellen. |
+| Spring Boot | 4.1.2 | 4.1.2 stabil | Im Audit 2026-10-24 aktualisiert. |
 | Spring AI | 2.0.1 | 2.1.0 nur RC | Nicht übernommen. |
 | Spring Modulith | 2.1.1 | — | Aktuell. |
 | Anthropic Java SDK | 2.52.0 (explizit gepinnt) | 3.3.0 | **Major offen.** Gepinnt, weil Spring AI darauf läuft. Umstellung nur mit vollem Backend-Testlauf. |
 | Flyway | 12.4 (von Boot verwaltet) | 13.11 | Major offen, folgt dem Boot-Update. |
 | PostgreSQL JDBC | 42.7.13 (von Boot verwaltet) | 42.7.14 | Kleines Update, folgt dem Boot-Update. |
-| TypeScript | 5.9.3 | 7.0.2 | **Major offen.** TS 7 ist der native Port; eigener Task mit `tsc -b`-Lauf. |
+| TypeScript | 5.9.3 | 7.0.2 | **Major offen.** `openapi-typescript 7.13.0` verlangt TypeScript `^5.x`; Upgrade erst mit kompatiblem Generator. |
 | `@types/node` | 24.19 | 26.6 | Bewusst bei 24, passend zur Node-24-Runtime. |
 | React / React DOM | 19.3.1 | 19.3.1 | Aktuell. |
 | Vite / Vitest / oxlint | 8.3.5 / 5.0.5 / 1.89 | gleich | Aktuell. |
@@ -39,7 +39,7 @@ Verifikation (Stand Sitzung 4): Frontend `lint` ohne Warnungen, `tsc -b` und `vi
 
 ### Hoch
 
-1. ~~**Kein Login-Schutz gegen Brute-Force.**~~ **behoben** (Sitzung 2): `LoginThrottle` sperrt Client-IP plus Benutzername nach 5 Fehlversuchen in 15 Minuten für 15 Minuten (`429`, `Retry-After`, Audit `THROTTLED`). Tests: `LoginThrottleTest`, `AuthApiTest`. Nginx setzt `X-Forwarded-For`, damit die Sperre pro Client wirkt. Zähler liegen im Speicher, Details in [08-operations](08-operations.md#login-sperre).
+1. ~~**Kein Login-Schutz gegen Brute-Force.**~~ **behoben** (Sitzungen 2 und 7): `LoginThrottle` sperrt Client-IP plus Benutzername nach 5 Fehlversuchen in 15 Minuten für 15 Minuten (`429`, `Retry-After`, Audit `THROTTLED`). Zähler liegen nun in PostgreSQL, atomar aktualisiert und zwischen Backend-Instanzen geteilt. Tests: `LoginThrottleTest`, `AuthApiTest`. Details in [08-operations](08-operations.md#login-sperre).
 2. ~~**`workflow.auto-approve: true` ist Standard**~~ **behoben** (Sitzung 2): Standard ist `false`, Umschalten über `SPECLAB_WORKFLOW_AUTO_APPROVE`. `ReviewFlowTest` setzt den Wert nun explizit auf `true`.
 3. ~~**Verschluckte Fehler in der Workflow-Abfrage**~~ **behoben** (Sitzung 3): `WorkflowQueryService` fängt nur noch `NotFoundException` (Work Item fehlt, Karte ohne Schlüssel anzeigen), alle anderen Laufzeitfehler werden mit `log.warn` und Work-Item- und Instanz-ID geloggt. Die Liste bricht nicht ab.
 4. ~~`cn` aus Fremdpaket~~ **behoben in diesem Lauf** (Tailwind-Konflikte wurden nicht aufgelöst).
@@ -51,7 +51,7 @@ Verifikation (Stand Sitzung 4): Frontend `lint` ohne Warnungen, `tsc -b` und `vi
 7. ~~**`SecurityConfig.writeProblem` baut JSON per String-Konkatenation**~~ **behoben** (Sitzung 3): Serialisierung über Jackson (`JsonMapper`, Record `ProblemBody`), Anführungszeichen im Text können das JSON nicht mehr brechen.
 8. ~~**Keine Content-Security-Policy**~~ **behoben** (Sitzung 3): CSP im `nginx.conf` mit `script-src 'self'`, `style-src 'self' 'unsafe-inline'` (React-Inline-Styles), `connect-src 'self'`, `frame-ancestors 'self'` und weiteren Direktiven. Geprüft: nginx-Container aus dem Build, Header gesetzt, Playwright-Suite 10/10 gegen den Container. Die Suite prüft keine CSP-Verletzungen in der Konsole gezielt.
 9. ~~**Maven-Enforcer fehlt**~~ **behoben** (Sitzung 3): `maven-enforcer-plugin` 3.6.1 erzwingt Java `[21,)` und Maven `[3.9.0,)`.
-10. **Modell-ID `claude-sonnet-5`** in `application.yml`. Prüfen, ob der Modellkatalog die aktuelle Sonnet-Generation (5.5) als Standard führen soll. Der Katalog ist admin-beschränkt, daher unkritisch, aber veraltet.
+10. ~~**Modell-ID `claude-sonnet-5`**~~ **geprüft 2026-10-24:** Laut Anthropic-Modellstatus aktiv und bis mindestens 2027-06-30 unterstützt. Kein Update nötig.
 11. **Jira-Live-Check steht aus** (Roadmap Phase 3 D). Ohne Sandbox-Zugang nicht prüfbar.
 12. ~~**`npm run lint` mit 16 Warnungen**~~ **0 Warnungen, Exit 0** (Sitzung 4). Die Regeln `set-state-in-effect` und `only-export-components` sind über die unten genannten Umbauten erfüllt.
 
@@ -69,7 +69,7 @@ Verifikation (Stand Sitzung 4): Frontend `lint` ohne Warnungen, `tsc -b` und `vi
 ### Betrieb und Prozess
 
 - **Kein Dependency-Monitoring** (Dependabot/Renovate). Die Updates in diesem Lauf sind manuell. Vorschlag: Renovate mit monatlichem Zeitplan, Majors nur als eigene PRs.
-- **Audit in CI fehlt.** `npm audit --omit=dev` und ein Maven-Scan (OWASP Dependency-Check) als zusätzlicher Job.
+- `npm audit --audit-level=high` und Trivy für Maven-Abhängigkeiten (High/Critical) laufen in getrennten CI-Jobs.
 - **e2e nur mit gemockter API.** Das ist für CI richtig, aber ein Smoke-Test gegen das echte Backend (Compose) fehlt.
 - **Lasttest** (`docs/LOAD_TEST.md`) nicht in der Pipeline.
 
@@ -104,3 +104,27 @@ Aus dem Ist-Stand und der Roadmap abgeleitet. Geordnet nach Nutzen für Fachbere
 4. ~~CSP im nginx~~ erledigt (Sitzung 3). Offen: Renovate, Audit-Job in CI.
 5. Major-Updates einzeln: TypeScript 7, Anthropic SDK 3, Flyway 13 (mit Boot), Java 25 Evaluation.
 6. Feature-Ideen nach Priorität mit Spec (`spec-architect`) einplanen.
+
+## Re-Audit und Umsetzungen (2026-10-24)
+
+- **Behoben:** Fehler beim Laden der Projekte wurden im `ProjectProvider` still geschluckt. Projektumschalter zeigt jetzt einen verständlichen Fehler und erlaubt Retry; erfolgreiche Wiederholung entfernt den Fehler. Regressionstest: `frontend/src/app/ProjectProvider.test.tsx`.
+- **Behoben:** Frontend-Paket stand auf Version `0.0.0`; jetzt auf `0.1.0` synchron zum Backend-Artefakt.
+- **Aktualisiert:** Spring Boot `4.1.1` auf `4.1.2` (stabiles Patchrelease). Spring AI `2.0.1`, Spring Modulith `2.1.1` und springdoc `3.1.1` waren laut verfügbarer Maven-/Spring-Metadaten am Prüftag bereits stabil aktuell.
+- **Automatisiert:** `.github/dependabot.yml` prüft npm, Maven, Docker und GitHub Actions wöchentlich. CI führt `npm audit --audit-level=high` aus.
+- **Dependency-Befund:** `npm audit --omit=dev` fand 0 Schwachstellen; bei der Installation der geprüften Frontend-Pakete meldete npm ebenfalls 0 Schwachstellen.
+- **Zurückgestellt:** TypeScript 7.0.2 und `@types/node` 26.6.5. Der aktuelle `openapi-typescript 7.13.0` peer-beschränkt TypeScript auf `^5.x`; Node-Typen 26 passen nicht zur Node-24-Container-Runtime. Kein Peer-Konflikt wird als erfolgreiches Update ausgegeben.
+- **Frontend-Befund:** 51 bestehende Tests liefen; dabei zeigte sich ein Test, der pauschal den ersten Alert annahm. Er ist jetzt auf die konkrete Logout-Meldung ausgerichtet, weil mehrere unabhängige Fehlerzustände gleichzeitig sichtbar sein dürfen.
+- **Backend-Befund nach Boot-Update:** `mvn verify` ist grün. Spring Data hatte eine Warnung ausgegeben, weil `/api/audit` `PageImpl` direkt als JSON serialisierte; die Antwort ist inzwischen auf `AuditPageResponse` umgestellt.
+- **Audit-Paginierung, behoben in Sitzung 7:** `/api/audit` liefert jetzt einen expliziten `AuditPageResponse`; `pageable` und `sort` des Spring-Implementierungsdetails sind nicht Teil der Antwort. Controller-Test und Frontend-OpenAPI-Typ sind aktualisiert; gezielter Integrationstest grün (4 Tests).
+- Mockito-Warnung behoben: Surefire lädt den Mockito-Agenten explizit; `mvn verify` mit 679 Tests erfolgreich.
+- ~~**Login-Rate-Limit läuft pro Backend-Prozess**~~ **behoben in Sitzung 7:** PostgreSQL-Upsert teilt Zähler atomar zwischen Instanzen; Cleanup entfernt abgelaufene Einträge.
+- Playwright mocked weiterhin API-Endpunkte; ergänzend besteht jetzt ein echter Compose-Smoke. Maven-CVE-Prüfung läuft separat.
+- **Plan:** Doing und nächste fachliche/technische Wellen mit Abnahmekriterien stehen in [`2026-10-24-speclab-audit-naechste-welle.md`](superpowers/plans/2026-10-24-speclab-audit-naechste-welle.md).
+
+## Nachtrag 2026-10-24: aktuelle Findings und CI-Gates
+
+- Compose-Live-Smoke deckt jetzt den realen Frontend-Proxy, PostgreSQL, Anmeldung, CSRF und Projektanlage ab. Dabei wurde behoben, dass `docker-compose.yml` Bootstrap-Admin-Variablen nicht an das Backend durchreichte.
+- Dependabot aktualisiert npm, Maven, Docker und Actions wöchentlich; `npm audit --audit-level=high` und Trivy für Maven-Abhängigkeiten (High/Critical) laufen in getrennten CI-Jobs.
+- OWASP Dependency-Check war im Erstlauf ohne NVD-Key durch HTTP 429 nicht belastbar ausführbar. Der Backend-CI-Gate verwendet deshalb Trivy mit der GitHub Advisory Database für Maven; Details im Plan und in `docs/08-operations.md`.
+- Mockito wird beim Testlauf explizit als Java-Agent geladen; Backend `mvn verify` besteht mit 679 Tests.
+- Die priorisierten Produktideen stehen im Umsetzungsplan unter `docs/superpowers/plans/2026-10-24-speclab-audit-naechste-welle.md`.

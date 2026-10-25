@@ -40,11 +40,10 @@ class AuthApiTest {
     @Autowired AccountService accounts;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
-    @Autowired LoginThrottle loginThrottle;
 
     @BeforeEach
     void ensureAccount() {
-        loginThrottle.forgetAll();
+        jdbc.update("DELETE FROM login_throttle_state");
         if (users.findByUsername("lena").isEmpty()) {
             accounts.create("lena", PASSWORD, "lena", false);
         }

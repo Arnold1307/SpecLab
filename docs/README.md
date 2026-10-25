@@ -13,6 +13,8 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 - **[Next Steps & Roadmap](./07-roadmap.md)** — Planned features, improvements, and architectural enhancements
 - **[Operations](./08-operations.md)** — Betriebsarten, Umgebungsvariablen, Backups, Health-Probes (German)
 - **[Load Test](./LOAD_TEST.md)** — k6 load test
+- **[Verbesserungen und Befunde](./09-verbesserungen-und-befunde.md)** — aktueller technischer Audit, Dependency-Stand und offene Risiken
+- **[Audit und nächste Produktwelle](./superpowers/plans/2026-10-24-speclab-audit-naechste-welle.md)** — erledigte Arbeiten, priorisierte technische und fachliche Verbesserungen, Feature-Ideen mit Abnahmekriterien
 - **[SDD Concept](./01.1_SDD_Spec_Driven_v10.md)** — Spec-driven development concept behind SpecLab
 - **Plans & Designs** — `superpowers/plans/` and `superpowers/specs/` (implementation plans and design specs per stage)
 
@@ -30,7 +32,7 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 | Layer | Technology |
 |-------|-----------|
 | **Frontend** | React 19 + TypeScript + Vite + Tailwind CSS |
-| **Backend** | Spring Boot 4.1.1 + Java 21 + Spring Modulith |
+| **Backend** | Spring Boot 4.1.2 + Java 21 + Spring Modulith |
 | **Database** | PostgreSQL 17 + Flyway migrations |
 | **AI** | Anthropic Claude API via Spring AI |
 | **Security** | Spring Security + Spring Session JDBC |

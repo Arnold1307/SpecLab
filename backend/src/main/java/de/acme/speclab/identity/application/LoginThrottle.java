@@ -1,20 +1,19 @@
 package de.acme.speclab.identity.application;
 
-import java.time.Clock;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Locks a login key after repeated failures. The key is client address plus username, so an attacker
- * can only lock out the account for their own address and never every user of a shared proxy.
- *
- * <p>State is in memory: a second backend instance would have its own counters. That matches the
- * single-instance deployment in docs/08-operations.md; a shared store is needed before scaling out.
+ * Shared login failure counter. PostgreSQL serializes the upsert for a key, so concurrent requests
+ * and multiple backend instances use one counter. Only a digest of the client-address/username key
+ * is stored; the original identifier is never written to the throttle table.
  */
 @Component
 public class LoginThrottle {
@@ -23,61 +22,63 @@ public class LoginThrottle {
     public static final Duration FAILURE_WINDOW = Duration.ofMinutes(15);
     public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 
-    private static final int PRUNE_THRESHOLD = 10_000;
+    private static final String RECORD_FAILURE = """
+            INSERT INTO login_throttle_state (key_hash, failure_count, window_started_at, locked_until, updated_at)
+            VALUES (?, 1, CURRENT_TIMESTAMP, NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT (key_hash) DO UPDATE SET
+              failure_count = CASE
+                WHEN login_throttle_state.window_started_at <= CURRENT_TIMESTAMP - INTERVAL '15 minutes'
+                  OR (login_throttle_state.locked_until IS NOT NULL
+                      AND login_throttle_state.locked_until <= CURRENT_TIMESTAMP)
+                THEN 1 ELSE login_throttle_state.failure_count + 1 END,
+              window_started_at = CASE
+                WHEN login_throttle_state.window_started_at <= CURRENT_TIMESTAMP - INTERVAL '15 minutes'
+                  OR (login_throttle_state.locked_until IS NOT NULL
+                      AND login_throttle_state.locked_until <= CURRENT_TIMESTAMP)
+                THEN CURRENT_TIMESTAMP ELSE login_throttle_state.window_started_at END,
+              locked_until = CASE
+                WHEN login_throttle_state.window_started_at <= CURRENT_TIMESTAMP - INTERVAL '15 minutes'
+                  OR (login_throttle_state.locked_until IS NOT NULL
+                      AND login_throttle_state.locked_until <= CURRENT_TIMESTAMP)
+                THEN NULL
+                WHEN login_throttle_state.failure_count + 1 >= 5
+                THEN CURRENT_TIMESTAMP + INTERVAL '15 minutes'
+                ELSE NULL END,
+              updated_at = CURRENT_TIMESTAMP
+            """;
 
-    private final Clock clock;
-    private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
+    private final JdbcTemplate jdbc;
 
-    @Autowired
-    public LoginThrottle() {
-        this(Clock.systemUTC());
-    }
-
-    LoginThrottle(Clock clock) {
-        this.clock = clock;
+    public LoginThrottle(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     /** Remaining lock time for the key, or empty when login may be attempted. */
     public Optional<Duration> lockedFor(String key) {
-        Attempts current = attempts.get(key);
-        if (current == null || current.lockedUntil() == null) return Optional.empty();
-        Instant now = clock.instant();
-        if (!now.isBefore(current.lockedUntil())) {
-            attempts.remove(key, current);
-            return Optional.empty();
-        }
-        return Optional.of(Duration.between(now, current.lockedUntil()));
+        List<Long> seconds = jdbc.query("""
+                SELECT GREATEST(1, CEIL(EXTRACT(EPOCH FROM (locked_until - CURRENT_TIMESTAMP))))::BIGINT
+                FROM login_throttle_state
+                WHERE key_hash = ? AND locked_until > CURRENT_TIMESTAMP
+                """, (rs, row) -> rs.getLong(1), digestKey(key));
+        return seconds.stream().findFirst().map(Duration::ofSeconds);
     }
 
-    /** Counts a failed attempt; the {@value #MAX_FAILURES}th failure inside the window locks the key. */
+    /** Counts a failed attempt; the fifth failure inside the window locks the key. */
     public void recordFailure(String key) {
-        Instant now = clock.instant();
-        attempts.compute(key, (k, current) -> {
-            if (current == null || current.windowStart().plus(FAILURE_WINDOW).isBefore(now)) {
-                return new Attempts(1, now, null);
-            }
-            int failures = current.failures() + 1;
-            Instant lockedUntil = failures >= MAX_FAILURES ? now.plus(LOCK_DURATION) : null;
-            return new Attempts(failures, current.windowStart(), lockedUntil);
-        });
-        if (attempts.size() > PRUNE_THRESHOLD) prune(now);
+        jdbc.update(RECORD_FAILURE, digestKey(key));
     }
 
     /** A successful login clears the counter for the key. */
     public void reset(String key) {
-        attempts.remove(key);
+        jdbc.update("DELETE FROM login_throttle_state WHERE key_hash = ?", digestKey(key));
     }
 
-    /** Drops every counter. For test isolation only; production code never calls this. */
-    public void forgetAll() {
-        attempts.clear();
+    static String digestKey(String key) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(key.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is not available", impossible);
+        }
     }
-
-    private void prune(Instant now) {
-        attempts.entrySet().removeIf(e -> e.getValue().lockedUntil() == null
-                ? e.getValue().windowStart().plus(FAILURE_WINDOW).isBefore(now)
-                : !now.isBefore(e.getValue().lockedUntil()));
-    }
-
-    private record Attempts(int failures, Instant windowStart, Instant lockedUntil) {}
 }
