@@ -27,6 +27,21 @@ describe('AdminSettingsPage', () => {
     expect(screen.getByText('nicht gesetzt')).toBeInTheDocument();
   });
 
+  it('offers a retry after a failed load and shows the settings once it succeeds', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(json(settings));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    render(<AdminSettingsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Einstellungen konnten nicht geladen werden.');
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+
+    expect(await screen.findByText('qwen3.8-max')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('saves a changed value with a PUT to that setting', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'PUT') return new Response(null, { status: 204 });

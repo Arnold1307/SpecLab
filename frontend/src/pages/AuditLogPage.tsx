@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
@@ -36,7 +37,9 @@ export default function AuditLogPage() {
       {result.headHash && <code className="break-all text-xs">{result.headHash}</code>}
       {result.message && <p>{result.message}</p>}
     </div>}
-    {(entries.error || verification.error || exportError) && <p role="alert">{entries.error?.message || verification.error?.message || exportError}</p>}
+    {entries.error && <ErrorNote error={entries.error} onRetry={() => void entries.refetch()} />}
+    {verification.error && <ErrorNote error={verification.error} />}
+    {exportError && <p role="alert">{exportError}</p>}
     <div className="flex flex-wrap gap-3">
       <label>Projekt<select className="ml-2 rounded border p-2" value={filters.projectId || ''} onChange={e => update('projectId', e.target.value)}>
         <option value="">Alle Projekte</option>{projects.data?.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
