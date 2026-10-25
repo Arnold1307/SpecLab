@@ -1,3 +1,4 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -26,19 +27,33 @@ const JIRA_NOTE = 'Änderungen wirken sofort. Aktiviert wird Jira nur über SPEC
 
 export default function AdminSettingsPage() {
   const [items, setItems] = useState<SettingView[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<Error | null>(null);
 
-  async function load() {
+  async function fetchSettings(): Promise<SettingView[]> {
     const response = await apiFetch('/api/admin/settings');
     if (!response.ok) throw new Error(String(response.status));
-    setItems((await response.json()) as SettingView[]);
+    return (await response.json()) as SettingView[];
   }
 
+  async function load() {
+    setItems(await fetchSettings());
+  }
+
+  // Initial load in promise callbacks: the effect body itself sets no state.
+  const loadFailed = () => new Error('Einstellungen konnten nicht geladen werden.');
+  function retryLoad() {
+    setLoadError(null);
+    fetchSettings().then(setItems).catch(() => setLoadError(loadFailed()));
+  }
   useEffect(() => {
-    load().catch(() => setLoadError(true));
+    let active = true;
+    fetchSettings()
+      .then((list) => { if (active) setItems(list); })
+      .catch(() => { if (active) setLoadError(loadFailed()); });
+    return () => { active = false; };
   }, []);
 
-  if (loadError) return <p role="alert">Einstellungen konnten nicht geladen werden.</p>;
+  if (loadError) return <ErrorNote error={loadError} onRetry={retryLoad} />;
   if (!items) return <p>Lade Einstellungen …</p>;
 
   return (

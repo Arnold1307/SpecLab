@@ -304,4 +304,18 @@ Target:
 
 ---
 
-Last Updated: 2026-10-22
+## Modernisierung und Befunde (2026-10-25)
+
+- ✅ Spec-Qualität: Abhängigkeits- und Annahmenprüfung (`DEPENDENCIES`, `ASSUMPTIONS`).
+- ✅ Einreichung mit offenen Befunden verlangt eine Begründung, Audit-Aktion `SPEC_SUBMITTED_WITH_FINDINGS`.
+- ✅ Versionsvergleich, erste Stufe (strukturiert, Panel im Spec-Tab). Offen: zeichenweiser Textdiff, Verlinkung von Änderungsgründen.
+- ✅ Einheitliche Fehler- und Wiederholen-Darstellung auf den Seiten mit Ladefehlern.
+- ✅ Volltextsuche über freigegebene Specs und angenommenes Projektwissen (Stufe 1, `GET /api/projects/{id}/search`, Seite `/suche`). Offen: Wiki- und Repo-Inhalte, Filter.
+- ✅ Befehlspalette mit Strg/Cmd+K: Seiten öffnen per Tastatur, Admin-Seiten nur für Admins.
+- ⏳ Offen: Schwellenwerte der Qualitätsregeln mit Product Ownern, Barrierefreiheitsprüfung (Fokus, Screenreader), Benachrichtigungen, Kennzahlen.
+
+Ist-Check mit Befunden nach Priorität und Feature-Ideen: [`09-verbesserungen-und-befunde.md`](./09-verbesserungen-und-befunde.md). Aktueller Umsetzungsplan für Version 0.1.1: [`superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md`](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md).
+
+Erledigt: verteilte Login-Sperre, Auto-Approve standardmäßig aus, Fehler-/Retry-Zustand beim Projektladen und erste deterministische Spec-Vollständigkeitsprüfung. Nächste Produktwelle: Abhängigkeiten von Anforderungen bewerten, Versions-Diff für Specs, projektberechtigte Volltextsuche, konsistente Lade-/Fehlerzustände und Barrierefreiheit. Major-Updates (TypeScript 7, Anthropic SDK 3, Flyway 13 mit Boot-Update, Java 25/PostgreSQL 18) bleiben separate Kompatibilitätsarbeiten.
+
+Last Updated: 2026-10-25

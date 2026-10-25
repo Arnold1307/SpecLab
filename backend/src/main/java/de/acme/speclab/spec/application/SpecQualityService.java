@@ -9,15 +9,31 @@ import java.util.stream.Stream;
 
 @Service
 public class SpecQualityService {
+    /** Shorter assumptions cannot be checked by a reviewer: no context, no source, no testable claim. */
+    static final int MIN_ASSUMPTION_LENGTH = 15;
     static final List<String> VAGUE = List.of("schnell", "benutzerfreundlich", "ggf.", "gegebenenfalls", "etc.", "usw.",
             "sollte", "möglichst", "einfach", "intuitiv", "bei bedarf", "zeitnah");
 
     public QualityReport assess(SpecView spec, List<DecisionView> decisions, int areasDone) {
-        List<QualityReport.Check> checks = List.of(testability(spec), clarity(spec), coverage(spec, decisions),
-                openPoints(decisions), edgeCases(areasDone), sources(spec));
+        List<QualityReport.Check> checks = List.of(completeness(spec), testability(spec), clarity(spec), coverage(spec, decisions),
+                openPoints(decisions), edgeCases(areasDone), sources(spec), dependencies(spec), assumptions(spec));
         String overall = checks.stream().map(QualityReport.Check::level)
                 .max(Comparator.comparingInt(l -> List.of("GREEN", "YELLOW", "RED").indexOf(l))).orElse("GREEN");
         return new QualityReport(overall, checks);
+    }
+
+    private QualityReport.Check completeness(SpecView spec) {
+        if (spec.requirements().isEmpty())
+            return check("COMPLETENESS", "Vollständigkeit", "RED",
+                    "Die Spec enthält noch keine Anforderungen.", null);
+        List<String> missing = new ArrayList<>();
+        if (blank(spec.why())) missing.add("Warum");
+        if (blank(spec.what())) missing.add("Was");
+        if (!missing.isEmpty())
+            return check("COMPLETENESS", "Vollständigkeit", "YELLOW",
+                    "Projektkontext fehlt für: " + String.join(" und ", missing) + ".", null);
+        return check("COMPLETENESS", "Vollständigkeit", "GREEN",
+                "Projektkontext und mindestens eine Anforderung sind vorhanden.", null);
     }
 
     private QualityReport.Check sources(SpecView spec) {
@@ -82,6 +98,29 @@ public class SpecQualityService {
     private QualityReport.Check edgeCases(int areasDone) {
         String level = areasDone >= 6 ? "GREEN" : areasDone >= 4 ? "YELLOW" : "RED";
         return check("EDGE_CASES", "Randfälle", level, areasDone + " von 6 Prüfbereichen abgeschlossen.", null);
+    }
+
+    private QualityReport.Check dependencies(SpecView spec) {
+        Set<String> keys = new HashSet<>();
+        spec.requirements().forEach(r -> { if (r.requirementKey() != null) keys.add(r.requirementKey()); });
+        for (var r : spec.requirements()) {
+            for (String dep : r.dependsOn()) {
+                if (dep != null && dep.equals(r.requirementKey()))
+                    return check("DEPENDENCIES", "Abhängigkeiten", "RED",
+                            "„" + r.title() + "“ hängt von sich selbst ab.", r.id());
+                if (dep == null || !keys.contains(dep))
+                    return check("DEPENDENCIES", "Abhängigkeiten", "RED",
+                            "„" + r.title() + "“ hängt von „" + dep + "“ ab, das in dieser Spec nicht existiert.", r.id());
+            }
+        }
+        return check("DEPENDENCIES", "Abhängigkeiten", "GREEN", "Alle Abhängigkeiten zeigen auf vorhandene Anforderungen.", null);
+    }
+
+    private QualityReport.Check assumptions(SpecView spec) {
+        long weak = spec.assumptions().stream().filter(a -> blank(a) || a.strip().length() < MIN_ASSUMPTION_LENGTH).count();
+        if (weak == 0) return check("ASSUMPTIONS", "Annahmen", "GREEN", "Alle Annahmen sind ausformuliert.", null);
+        return check("ASSUMPTIONS", "Annahmen", "YELLOW",
+                weak + " Annahme(n) zu knapp formuliert, um sie fachlich zu prüfen.", null);
     }
 
     private static QualityReport.Check check(String code, String label, String level, String reason, UUID anchor) {

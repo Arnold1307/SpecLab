@@ -88,7 +88,12 @@ class AuditControllerIntegrationTest {
     void filtersExportsAndDetectsTamperingAtExactSequence() throws Exception {
         var entry = audit.recordEvent("system", ActorKind.SYSTEM, null, "TEST_EXPORT", "SYSTEM", "test", Map.of());
         mvc.perform(get("/api/audit?action=TEST_EXPORT&from=2000-01-01T00:00:00Z").with(AsPersona.as("lena")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].seq").value(entry.getSeq()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].seq").value(entry.getSeq()))
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.totalPages").isNumber())
+                .andExpect(jsonPath("$.pageable").doesNotExist())
+                .andExpect(jsonPath("$.sort").doesNotExist());
         mvc.perform(get("/api/audit/export/csv?action=TEST_EXPORT").with(user("auditor").roles("AUDITOR")))
                 .andExpect(status().isOk()).andExpect(header().string("Content-Disposition", "attachment; filename=\"audit-log.csv\""))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("TEST_EXPORT")));

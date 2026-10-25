@@ -10,7 +10,7 @@ Use the project agents in `.claude/agents/` for spec design, bounded backend and
 
 **SpecLab** is a full-stack web application for managing software specifications with AI-powered features. The architecture uses Spring Modulith (modular monolith) for the backend and React/Vite for the frontend.
 
-- **Backend**: Spring Boot 4.1.1 + Java 21, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
+- **Backend**: Spring Boot 4.1.2 + Java 21, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Container**: Docker Compose (PostgreSQL, backend, Nginx frontend as the only public entry point on port 8081)
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify`, frontend lint/build/test, Playwright e2e against the built frontend (`vite preview`, API-mocked), Docker build checks
@@ -141,7 +141,7 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **Flyway migrations** — two locations:
   - `db/migration/` — schema only, runs everywhere: `V1__schema.sql`, `V3__stufe2.sql`, `V4__create_workflow_tables.sql`, `V6__identity.sql` (accounts + Spring Session tables)
   - Test fixtures are not part of the application: `backend/src/test/resources/db/fixtures/` (`V2__seed.sql`, `V5__workflow_seed.sql`), added to the Flyway locations of the test suite in `backend/pom.xml`
-  - Version numbers are shared across all locations — the next migration is `V24__...`
+  - Version numbers are shared across all locations — the next migration is `V25__...`
 - **Spring Data JPA** — ORM with `@Entity` models in `domain/` packages
 
 ## AI Integration
@@ -195,7 +195,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ### Modifying database schema
 
-1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V24`)
+1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V25`)
 2. Migrations run automatically on application start
 3. Tests auto-apply migrations via Testcontainers
 
@@ -220,9 +220,9 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ## Dependencies & Versions
 
-- Java 21, Spring Boot 4.1.1, Spring Modulith 2.1.1
+- Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.1
 - PostgreSQL 17, Flyway 11
-- React 19, TypeScript 5.8, Vite 8.3, Tailwind CSS 4.3
+- React 19, TypeScript 5.9, Vite 8.3, Tailwind CSS 4.3
 - Spring AI 2.0.1 (Anthropic integration)
 - Spring Security + Spring Session JDBC, Spring Boot Actuator
 - Testcontainers for PostgreSQL, Playwright for e2e

@@ -1,22 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnowledgePage from './KnowledgePage';
 import * as knowledgeApi from '@/api/knowledgeApi';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: () => ({ admin: true }) }));
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ admin: true }) }));
 vi.mock('@/api/projectApi', () => ({ getProject: vi.fn(async () => ({ myRoles: ['PROJECT_ADMIN'] })) }));
 
-vi.mock('@/app/ProjectProvider', () => ({
-  useProject: () => ({
-    activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
-  }),
+// Mutable so a test can switch the active project and rerender the page.
+const projectState = vi.hoisted(() => ({
+  project: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
+}));
+vi.mock('@/app/projectContext', () => ({
+  useProject: () => ({ activeProject: projectState.project }),
 }));
 
 function Providers({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Stable across rerenders, so the test wrapper does not recreate the query cache.
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>{children}</MemoryRouter>
@@ -27,6 +30,7 @@ function Providers({ children }: { children: ReactNode }) {
 describe('KnowledgePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    projectState.project = { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' };
   });
 
   it('shows an empty state when the project has no sources', async () => {
@@ -63,6 +67,28 @@ describe('KnowledgePage', () => {
       expect(screen.getByText(/GLOSSARY/)).toBeInTheDocument();
       expect(screen.getByText(/von lena/)).toBeInTheDocument();
     });
+  });
+
+  it('drops a late answer for the previous project after switching projects', async () => {
+    let answerProjectOne: (value: unknown) => void = () => {};
+    const slowProjectOne = new Promise((resolve) => { answerProjectOne = resolve; });
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockImplementation((projectId: string) =>
+      (projectId === 'proj-1' ? slowProjectOne : Promise.resolve([{ id: 'kb-2', title: 'Quelle Zwei', kind: 'GLOSSARY', fileName: null, sizeChars: 10, createdBy: 'lena', createdAt: '2026-10-18T10:00:00Z' }])) as never);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
+
+    const { rerender } = render(<KnowledgePage />, { wrapper: Providers });
+    projectState.project = { id: 'proj-2', key: 'OTHER', name: 'Zweitprojekt' };
+    rerender(<KnowledgePage />);
+
+    expect(await screen.findByText('Quelle Zwei')).toBeInTheDocument();
+    await act(async () => {
+      answerProjectOne([{ id: 'kb-1', title: 'Quelle Eins', kind: 'GLOSSARY', fileName: null, sizeChars: 10, createdBy: 'lena', createdAt: '2026-10-18T10:00:00Z' }]);
+      // Let the late promise chain finish before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.queryByText('Quelle Eins')).not.toBeInTheDocument();
+    expect(screen.getByText('Quelle Zwei')).toBeInTheDocument();
   });
 
   it('saves a text source with trimmed values and only when both fields are filled', async () => {

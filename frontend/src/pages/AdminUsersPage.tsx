@@ -1,5 +1,6 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useState, type FormEvent } from 'react';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 import { ApiError } from '@/api/problem';
 import { useAdminPersonas, useAdminUsers, useCreateAccount, useToggleAccountEnabled } from '@/features/admin/adminHooks';
 
@@ -35,7 +36,7 @@ function AdminUsers() {
 
       <section aria-labelledby="accounts-h" className="flex flex-col gap-2">
         <h2 id="accounts-h" className="font-semibold">Bestehende Konten</h2>
-        {users.isError && <p role="alert">{errorText(users.error)}</p>}
+        {users.isError && <ErrorNote error={users.error} onRetry={() => void users.refetch()} />}
         {toggle.isError && <p role="alert">{errorText(toggle.error)}</p>}
         <ul className="flex flex-col gap-2">
           {(users.data ?? []).map((u) => (
