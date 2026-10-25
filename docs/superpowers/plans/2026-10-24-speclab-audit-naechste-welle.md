@@ -3,6 +3,8 @@
 **Stand:** 2026-10-24  
 **Ziel:** Fachliche Qualität und Bedienbarkeit stärken, technische Risiken reduzieren und eine überprüfbare Reihenfolge für die nächste Produktwelle festlegen.
 
+> Historischer Plan vom 2026-10-24. Der aktuelle Stand, die neue Vollständigkeitsprüfung und die nächste Priorisierung stehen im [Plan vom 2026-10-25](./2026-10-25-speclab-qualitaet-und-wartung.md).
+
 ## Doing – in diesem Durchgang erledigt
 
 - [x] **Projektladen im Frontend sichtbar machen:** `ProjectProvider` zeigte Fehler von `/api/projects` nicht an. Projektumschalter zeigt jetzt einen verständlichen Fehler und eine Wiederholen-Aktion; vorhandene Projekte bleiben bei einem Refresh-Fehler nutzbar.

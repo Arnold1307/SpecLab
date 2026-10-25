@@ -8,6 +8,8 @@
 
 **Tech Stack:** Java 21, Spring Boot 4.1.1, Spring AI 2.0.1, React 19, Vite 8, Vitest 5, Tailwind 4, oxlint, Playwright.
 
+> Historischer Plan und damaliger Versionsstand vom 2026-10-24. Für den aktuellen Stand gilt der [Wartungsplan vom 2026-10-25](./2026-10-25-speclab-qualitaet-und-wartung.md).
+
 **Spec:** Kein eigenes Design-Dokument. Ist-Analyse: `docs/09-verbesserungen-und-befunde.md`.
 
 ## Global Constraints
