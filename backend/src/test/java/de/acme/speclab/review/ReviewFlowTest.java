@@ -50,7 +50,7 @@ class ReviewFlowTest {
         vid = JsonPath.read(mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}")).andExpect(status().isOk());
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true,\"overrideReason\":\"Review-Fenster mit dem Owner abgestimmt\"}")).andExpect(status().isOk());
     }
 
     private org.springframework.test.web.servlet.ResultActions vote(String who, String decision, String comment) throws Exception {
@@ -96,7 +96,7 @@ class ReviewFlowTest {
            .andExpect(jsonPath("$.previousChangeRequest.comment").value("Retry-Grenze fehlt"))
            .andExpect(jsonPath("$.previousChangeRequest.personaName").value("Tom"));
         mvc.perform(post("/api/specs/" + v2 + "/submit").with(AsPersona.as("lena"))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}")).andExpect(status().isOk());
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true,\"overrideReason\":\"Review-Fenster mit dem Owner abgestimmt\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/features/" + featureId + "/workflow").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.paused").value(false));
     }

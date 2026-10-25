@@ -55,6 +55,15 @@ public class SpecService implements Specs {
     @Transactional(readOnly = true)
     public SpecView get(UUID vid) { return view(entity(vid)); }
 
+    /** Both versions must belong to the same work item; anything else answers as not found, so no foreign data leaks. */
+    @Transactional(readOnly = true)
+    public SpecComparison compare(UUID vid, UUID otherVid) {
+        SpecVersion from = entity(vid);
+        SpecVersion to = entity(otherVid);
+        if (!from.getWorkItemId().equals(to.getWorkItemId())) throw new NotFoundException("Diese Spec-Version gibt es nicht.");
+        return SpecComparison.between(view(from), view(to));
+    }
+
     @Override
     @Transactional(readOnly = true)
     public String renderedMarkdown(UUID vid) { return SpecMarkdown.render(get(vid)); }
@@ -222,13 +231,27 @@ public class SpecService implements Specs {
 
     private static String nz(String s) { return s == null ? "" : s; }
 
-    public SpecView submit(UUID vid, boolean confirmWarnings, de.acme.speclab.persona.PersonaView who) {
+    /** Shortest justification a reviewer must give to submit a spec with open quality findings. */
+    static final int MIN_OVERRIDE_REASON_LENGTH = 10;
+
+    public SpecView submit(UUID vid, boolean confirmWarnings, String overrideReason, de.acme.speclab.persona.PersonaView who) {
         SpecVersion v = entity(vid);
         SpecVersion latest = repo.findTopByWorkItemIdOrderByVersionNoDesc(v.getWorkItemId()).orElseThrow();
         if (v.getStatus() != SpecStatus.DRAFT || !latest.getId().equals(vid))
             throw new DomainRuleViolation("Diese Version wurde bereits eingereicht.");
-        if (!"GREEN".equals(quality(vid).overall()) && !confirmWarnings)
-            throw new DomainRuleViolation("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest.");
+        QualityReport report = quality(vid);
+        if (!"GREEN".equals(report.overall())) {
+            List<QualityReport.Check> findings = report.checks().stream().filter(c -> !"GREEN".equals(c.level())).toList();
+            if (!confirmWarnings)
+                throw new DomainRuleViolation("Vor dem Einreichen klären: "
+                        + findings.stream().map(QualityReport.Check::reason).collect(Collectors.joining(" ")));
+            String reason = overrideReason == null ? "" : overrideReason.strip();
+            if (reason.length() < MIN_OVERRIDE_REASON_LENGTH)
+                throw new DomainRuleViolation("Für eine Einreichung trotz offener Befunde ist eine Begründung mit mindestens "
+                        + MIN_OVERRIDE_REASON_LENGTH + " Zeichen nötig.");
+            events.publishEvent(new de.acme.speclab.shared.events.SpecSubmittedWithFindings(vid, who.id(), reason,
+                    findings.stream().map(QualityReport.Check::code).collect(Collectors.joining(","))));
+        }
         v.submit();
         repo.save(v);
         events.publishEvent(new de.acme.speclab.shared.events.SpecSubmitted(v.getWorkItemId(), v.getId()));

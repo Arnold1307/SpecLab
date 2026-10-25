@@ -15,6 +15,6 @@ final class Dtos {
                            @NotBlank(message = "Bitte „Dann“ ausfüllen.") @Size(max = 1000, message = "Höchstens 1000 Zeichen.") String then) {}
     record TaskRequest(@NotBlank(message = "Bitte einen Text angeben.") @Size(max = 500, message = "Höchstens 500 Zeichen.") String text,
                        boolean done) {}
-    record SubmitRequest(boolean confirmWarnings) {}
+    record SubmitRequest(boolean confirmWarnings, String overrideReason) {}
     record DependencyRequest(@NotNull(message = "Bitte Abhängigkeiten angeben.") List<@NotNull(message = "Ungültige Abhängigkeit.") UUID> dependsOn) {}
 }
