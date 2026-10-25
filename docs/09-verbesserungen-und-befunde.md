@@ -9,9 +9,9 @@
 - **Aktualisiert:** Spring AI `2.0.2`, dazu kompatibler Anthropic Java Client `2.72.0`, springdoc `3.2.0`, Maven Dependency Plugin `3.11.0`, Maven Enforcer `3.6.3` und nginx `1.30.6-alpine`. Der Testlauf hat die alte SDK-Pinnung als binär inkompatibel aufgedeckt.
 - **Verifiziert:** Backend `mvn verify` erfolgreich (681 Tests); Frontend Lint und Produktionsbuild erfolgreich; Vitest 199 Tests erfolgreich; `npm audit --audit-level=high` meldet 0 Schwachstellen. Backend- und Frontend-Docker-Images bauen erfolgreich.
 
-Ergebnis eines Ist-Checks über Backend, Frontend, Betrieb und Abhängigkeiten. Die Umsetzung der Punkte, die in diesem Lauf erledigt wurden, steht im Plan [`docs/superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md`](superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md).
+Der folgende Abschnitt ist der historische Audit-Snapshot vom 2026-10-24. Für den aktuellen Status und die neueste Abnahme gelten die Zusammenfassung oben und der Umsetzungsplan vom 2026-10-25.
 
-## 1. Was in diesem Lauf geändert wurde
+## Historischer Rückblick (2026-10-24): damalige Änderungen
 
 | Bereich | Änderung | Nachweis |
 |---|---|---|
@@ -26,23 +26,23 @@ Ergebnis eines Ist-Checks über Backend, Frontend, Betrieb und Abhängigkeiten. 
 
 Verifikation (Stand Sitzung 4): Frontend `lint` ohne Warnungen, `tsc -b` und `vite build` grün, Vitest 197 Tests grün, Playwright e2e 10/10 grün. Backend `verify` grün mit 679 Tests (Sitzung 3).
 
-## 2. Abhängigkeiten: Stand und offene Majors
+## Abhängigkeiten: aktueller Stand (2026-10-25)
 
-| Komponente | Version jetzt | Neueste stabile | Bewertung |
-|---|---|---|---|
-| Java | 21 (Corretto/Temurin) | 25 LTS | Evaluieren: Spring Boot 4.1 unterstützt Java 25. Eigener Task, nicht in diesem Lauf. |
-| Spring Boot | 4.1.2 | 4.1.2 stabil | Im Audit 2026-10-24 aktualisiert. |
-| Spring AI | 2.0.1 | 2.1.0 nur RC | Nicht übernommen. |
-| Spring Modulith | 2.1.1 | — | Aktuell. |
-| Anthropic Java SDK | 2.52.0 (explizit gepinnt) | 3.3.0 | **Major offen.** Gepinnt, weil Spring AI darauf läuft. Umstellung nur mit vollem Backend-Testlauf. |
-| Flyway | 12.4 (von Boot verwaltet) | 13.11 | Major offen, folgt dem Boot-Update. |
-| PostgreSQL JDBC | 42.7.13 (von Boot verwaltet) | 42.7.14 | Kleines Update, folgt dem Boot-Update. |
-| TypeScript | 5.9.3 | 7.0.2 | **Major offen.** `openapi-typescript 7.13.0` verlangt TypeScript `^5.x`; Upgrade erst mit kompatiblem Generator. |
-| `@types/node` | 24.19 | 26.6 | Bewusst bei 24, passend zur Node-24-Runtime. |
-| React / React DOM | 19.3.1 | 19.3.1 | Aktuell. |
-| Vite / Vitest / oxlint | 8.3.5 / 5.0.5 / 1.89 | gleich | Aktuell. |
-| Node (Container) | 24 LTS | 24 LTS | Aktuell. |
-| nginx / postgres Image | 1.27 / 17 | neuere Tags vorhanden | Prüfen. Postgres-Major braucht Dump/Restore-Anleitung. |
+| Komponente | Projektstand | Entscheidung |
+|---|---|---|
+| Java | 21 | Java 25 separat mit CI, Testcontainers und Runtime-Images evaluieren. |
+| Spring Boot | 4.1.2 | Stabile Basis; Vorabversionen nicht übernehmen. |
+| Spring AI | 2.0.2 | 2.1.0-RC zum Prüftag; nächste Linie bis zum stabilen Release zurückgestellt. |
+| Spring Modulith | 2.1.1 | Beibehalten. |
+| Anthropic Java Client | 2.72.0 | Mit Spring AI 2.0.2 kompatibel; 3.x Major bleibt separat. |
+| springdoc-openapi | 3.2.0 | Aktuelle Boot-4-kompatible Linie. |
+| Flyway / PostgreSQL JDBC | Boot-verwaltet | Major-/Patchpflege über Spring-Boot-Updates. |
+| TypeScript | 5.9.3 | 7.x zurückgestellt, da `openapi-typescript` die 5.x Peer-Range verlangt. |
+| `@types/node` / Node-Container | 24.x | Passend zur Node-24-Runtime. |
+| React / React DOM | 19.3.1 | Beibehalten. |
+| Vite / Vitest / oxlint | 8.3.5 / 5.0.5 / 1.89 | Beibehalten. |
+| nginx / PostgreSQL-Image | 1.30.6-alpine / 17-alpine | nginx Stable fest gepinnt; PostgreSQL-Majorwechsel mit Backup-/Restore-Plan separat. |
+| Maven Dependency / Enforcer Plugins | 3.11.0 / 3.6.3 | Aktualisiert und im vollständigen Backend-Build geprüft. |
 
 ## 3. Befunde (priorisiert)
 

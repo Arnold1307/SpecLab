@@ -17,6 +17,7 @@ SpecLab is a full-stack web application that helps teams:
 ### Key Features
 
 - **AI-Assisted Specification Writing** — Claude API generates clarifying questions and complete spec drafts
+- **Deterministic Spec Quality Checks** — quality report flags missing requirements or purpose/scope, untestable requirements, vague wording, uncovered decisions, open points, edge-case review and source coverage before review
 - **Interactive Workshop Sessions** — AI facilitates structured discussions to resolve ambiguities
 - **Template-Based Workflow Engine** — Configurable JSON workflow templates (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) with role-based approval gates, stage timeouts, and escalations
 - **Multi-Stage Workflow** — Draft → In Review → Approval Gates → Release → Acceptance → Archive
@@ -95,16 +96,17 @@ SpecLab/
 ## Technology Stack
 
 ### Backend
-- **Framework**: Spring Boot 4.1.1
+- **Framework**: Spring Boot 4.1.2
 - **Language**: Java 21
 - **Module System**: Spring Modulith 2.1.1
 - **ORM**: Spring Data JPA + Hibernate
 - **Database**: PostgreSQL 17
-- **Migrations**: Flyway 11
-- **AI**: Spring AI 2.0.1 (Anthropic Claude integration)
+- **Migrations**: Flyway (version managed by Spring Boot)
+- **AI**: Spring AI 2.0.2 + Anthropic Java Client 2.72.0
+- **Product Version**: 0.1.1 (backend and frontend)
 - **Security**: Spring Security, Spring Session JDBC (cookie sessions, CSRF)
 - **Observability**: Spring Boot Actuator (liveness/readiness probes)
-- **Documentation**: SpringDoc OpenAPI 3.0.0
+- **Documentation**: springdoc-openapi 3.2.0
 
 ### Frontend
 - **Framework**: React 19

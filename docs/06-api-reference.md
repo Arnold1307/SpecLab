@@ -89,6 +89,8 @@ Long-running AI calls (spec generation, workshop questions) answer as **Server-S
 | `GET /api/specs/{vid}/quality` | Quality report (traffic light) |
 | `POST /api/specs/{vid}/submit` | Submit for review `{ "confirmWarnings": boolean }` |
 
+The quality report currently contains seven deterministic checks: `COMPLETENESS`, `TESTABILITY`, `CLARITY`, `COVERAGE`, `OPEN_POINTS`, `EDGE_CASES` and `SOURCES`. The overall level is the most severe check level. A spec without requirements is `RED`; a spec missing its purpose (`why`) or scope (`what`) is `YELLOW`. Submission requires `confirmWarnings: true` when the overall level is not green.
+
 All spec mutations return the updated spec.
 
 ### Review API

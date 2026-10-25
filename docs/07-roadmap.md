@@ -304,10 +304,10 @@ Target:
 
 ---
 
-## Modernisierung und Befunde (2026-10-24)
+## Modernisierung und Befunde (2026-10-25)
 
-Ist-Check mit Befunden nach Priorität und Feature-Ideen: [`09-verbesserungen-und-befunde.md`](./09-verbesserungen-und-befunde.md). Umsetzungsplan: [`superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md`](superpowers/plans/2026-10-24-speclab-modernisierung-verbesserungen.md).
+Ist-Check mit Befunden nach Priorität und Feature-Ideen: [`09-verbesserungen-und-befunde.md`](./09-verbesserungen-und-befunde.md). Aktueller Umsetzungsplan für Version 0.1.1: [`superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md`](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md).
 
-Erledigt: Login-Sperre (pro Client-IP und Benutzername), Auto-Approve standardmäßig aus. Offen aus dem Check: Major-Updates (TypeScript 7, Anthropic SDK 3, Flyway 13 mit Boot-Update, Java 25 Evaluation).
+Erledigt: verteilte Login-Sperre, Auto-Approve standardmäßig aus, Fehler-/Retry-Zustand beim Projektladen und erste deterministische Spec-Vollständigkeitsprüfung. Nächste Produktwelle: Abhängigkeiten von Anforderungen bewerten, Versions-Diff für Specs, projektberechtigte Volltextsuche, konsistente Lade-/Fehlerzustände und Barrierefreiheit. Major-Updates (TypeScript 7, Anthropic SDK 3, Flyway 13 mit Boot-Update, Java 25/PostgreSQL 18) bleiben separate Kompatibilitätsarbeiten.
 
-Last Updated: 2026-10-24
+Last Updated: 2026-10-25
