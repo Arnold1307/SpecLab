@@ -6,6 +6,7 @@ export interface ProjectContextValue {
   activeProject: ProjectView | null;
   setActiveProjectId: (id: string) => void;
   loading: boolean;
+  error: string | null;
   refreshProjects: () => Promise<void>;
 }
 

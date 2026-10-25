@@ -10,6 +10,7 @@ describe('ProjectSwitcher', () => {
       activeProject: null,
       setActiveProjectId: vi.fn(),
       loading: true,
+      error: null,
       refreshProjects: vi.fn(),
     });
 
@@ -51,6 +52,7 @@ describe('ProjectSwitcher', () => {
       },
       setActiveProjectId,
       loading: false,
+      error: null,
       refreshProjects: vi.fn(),
     });
 
