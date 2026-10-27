@@ -39,23 +39,28 @@ class FactorySpecExportServiceTest {
     private final WorkItems workItems = mock(WorkItems.class);
     private final WorkshopDecisions decisions = mock(WorkshopDecisions.class);
     private final KnowledgeContext knowledge = mock(KnowledgeContext.class);
+    private final TicketPlanService ticketPlans = mock(TicketPlanService.class);
     private final FactorySpecValidator validator = mock(FactorySpecValidator.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final FactorySpecExportService service = new FactorySpecExportService(
-            access, workItems, decisions, knowledge, new FactorySpecMapper(), validator, events);
+            access, workItems, decisions, knowledge, new FactorySpecMapper(), new FactorySpecMarkdownRenderer(),
+            ticketPlans, validator, events);
     private final ApiClientContext client = new ApiClientContext(UUID.randomUUID(), projectId, "tom");
     private SpecVersion version;
 
     @BeforeEach
     void defaults() {
         version = new SpecVersion(workItemId, 2);
-        version.addRequirement("cap", "Login sperren", "Nach drei Fehlversuchen sperren.", List.of("Ticket-42"));
+        var requirement = version.addRequirement("cap", "Login sperren", "Nach drei Fehlversuchen sperren.", List.of("Ticket-42"));
+        requirement.addScenario("Sperren nach Fehlversuchen", "drei Fehlversuche vorliegen", "ein weiterer Versuch erfolgt",
+                "das Konto gesperrt", "MANUAL", List.of());
         version.approve();
         when(access.check(any(), any())).thenReturn(version);
         when(workItems.getById(workItemId)).thenReturn(new WorkItemView(workItemId, projectId, "PROJ-7", null, null, null,
                 "Titel", null, null, null, null, null, null, null, null, null));
         when(decisions.decisionsFor(workItemId)).thenReturn(List.of());
         when(knowledge.acceptedOfKinds(any(), anySet())).thenReturn(List.of());
+        when(ticketPlans.preview(version.getId())).thenReturn(new TicketPlan(version.getId(), List.of()));
     }
 
     @Test
@@ -64,7 +69,8 @@ class FactorySpecExportServiceTest {
 
         Delivered result = (Delivered) service.export(version.getId(), client);
 
-        assertThat(result.json()).contains("\"format\":\"factory-spec/v1\"").contains("Login sperren");
+        assertThat(result.markdown()).contains("format: factory-spec/v1", "ref: 'PROJ-7'", "title: 'Titel'",
+                "## Ziel", "### AK-1", "Login sperren");
         assertThat(result.sha256()).startsWith("sha256:").hasSize("sha256:".length() + 64);
         verify(events).publishEvent(new FactorySpecExported(version.getId(), "tom", result.sha256()));
     }

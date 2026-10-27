@@ -3,12 +3,11 @@ package de.acme.speclab.spec.application;
 import java.util.List;
 
 /**
- * Prüft ein Paket im Format factory-spec/v1 vor der Auslieferung. Die Implementierung hängt von der Form des
- * Pontix-Validators ab (Design, offene Frage 1). Ohne Implementierung gilt fail closed: es wird nichts ausgeliefert.
+ * Prüft ein Markdown-Dokument im Format factory-spec/v1 vor der Auslieferung.
  */
 public interface FactorySpecValidator {
 
-    ValidationOutcome validate(String json);
+    ValidationOutcome validate(String markdown);
 
     sealed interface ValidationOutcome permits Valid, Invalid, Unavailable {}
 

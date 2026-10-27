@@ -12,6 +12,7 @@ import de.acme.speclab.spec.application.FactorySpecValidator.Unavailable;
 import de.acme.speclab.spec.application.FactorySpecValidator.Valid;
 import de.acme.speclab.spec.application.FactorySpecValidator.ValidationOutcome;
 import de.acme.speclab.spec.application.SpecPackageRenderer.DecisionEntry;
+import de.acme.speclab.spec.domain.SpecStatus;
 import de.acme.speclab.spec.domain.SpecVersion;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +25,6 @@ import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Baut und prüft das Übergabepaket factory-spec/v1. Die Zugriffsregeln kommen aus {@link SpecExportAccess}, damit
@@ -37,27 +37,29 @@ import tools.jackson.databind.json.JsonMapper;
 public class FactorySpecExportService {
 
     private static final Set<String> KNOWLEDGE_KINDS = Set.of("GLOSSARY", "STANDARD");
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     private final SpecExportAccess access;
     private final WorkItems workItems;
     private final WorkshopDecisions decisions;
     private final KnowledgeContext knowledge;
     private final FactorySpecMapper mapper;
+    private final FactorySpecMarkdownRenderer markdownRenderer;
+    private final TicketPlanService ticketPlans;
     private final FactorySpecValidator validator;
     private final ApplicationEventPublisher events;
 
     public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
                                     KnowledgeContext knowledge, FactorySpecMapper mapper,
+                                    FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
                                     FactorySpecValidator validator, ApplicationEventPublisher events) {
         this.access = access; this.workItems = workItems; this.decisions = decisions;
-        this.knowledge = knowledge; this.mapper = mapper; this.validator = validator; this.events = events;
+        this.knowledge = knowledge; this.mapper = mapper; this.markdownRenderer = markdownRenderer;
+        this.ticketPlans = ticketPlans; this.validator = validator; this.events = events;
     }
 
     /** Ergebnis eines Exports: genau eines der drei Fälle. Zugriffsfehler werden als Exception geworfen. */
     public sealed interface Result permits Delivered, Rejected, NotConfigured {}
 
-    public record Delivered(String json, String sha256) implements Result {}
+    public record Delivered(String markdown, String sha256) implements Result {}
 
     public record Rejected(List<Problem> errors) implements Result {}
 
@@ -81,13 +83,17 @@ public class FactorySpecExportService {
                 .map(d -> new DecisionEntry(d.topic(), d.status(), d.text())).toList();
         List<KnowledgeContext.AcceptedEntry> knowledgeEntries =
                 knowledge.acceptedOfKinds(item.projectId(), KNOWLEDGE_KINDS);
-        String json = serialize(mapper.map(item.key(), v, decisionEntries, knowledgeEntries));
+        List<PlanItem> plan = v.getStatus() == SpecStatus.APPROVED
+                ? ticketPlans.preview(v.getId()).items()
+                : List.of();
+        String markdown = markdownRenderer.render(mapper.map(item.key(), item.title(), v, decisionEntries,
+                knowledgeEntries, plan));
 
-        ValidationOutcome outcome = validator.validate(json);
+        ValidationOutcome outcome = validator.validate(markdown);
         if (outcome instanceof Valid) {
-            String hash = sha256(json);
+            String hash = sha256(markdown);
             events.publishEvent(new FactorySpecExported(v.getId(), actor, hash));
-            return new Delivered(json, hash);
+            return new Delivered(markdown, hash);
         }
         if (outcome instanceof Invalid invalid) {
             events.publishEvent(new FactorySpecExportRejected(v.getId(), actor, "INVALID",
@@ -99,13 +105,9 @@ public class FactorySpecExportService {
         return new NotConfigured(unavailable.reason());
     }
 
-    static String serialize(FactorySpecDocument doc) {
-        return JSON.writeValueAsString(doc);
-    }
-
-    static String sha256(String json) {
+    static String sha256(String markdown) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(markdown.getBytes(StandardCharsets.UTF_8));
             return "sha256:" + HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 ist in jeder Java-Laufzeit verfügbar", e);

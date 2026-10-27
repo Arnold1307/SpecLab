@@ -30,8 +30,8 @@ describe('SpecHandoff – factory-spec/v1', () => {
   });
 
   it('shows the checksum after a valid package was delivered', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"format":"factory-spec/v1"}', {
-      status: 200, headers: { 'Content-Type': 'application/json', 'X-Factory-Spec-Hash': HASH },
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('---\nformat: factory-spec/v1\n---\n', {
+      status: 200, headers: { 'Content-Type': 'text/markdown', 'X-Factory-Spec-Hash': HASH },
     })));
     mount(true);
     await userEvent.click(screen.getByRole('button', { name: 'Paket erzeugen' }));

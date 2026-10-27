@@ -63,4 +63,4 @@ Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE
 - [`docs/README.md`](docs/README.md) – Einstieg; Überblick, Architektur, Datenbank, Entwicklung, Codequalität, API, Roadmap, Betrieb, Befunde
 - [`docs/01.1_SDD_Spec_Driven_v10.md`](docs/01.1_SDD_Spec_Driven_v10.md) – der Spec-Driven-Development-Ansatz
 - `CLAUDE.md` – Regeln und Befehle für Coding-Agenten
-- `TODO.md` – offene Punkte aus der SDLC-Projektübersicht; der `factory-spec/v1`-Export ist umgesetzt, die offizielle Schema-/Validator-Anbindung und Zielsystemprüfung sind noch offen
+- `TODO.md` – offene Punkte aus der SDLC-Projektübersicht; der Markdown-Export `factory-spec/v1` ist umgesetzt, Ticket-Plan-Übernahme und Importprüfung mit den Zielsystemen sind noch offen
