@@ -15,7 +15,7 @@
 - [x] Backend- und Frontend-Container erfolgreich gebaut.
 - [x] Frontend Lint, Produktionsbuild und Vitest erfolgreich (53 Dateien, 199 Tests).
 - [x] `npm audit --audit-level=high`: keine Schwachstellen.
-- [ ] Findings und Versionsentscheidungen in `docs/09-verbesserungen-und-befunde.md` konsolidieren.
+- [x] Findings und Versionsentscheidungen in `docs/09-verbesserungen-und-befunde.md` konsolidieren.
 
 ## Fachliche und technische Verbesserungen – nächste Reihenfolge
 
