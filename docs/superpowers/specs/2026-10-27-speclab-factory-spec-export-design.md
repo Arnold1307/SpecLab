@@ -2,7 +2,6 @@
 
 **Datum:** 2026-10-27 · **Status:** umgesetzt mit Abweichungen; offizielle Schema- und Zielsystem-Integration offen
 **Übergeordnet:** [SDLC-Workflow Welle 5 – Spec-Übergabe](2026-10-20-speclab-sdlc-welle5-uebergabe-design.md), Abschnitt 4.2
-**Plan:** [2026-10-27-speclab-naechste-schritte.md](../plans/2026-10-27-speclab-naechste-schritte.md), Phase 1
 **Quelle der Priorität:** `TODO.md` (Projektübersicht Kapitel 8 und 9)
 
 Entscheidungen, die ich selbst getroffen habe, sind mit **(meine Wahl)** markiert. Der gemeinsame Vertrag ist Markdown mit YAML-Frontmatter; Referenzen sind Pontix `docs/superpowers/specs/2026-10-15-factory-anbindung-design.md` und Flightdeck `docs/factory/specs/2026-10-15-factory-conventions-spec-format-design.md`. Ein JSON-Schema gibt es dafür nicht.
