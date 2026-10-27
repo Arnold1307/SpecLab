@@ -139,7 +139,7 @@ Aus dem Ist-Stand und der Roadmap abgeleitet. Geordnet nach Nutzen für Fachbere
 - Mockito-Warnung behoben: Surefire lädt den Mockito-Agenten explizit; `mvn verify` mit 679 Tests erfolgreich.
 - ~~**Login-Rate-Limit läuft pro Backend-Prozess**~~ **behoben in Sitzung 7:** PostgreSQL-Upsert teilt Zähler atomar zwischen Instanzen; Cleanup entfernt abgelaufene Einträge.
 - Playwright mocked weiterhin API-Endpunkte; ergänzend besteht jetzt ein echter Compose-Smoke. Maven-CVE-Prüfung läuft separat.
-- **Plan:** Doing und nächste fachliche/technische Wellen mit Abnahmekriterien stehen in [`2026-10-24-speclab-audit-naechste-welle.md`](superpowers/plans/2026-10-24-speclab-audit-naechste-welle.md).
+- **Plan:** Doing und nächste fachliche/technische Wellen mit Abnahmekriterien stehen im [aktuellen Wartungsplan](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md).
 
 ## Nachtrag 2026-10-24: aktuelle Findings und CI-Gates
 
@@ -147,4 +147,4 @@ Aus dem Ist-Stand und der Roadmap abgeleitet. Geordnet nach Nutzen für Fachbere
 - Dependabot aktualisiert npm, Maven, Docker und Actions wöchentlich; `npm audit --audit-level=high` und Trivy für Maven-Abhängigkeiten (High/Critical) laufen in getrennten CI-Jobs.
 - OWASP Dependency-Check war im Erstlauf ohne NVD-Key durch HTTP 429 nicht belastbar ausführbar. Der Backend-CI-Gate verwendet deshalb Trivy mit der GitHub Advisory Database für Maven; Details im Plan und in `docs/08-operations.md`.
 - Mockito wird beim Testlauf explizit als Java-Agent geladen; Backend `mvn verify` besteht mit 679 Tests.
-- Die priorisierten Produktideen stehen im Umsetzungsplan unter `docs/superpowers/plans/2026-10-24-speclab-audit-naechste-welle.md`.
+- Die priorisierten Produktideen stehen im [aktuellen Wartungsplan](superpowers/plans/2026-10-25-speclab-qualitaet-und-wartung.md).
