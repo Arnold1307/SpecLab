@@ -63,16 +63,25 @@ public class FactorySpecExportService {
 
     public record NotConfigured(String reason) implements Result {}
 
+    /** Export für ein API-Token. Die Zugriffsregeln prüft {@link SpecExportAccess#check}. */
     @Transactional
     public Result export(UUID specVersionId, ApiClientContext client) {
-        SpecVersion v = access.check(specVersionId, client);
+        return deliver(access.check(specVersionId, client), client.creatorPersonaId());
+    }
+
+    /** Export für die angemeldete Person in der Oberfläche. Der Aufrufer prüft die Leseberechtigung. */
+    @Transactional
+    public Result exportForSession(UUID specVersionId, String personaId) {
+        return deliver(access.checkSession(specVersionId), personaId);
+    }
+
+    private Result deliver(SpecVersion v, String actor) {
         WorkItemView item = workItems.getById(v.getWorkItemId());
         List<DecisionEntry> decisionEntries = decisions.decisionsFor(v.getWorkItemId()).stream()
                 .map(d -> new DecisionEntry(d.topic(), d.status(), d.text())).toList();
         List<KnowledgeContext.AcceptedEntry> knowledgeEntries =
                 knowledge.acceptedOfKinds(item.projectId(), KNOWLEDGE_KINDS);
         String json = serialize(mapper.map(item.key(), v, decisionEntries, knowledgeEntries));
-        String actor = client.creatorPersonaId();
 
         ValidationOutcome outcome = validator.validate(json);
         if (outcome instanceof Valid) {

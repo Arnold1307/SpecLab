@@ -50,6 +50,18 @@ public class SpecExportAccess {
         return v;
     }
 
+    /**
+     * Sitzungszugriff für die Oberfläche. Die Leseberechtigung auf die Work Item prüft der Aufrufer, wie beim
+     * ZIP-Export. Hier zählt nur, dass die Version übergabefähig ist.
+     */
+    public SpecVersion checkSession(UUID specVersionId) {
+        SpecVersion v = versions.findById(specVersionId).orElseThrow(() -> new NotFoundException(NOT_FOUND));
+        if (!exportable(v)) {
+            throw new NotFoundException(NOT_FOUND);
+        }
+        return v;
+    }
+
     /** Alle exportierbaren Versionen des Token-Projekts; leer, wenn der Ersteller keine Export-Rolle hat. */
     public List<SpecVersion> exportable(ApiClientContext client) {
         if (client == null || client.projectId() == null || !exportingRole(client)) {

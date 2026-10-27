@@ -1,6 +1,7 @@
 package de.acme.speclab.spec.api;
 
 import de.acme.speclab.integration.RepoFile;
+import de.acme.speclab.shared.ApiClientContext;
 import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.application.SpecComparison;
 import de.acme.speclab.persona.CurrentPersona;
@@ -31,14 +32,16 @@ class SpecController {
     private final WorkItemAccess access;
     private final TicketPlanService tickets;
     private final TicketCreationService ticketCreation;
+    private final FactorySpecExportService factorySpec;
 
     SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
                    WorkItemAccess access,
                    de.acme.speclab.ai.ModelChoices modelChoices,
-                   TicketPlanService tickets, TicketCreationService ticketCreation) {
+                   TicketPlanService tickets, TicketCreationService ticketCreation,
+                   FactorySpecExportService factorySpec) {
         this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.access = access;
         this.modelChoices = modelChoices; this.tickets = tickets;
-        this.ticketCreation = ticketCreation;
+        this.ticketCreation = ticketCreation; this.factorySpec = factorySpec;
     }
 
     record TicketConfirmRequest(boolean confirm) {}
@@ -113,6 +116,20 @@ class SpecController {
         SpecView spec = specs.get(vid);
         requireApproved(spec);
         return new SpecHandoff(vid, spec.versionNo(), spec.workItemKey(), specs.renderedMarkdown(vid), specs.files(vid));
+    }
+
+    /**
+     * Übergabepaket factory-spec/v1 für die Oberfläche (Sitzung). Lesezugriff wie beim ZIP-Export.
+     * API-Token nutzen den Export unter /api/export/specs/{vid}/factory-spec mit Scope spec:export.
+     */
+    @GetMapping("/api/specs/{vid}/factory-spec")
+    ResponseEntity<?> factorySpec(@PathVariable UUID vid) {
+        if (ApiClientContext.current().isPresent()) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "API-Token nutzen /api/export/specs/{vid}/factory-spec.");
+        }
+        read(vid);
+        return FactorySpecResponses.of(vid, factorySpec.exportForSession(vid, persona.get().id()));
     }
 
     @GetMapping("/api/specs/{vid}/export")
