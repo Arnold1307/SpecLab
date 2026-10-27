@@ -138,3 +138,9 @@ Abweichungen vom Entwurf, jeweils begründet:
 - **Golden-File-Test entfällt.** Stattdessen prüft `FactorySpecExportServiceTest.sameVersionGivesSameHash`, dass dieselbe Version immer denselben Hash ergibt.
 - **Ablehnungen werden als Ergebnis zurückgegeben, nicht als Exception.** So bleibt die Audit-Zeile erhalten, auch wenn die Antwort ein Fehler ist.
 - **Das Paketmodell ist ein SpecLab-Entwurf.** Das offizielle Schema liegt nicht im Repo (offene Frage 2). Der Validator muss es bestätigen.
+
+### Nachtrag: Schritte 6 und 7
+
+- **Standard-Validator ist die Strukturprüfung (`StructuralFactorySpecValidator`).** Sie prüft Pflichtfelder, Status `APPROVED`/`SUPERSEDED`, eindeutige Anforderungsschlüssel, Szenarien und Abhängigkeiten auf existierende Anforderungen. Sie ist keine offizielle Schemaprüfung. Der Pontix-Validator kann das Bean später ersetzen (Frage 1 ist als optional eingestuft). `UnconfiguredFactorySpecValidator` ist entfallen, weil nichts mehr darauf verweist. Das `503` bleibt für künftige Validatoren erhalten, die „nicht verfügbar“ melden.
+- **Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec` für die Oberfläche.** Er nutzt dieselbe Leseberechtigung wie der ZIP-Export. Freigegebene und veröffentlichte Versionen werden geliefert, andere wie bisher mit 404. API-Token werden hier abgewiesen (403), damit die DEV/QA-Regel des Token-Pfads nicht umgangen wird. Damit ist Frage 4 für den Browser beantwortet: derselbe Kreis wie beim ZIP-Export.
+- **Frontend:** `SpecHandoff` zeigt bei freigegebenen Versionen den Knopf „Paket erzeugen“. Erfolg zeigt die Prüfsumme, 422 die Fehlerliste mit Pfaden, 503 die Meldung. Ein Download erfolgt nur bei Erfolg.

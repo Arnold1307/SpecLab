@@ -141,7 +141,7 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **Flyway migrations** — two locations:
   - `db/migration/` — schema only, runs everywhere: `V1__schema.sql`, `V3__stufe2.sql`, `V4__create_workflow_tables.sql`, `V6__identity.sql` (accounts + Spring Session tables)
   - Test fixtures are not part of the application: `backend/src/test/resources/db/fixtures/` (`V2__seed.sql`, `V5__workflow_seed.sql`), added to the Flyway locations of the test suite in `backend/pom.xml`
-  - Version numbers are shared across all locations — the next migration is `V25__...`
+  - Version numbers are shared across all locations — the next migration is `V26__...` (latest: `V25__fulltext_search.sql`)
 - **Spring Data JPA** — ORM with `@Entity` models in `domain/` packages
 
 ## AI Integration
@@ -237,3 +237,4 @@ The application integrates Anthropic's Claude API via Spring AI:
 - Unsafe requests need the CSRF header `X-XSRF-TOKEN` (value of the `XSRF-TOKEN` cookie); the frontend `apiFetch` client handles this
 - Implementation plans and design specs live in `docs/superpowers/plans/` and `docs/superpowers/specs/`
 - OpenAPI/Swagger docs are auto-generated; update `@Operation` and `@Parameter` annotations for custom documentation
+- Open items from the SDLC project overview are in `TODO.md`. Top priority across projects: export the handover package in the `factory-spec/v1` format, validated by the Pontix `FactorySpecValidator`, so Flightdeck and ACTOR can import it
