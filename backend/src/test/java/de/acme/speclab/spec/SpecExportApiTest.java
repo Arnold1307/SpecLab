@@ -69,19 +69,20 @@ class SpecExportApiTest {
         long before = auditCount("SPEC_EXPORTED_FACTORY");
         mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
                 .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(org.springframework.http.MediaType.parseMediaType("text/markdown")))
                 .andExpect(header().string("X-Factory-Spec-Hash", org.hamcrest.Matchers.startsWith("sha256:")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\"")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("format: factory-spec/v1")));
         assertThat(auditCount("SPEC_EXPORTED_FACTORY")).isEqualTo(before + 1);
     }
 
     @Test
     void invalidFactorySpecIsRejectedWithErrorsAndNoPackage() throws Exception {
         when(validator.validate(anyString()))
-                .thenReturn(new Invalid(List.of(new Problem("/requirements/0/title", "fehlt"))));
+                .thenReturn(new Invalid(List.of(new Problem("/acceptanceCriteria/0/given", "fehlt"))));
         mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/requirements/0/title")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\""))));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/acceptanceCriteria/0/given")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("format: factory-spec/v1"))));
     }
 
     @Test
@@ -89,7 +90,7 @@ class SpecExportApiTest {
         when(validator.validate(anyString())).thenReturn(new Unavailable("nicht eingerichtet"));
         mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\""))));
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("format: factory-spec/v1"))));
     }
 
     @Test

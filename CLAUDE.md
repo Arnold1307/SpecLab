@@ -237,4 +237,4 @@ The application integrates Anthropic's Claude API via Spring AI:
 - Unsafe requests need the CSRF header `X-XSRF-TOKEN` (value of the `XSRF-TOKEN` cookie); the frontend `apiFetch` client handles this
 - Implementation plans and design specs live in `docs/superpowers/plans/` and `docs/superpowers/specs/`
 - OpenAPI/Swagger docs are auto-generated; update `@Operation` and `@Parameter` annotations for custom documentation
-- Open items from the SDLC project overview are in `TODO.md`. The `factory-spec/v1` JSON export and SpecLab structural validation are implemented. The official Pontix schema/validator integration, ticket-plan inclusion, and import checks in Flightdeck and ACTOR remain open.
+- Open items from the SDLC project overview are in `TODO.md`. The shared Markdown `factory-spec/v1` export and structural validation are implemented. Flightdeck imports only goal, non-goals, and acceptance criteria; ticket-plan persistence and ACTOR import checks remain open.

@@ -7,8 +7,8 @@ import org.springframework.context.annotation.Configuration;
 class FactorySpecValidatorConfig {
 
     /**
-     * Standard ist die Strukturprüfung. Die Anbindung des Pontix-Validators ersetzt dieses Bean später, ohne dass
-     * der Export geändert werden muss.
+     * Die Strukturprüfung folgt den aktuellen Pontix- und Flightdeck-v1-Regeln. Ein gemeinsames Validator-Artefakt
+     * kann später dieses Bean ersetzen, ohne den Exportpfad zu ändern.
      */
     @Bean
     FactorySpecValidator factorySpecValidator() {

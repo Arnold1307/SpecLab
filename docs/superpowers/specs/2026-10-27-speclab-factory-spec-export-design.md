@@ -5,18 +5,18 @@
 **Plan:** [2026-10-27-speclab-naechste-schritte.md](../plans/2026-10-27-speclab-naechste-schritte.md), Phase 1
 **Quelle der Priorität:** `TODO.md` (Projektübersicht Kapitel 8 und 9)
 
-Entscheidungen, die ich selbst getroffen habe, sind mit **(meine Wahl)** markiert. Annahmen stehen in Abschnitt 8, offene Fragen in Abschnitt 9. Das Format `factory-spec/v1` selbst ist in diesem Repo **nicht** definiert; dieses Dokument legt kein Schema fest.
+Entscheidungen, die ich selbst getroffen habe, sind mit **(meine Wahl)** markiert. Der gemeinsame Vertrag ist Markdown mit YAML-Frontmatter; Referenzen sind Pontix `docs/superpowers/specs/2026-10-15-factory-anbindung-design.md` und Flightdeck `docs/factory/specs/2026-10-15-factory-conventions-spec-format-design.md`. Ein JSON-Schema gibt es dafür nicht.
 
 ## 1. Intention
 
-Eine freigegebene Spec-Version soll als Übergabepaket im Format `factory-spec/v1` vorliegen. SpecLab exportiert inzwischen ein JSON-Paket in diesem Format und prüft dessen interne Struktur. Die Kompatibilität mit dem offiziellen Pontix-Schema sowie der Import in Flightdeck und ACTOR sind noch nicht bestätigt. Zusätzlich gibt es Markdown (`/api/export/specs/{vid}`), ZIP (`/api/specs/{vid}/export`) und MCP-Lesezugriff.
+Eine freigegebene Spec-Version soll als Übergabepaket im gemeinsamen Markdown-Format `factory-spec/v1` vorliegen. SpecLab exportiert inzwischen YAML-Frontmatter sowie Ziel, Nicht-Ziele, Akzeptanzkriterien und Hintergrund. Die Strukturprüfung folgt den vorhandenen Regeln aus Pontix und dem Flightdeck-Parser. Der reale Import wurde noch nicht ausgeführt.
 
-Nutzen: Ein Dev oder QA exportiert eine Version einmal, und das Ziel-Werkzeug übernimmt Anforderungen, Szenarien und Ticket-Plan ohne Handarbeit.
+Nutzen: Ein Dev oder QA exportiert eine Version einmal. Flightdeck kann Ziel, Nicht-Ziele und Akzeptanzkriterien als Spec-Entwurf übernehmen. Weitere SpecLab-Details und der Ticket-Plan stehen im Hintergrundabschnitt; Flightdecks aktueller Import übernimmt diesen Abschnitt nicht in seine Spec-Daten.
 
 ## 2. Ziele
 
-1. `GET /api/export/specs/{vid}/factory-spec` liefert das Paket für eine **freigegebene** Spec-Version als JSON im Format `factory-spec/v1`.
-2. Vor der Auslieferung prüft die SpecLab-Strukturprüfung das Paket. Ist es ungültig, kommt kein Paket heraus, sondern die Fehlerliste. Das ersetzt keine Prüfung gegen das offizielle Pontix-Schema.
+1. `GET /api/export/specs/{vid}/factory-spec` liefert das Paket für eine **freigegebene** Spec-Version als Markdown im Format `factory-spec/v1`.
+2. Vor der Auslieferung prüft die SpecLab-Strukturprüfung Frontmatter, Pflichtabschnitte, Kriterien und Feldlängen. Ist das Dokument ungültig, wird es nicht ausgeliefert.
 3. Inhalt und Zugriffsregeln stammen aus **demselben Dienst** wie Markdown und MCP (`SpecExportService`, `SpecExportAccess`). Die drei Wege dürfen sich inhaltlich nicht auseinanderentwickeln.
 4. Jeder erfolgreiche Export wird im Audit-Log festgehalten (ohne Paketinhalt, nur Version und Hash).
 5. Im Frontend gibt es einen Export-Knopf am `SpecHandoff` mit sichtbarer Validierungsfehlerliste und Prüfsumme.
@@ -24,7 +24,7 @@ Nutzen: Ein Dev oder QA exportiert eine Version einmal, und das Ziel-Werkzeug ü
 ## 3. Nicht-Ziele
 
 - Kein Schreibzugriff auf Flightdeck, ACTOR oder Jira. Das Paket wird abgeholt, nicht gepusht.
-- Kein eigener Ticket-Export aus dem Ticket-Plan in ein anderes Format. Der Ticket-Plan wird Teil des Pakets, falls das Schema ihn vorsieht (Frage 2).
+- Kein eigener Import-Client. Der Ticket-Plan wird als menschenlesbarer Snapshot in `## Hintergrund` mitgegeben; ein Zielsystem kann ihn nur strukturiert übernehmen, wenn sein Importvertrag das unterstützt.
 - Keine Änderung am Markdown-Export und am MCP-Protokoll.
 - Keine Migration. Das Paket wird on-the-fly aus den bestehenden Tabellen erzeugt.
 - Keine Übergabe von Entwürfe oder Versionen in Prüfung (wie Welle 5, Abschnitt 4.2).
@@ -46,7 +46,7 @@ Nutzen: Ein Dev oder QA exportiert eine Version einmal, und das Ziel-Werkzeug ü
 ### 4.3 Aufbau: Mapper plus Validator-Port
 
 - **`FactorySpecMapper`** (Paket `spec.application`): wandelt `SpecExportService`-Eingaben in das Paketmodell. Reine Funktion, ohne I/O, testbar mit Golden Files.
-- **`FactorySpecValidator`** (Port, Interface in `spec.application`): `ValidationResult validate(String json)`. Die Implementierung hängt vom Ergebnis der offenen Frage 1 ab.
+- **`FactorySpecValidator`** (Port, Interface in `spec.application`): prüft den Factory-Spec-v1-Markdowntext. Die SpecLab-Implementierung folgt den vorhandenen Regeln aus Pontix und Flightdeck, ist aber noch keine gemeinsam genutzte Laufzeit-Abhängigkeit.
 - **Fail closed (meine Wahl):** Ist kein Validator konfiguriert, antwortet der Endpunkt mit **503** und einer klaren Meldung. Es wird nie ungeprüft exportiert. Damit kann Phase 1 gebaut werden, bevor der Validator feststeht.
 - Der Validator-Port wird nicht aus dem Frontend oder der Konfiguration in der Datenbank gelesen, nur aus Spring-Konfiguration (**meine Wahl**: Pflicht für eine Prüfung, die vor dem Export läuft).
 
@@ -54,7 +54,7 @@ Nutzen: Ein Dev oder QA exportiert eine Version einmal, und das Ziel-Werkzeug ü
 
 | Fall | Antwort |
 |---|---|
-| Gültige, exportierbare Version, Validator bestanden | `200`, `Content-Type: application/json`, Header `X-Factory-Spec-Hash: sha256:<hex>` |
+| Gültige, exportierbare Version, Validator bestanden | `200`, `Content-Type: text/markdown;charset=UTF-8`, Anhang `.factory-spec.md`, Header `X-Factory-Spec-Hash: sha256:<hex>` |
 | Version fehlt oder fremd | `404` |
 | Kein Token-Scope, falsche Rolle | `403` (nur nach bestandenem Lookup-Schutz, wie bestehend) |
 | Status nicht exportierbar (`DRAFT`, `IN_REVIEW`, `ARCHIVED`) | `409`, Problem-Detail mit Status |
@@ -111,38 +111,35 @@ Siehe Plan, Abschnitt „Prüfungen“. Kurz: Golden-File-Test des Mappers, Vali
 
 ## 8. Annahmen
 
-1. Das Schema `factory-spec/v1` ist als JSON definiert und stabil. (Falls es YAML oder ein anderes Format ist, ändert sich nur der Serialisierer.)
-2. Der Pontix-Validator ist als Java-Bibliothek, CLI oder HTTP-Dienst erreichbar. Die Form entscheidet über die Implementierung des Ports, nicht über das Design.
+1. Das Format ist Markdown mit YAML-Frontmatter, `## Ziel`, `## Nicht-Ziele`, `## Akzeptanzkriterien` und `## Hintergrund`.
+2. Pontix und Flightdeck besitzen derzeit getrennte Validator-Implementierungen. SpecLab bildet die gemeinsamen strukturellen Regeln lokal nach; eine gemeinsam nutzbare Abhängigkeit muss noch bereitgestellt werden.
 3. Flightdeck und ACTOR holen das Paket manuell oder über ihren eigenen Import ab. SpecLab ruft sie nicht auf.
-4. Das Paketformat deckt Anforderungen, Szenarien, Entscheidungen und Quellen ab. Das Mapping setzt voraus, dass diese Felder im Schema vorkommen (Frage 2).
+4. Der v1-Import in Flightdeck speichert Ziel, Nicht-Ziele und Kriterien, nicht den Hintergrundabschnitt. Requirements, Quellen, Entscheidungen und Ticket-Plan bleiben dort derzeit lesbarer Kontext, kein importiertes Datenmodell.
 5. Fehlerformat RFC 9457 wird im Projekt bereits verwendet (zu prüfen).
 
 ## 9. Offene Fragen
 
-1. **Validator:** Woher kommt der `FactorySpecValidator` aus Pontix und in welcher Form (Maven-Abhängigkeit, CLI, Dienst)? Ohne Antwort bleibt der Port bei fail closed.
-2. **Schema:** Wo liegt die verbindliche Definition von `factory-spec/v1` (Datei, Repo, Link)? Welche Pflichtfelder gibt es, und wie werden Ticket-Plan und Abhängigkeiten abgebildet?
+1. **Validator-Verteilung:** Kann Pontix seinen Prüfer als gemeinsam nutzbare Bibliothek oder Dienst anbieten? Der heutige Pontix-Prüfer prüft Markdown, nicht JSON.
+2. **Stabile Kriterien-IDs:** Wie werden IDs bei geänderten Specs erhalten? SpecLab nummeriert derzeit die Szenarien pro Export fortlaufend; eine dauerhafte Zuordnung fehlt.
 3. **Versionierung:** Was passiert, wenn Flightdeck `factory-spec/v2` verlangt? Soll SpecLab mehrere Versionen gleichzeitig ausgeben?
-4. **Wer exportiert:** Nur Dev und QA (wie bisher) oder auch PO und RE für die Übergabe? Bisher ist das in Welle 5 Abschnitt 4.2 festgelegt, aber für `factory-spec` nicht bestätigt.
+4. **Wer exportiert:** Token-Export bleibt DEV/QA; der Browser-Endpunkt nutzt die Work-Item-Leseberechtigung wie ZIP. Diese Entscheidung ist umgesetzt.
 5. **Empfang:** Wie prüft das Ziel den Empfang (TODO.md, letzter Punkt)? Braucht es einen Rückkanal, z. B. eine Empfangsbestätigung mit Hash?
 
-Bis 1 und 2 beantwortet sind, wird nur der Teil bis zum Validator-Port gebaut (Mapper, Endpunkt mit 503, Frontend-Zustände, Tests).
+Die Kernformat-Frage ist beantwortet. Offen bleiben Validator-Verteilung, stabile Kriterien-IDs und die Datenübernahme im Zielsystem.
 
 ## 10. Umsetzungsstand (2026-10-27)
 
-Umgesetzt: `FactorySpecMapper`, Paketmodell `FactorySpecDocument`, `FactorySpecValidator`-Port und Standard-Implementierung `StructuralFactorySpecValidator`, Export-Service, Token-Endpunkt `GET /api/export/specs/{vid}/factory-spec`, Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec`, Audit-Aktionen `SPEC_EXPORTED_FACTORY` und `SPEC_EXPORT_REJECTED` sowie Export-Schaltfläche im `SpecHandoff`.
+Umgesetzt: Markdown-Renderer für `factory-spec/v1`, Paketmodell `FactorySpecDocument`, `FactorySpecValidator`-Port mit `StructuralFactorySpecValidator`, Export-Service, Token-Endpunkt `GET /api/export/specs/{vid}/factory-spec`, Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec`, Audit-Aktionen `SPEC_EXPORTED_FACTORY` und `SPEC_EXPORT_REJECTED`, Ticket-Plan-Snapshot im Hintergrundabschnitt und Export-Schaltfläche im `SpecHandoff`.
 
 Abweichungen und Grenzen:
 
-- **SpecLab-Strukturprüfung statt Pontix-Validator.** Geprüft werden Pflichtfelder, exportierbarer Status (`APPROVED`/`SUPERSEDED`), eindeutige Anforderungsschlüssel, Szenarien und Abhängigkeiten. Das ist keine offizielle Schemaprüfung. Das `503` bleibt für den Fall erhalten, dass ein Validator künftig nicht verfügbar ist.
+- **Lokale Strukturprüfung statt gemeinsamer Validator-Abhängigkeit.** Die Prüfung deckt Frontmatter, Pflichtabschnitte, 1–8 sequenzielle Kriterien, Given/When/Then und Feldlängen ab. Die Regeln sind mit den vorliegenden Pontix- und Flightdeck-Implementierungen abgeglichen; es gibt noch keine gemeinsam eingebundene Bibliothek.
 - **Sitzungszugriff für Browser.** Der Endpunkt nutzt die Leseberechtigung der Work Item wie der ZIP-Export. API-Tokens werden dort mit `403` abgewiesen; sie verwenden den Token-Endpunkt mit Scope `spec:export` und Rolle DEV oder QA.
 - **Nicht veröffentlichte oder fremde Versionen liefern 404.** So kann ein Token nicht erkennen, ob ein fremder oder nicht exportierbarer Entwurf existiert.
 - **Ablehnungen werden als Ergebnis zurückgegeben, nicht als Exception.** So bleibt der Audit-Eintrag auch bei einem Fehler erhalten.
-- **Das Paketmodell ist ein SpecLab-Entwurf.** Das offizielle Schema liegt nicht im Repo. Ticket-Plan-Mapping sowie Import und Empfangsbestätigung in Flightdeck und ACTOR bleiben offen.
+- **Kriterien-IDs und Datenumfang.** IDs werden pro Export in Requirement-/Szenario-Reihenfolge als `AK-1` usw. erzeugt, aber nicht versionsübergreifend gespeichert. Der Ticket-Plan erscheint im Hintergrund, den Flightdecks Importmodell nicht übernimmt.
+- **Zielsysteme.** Flightdeck besitzt einen Markdown-Importer, ACTOR noch keinen. Import und Empfangsbestätigung sind noch nicht Ende-zu-Ende geprüft.
 
-### Nachtrag: Schritte 6 und 7
+### Verifikation
 
-- **Standard-Validator ist die Strukturprüfung (`StructuralFactorySpecValidator`).** Sie prüft Pflichtfelder, Status `APPROVED`/`SUPERSEDED`, eindeutige Anforderungsschlüssel, Szenarien und Abhängigkeiten auf existierende Anforderungen. Sie ist keine offizielle Schemaprüfung. Der Pontix-Validator kann das Bean später ersetzen (Frage 1 ist als optional eingestuft). `UnconfiguredFactorySpecValidator` ist entfallen, weil nichts mehr darauf verweist. Das `503` bleibt für künftige Validatoren erhalten, die „nicht verfügbar“ melden.
-- **Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec` für die Oberfläche.** Er nutzt dieselbe Leseberechtigung wie der ZIP-Export. Freigegebene und veröffentlichte Versionen werden geliefert, andere wie bisher mit 404. API-Token werden hier abgewiesen (403), damit die DEV/QA-Regel des Token-Pfads nicht umgangen wird. Damit ist Frage 4 für den Browser beantwortet: derselbe Kreis wie beim ZIP-Export.
-- **Frontend:** `SpecHandoff` zeigt bei freigegebenen Versionen den Knopf „Paket erzeugen“. Erfolg zeigt die Prüfsumme, 422 die Fehlerliste mit Pfaden, 503 die Meldung. Ein Download erfolgt nur bei Erfolg.
-
-Die Implementierung wurde mit 720 Backend-Tests sowie 227 Frontend-Tests geprüft; Frontend-Lint und Build waren erfolgreich.
+Vor dem Wechsel von JSON zu Markdown waren 720 Backend-Tests, 227 Frontend-Tests, Frontend-Lint und Build grün. Die aktuelle Markdown-Umstellung braucht einen neuen Lauf vor dem Merge.

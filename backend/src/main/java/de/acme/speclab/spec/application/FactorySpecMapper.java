@@ -3,6 +3,7 @@ package de.acme.speclab.spec.application;
 import de.acme.speclab.shared.KnowledgeContext;
 import de.acme.speclab.spec.application.FactorySpecDocument.Decision;
 import de.acme.speclab.spec.application.FactorySpecDocument.KnowledgeItem;
+import de.acme.speclab.spec.application.FactorySpecDocument.PlanItem;
 import de.acme.speclab.spec.application.FactorySpecDocument.Requirement;
 import de.acme.speclab.spec.application.FactorySpecDocument.Scenario;
 import de.acme.speclab.spec.application.SpecPackageRenderer.DecisionEntry;
@@ -15,16 +16,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class FactorySpecMapper {
 
-    public FactorySpecDocument map(String workItemKey, SpecVersion v, List<DecisionEntry> decisions,
-                                   List<KnowledgeContext.AcceptedEntry> knowledge) {
+    public FactorySpecDocument map(String workItemKey, String title, SpecVersion v, List<DecisionEntry> decisions,
+                                   List<KnowledgeContext.AcceptedEntry> knowledge,
+                                   List<de.acme.speclab.spec.application.PlanItem> ticketPlan) {
         return new FactorySpecDocument(
                 FactorySpecDocument.FORMAT,
                 workItemKey,
+                nz(title),
                 v.getId(),
                 v.getVersionNo(),
                 v.getStatus().name(),
                 nz(v.getWhy()),
                 nz(v.getWhat()),
+                nz(v.getDesignMd()),
                 List.copyOf(v.getAssumptions()),
                 v.getRequirements().stream()
                         .sorted(Comparator.comparingInt(r -> r.getSeq()))
@@ -47,6 +51,10 @@ public class FactorySpecMapper {
                         .sorted(Comparator.comparing(KnowledgeContext.AcceptedEntry::kind)
                                 .thenComparing(KnowledgeContext.AcceptedEntry::title))
                         .map(k -> new KnowledgeItem(k.kind(), k.title(), nz(k.text())))
+                        .toList(),
+                ticketPlan.stream()
+                        .map(p -> new PlanItem(p.requirementKey(), p.title(), List.copyOf(p.scenarioTitles()),
+                                List.copyOf(p.blockedBy()), p.action().name(), nz(p.ticketKey())))
                         .toList());
     }
 
