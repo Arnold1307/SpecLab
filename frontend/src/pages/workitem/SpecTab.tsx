@@ -160,7 +160,7 @@ export default function SpecTab() {
       {quality.data && <QualityLight report={quality.data} />}
       {spec.versions && spec.versions.length > 1 && <SpecComparePanel specId={spec.id} versions={spec.versions} />}
       {item.projectId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(item.projectId)}&specVersionId=${encodeURIComponent(spec.id!)}`}>/ask · Diese Spec-Version fragen</Link>}
-      {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} />}
+      {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} factoryExport={spec.status === 'APPROVED'} />}
 
       {showFiles ? (
         files.isLoading ? <p role="status">Exportdateien werden geladen …</p> : files.error ? <ErrorNote error={files.error as ApiError} /> : <RepoFilesView key={spec.id} files={files.data ?? []} />

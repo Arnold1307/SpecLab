@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.identity.AsPersona;
 import de.acme.speclab.identity.application.ApiTokenService;
 import de.acme.speclab.shared.ApiClientContext;
 import de.acme.speclab.spec.application.FactorySpecValidator;
@@ -89,6 +90,19 @@ class SpecExportApiTest {
         mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\""))));
+    }
+
+    @Test
+    void sessionUserGetsFactorySpecWithHash() throws Exception {
+        mvc.perform(get("/api/specs/" + vid + "/factory-spec").with(AsPersona.as("tom")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Factory-Spec-Hash", org.hamcrest.Matchers.startsWith("sha256:")));
+    }
+
+    @Test
+    void apiTokenIsNotAllowedOnSessionFactorySpecEndpoint() throws Exception {
+        mvc.perform(get("/api/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test
