@@ -2,7 +2,7 @@ import { useState, type FormEvent, Fragment } from 'react';
 import { Link } from 'react-router';
 import { Search } from 'lucide-react';
 import { useProjectOptional } from '@/app/projectContext';
-import { useProjectSearch, type SearchHit } from '@/api/searchApi';
+import { useProjectSearch, type SearchHit, type SearchTypeFilter } from '@/api/searchApi';
 import { ErrorNote } from '@/shared/ErrorNote';
 import { EmptyState } from '@/shared/EmptyState';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,8 @@ export default function SearchPage() {
   const project = useProjectOptional()?.activeProject ?? null;
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
-  const search = useProjectSearch(project?.id ?? null, query);
+  const [filterType, setFilterType] = useState<SearchTypeFilter>('ALL');
+  const search = useProjectSearch(project?.id ?? null, query, filterType);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -57,6 +58,36 @@ export default function SearchPage() {
       {!project && <p className="text-sm">Bitte wähle zuerst ein Projekt aus.</p>}
       {search.isError && <ErrorNote error={search.error} onRetry={() => void search.refetch()} />}
       {search.isFetching && <p role="status" className="text-sm">Suche läuft …</p>}
+
+      {query.length >= 2 && (
+        <div role="group" aria-label="Ergebnistyp filtern" className="flex items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">Filter:</span>
+          <Button
+            type="button"
+            size="sm"
+            variant={filterType === 'ALL' ? 'default' : 'outline'}
+            onClick={() => setFilterType('ALL')}
+          >
+            Alle
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filterType === 'SPEC' ? 'default' : 'outline'}
+            onClick={() => setFilterType('SPEC')}
+          >
+            Specs
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filterType === 'KNOWLEDGE' ? 'default' : 'outline'}
+            onClick={() => setFilterType('KNOWLEDGE')}
+          >
+            Wissen
+          </Button>
+        </div>
+      )}
 
       {query.length >= 2 && search.data && search.data.length === 0 && (
         <EmptyState title="Keine Treffer" text={`Zu „${query}“ gibt es im Projekt keine freigegebenen Inhalte.`} />

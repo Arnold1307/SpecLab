@@ -94,6 +94,28 @@ class SearchApiTest {
     }
 
     @Test
+    void filtersHitsByType() throws Exception {
+        knowledge(DEFAULT_PROJECT, "Gemeinsames Stichwort", "Stichwort im Wissen.", "ACCEPTED");
+        approveSpec("Stichwort in der Spec.", "Erklärung zum Stichwort.");
+
+        mvc.perform(get("/api/projects/" + DEFAULT_PROJECT + "/search")
+                .param("q", "Stichwort")
+                .param("type", "KNOWLEDGE")
+                .with(AsPersona.as("lena")))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$[?(@.type == 'SPEC')]").doesNotExist())
+           .andExpect(jsonPath("$[0].type").value("KNOWLEDGE"));
+
+        mvc.perform(get("/api/projects/" + DEFAULT_PROJECT + "/search")
+                .param("q", "Stichwort")
+                .param("type", "SPEC")
+                .with(AsPersona.as("lena")))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$[?(@.type == 'KNOWLEDGE')]").doesNotExist())
+           .andExpect(jsonPath("$[0].type").value("SPEC"));
+    }
+
+    @Test
     void doesNotSearchOtherProjects() throws Exception {
         UUID other = UUID.randomUUID();
         jdbc.sql("INSERT INTO project (id, key, name, description, default_workflow_template, archived, created_at, updated_at) "

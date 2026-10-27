@@ -14,8 +14,11 @@ export interface SearchHit {
   rank: number;
 }
 
-export async function searchProject(projectId: string, query: string): Promise<SearchHit[]> {
-  const res = await apiFetch(`/api/projects/${projectId}/search?q=${encodeURIComponent(query)}`);
+export type SearchTypeFilter = 'ALL' | 'KNOWLEDGE' | 'SPEC';
+
+export async function searchProject(projectId: string, query: string, type?: SearchTypeFilter): Promise<SearchHit[]> {
+  const typeParam = type && type !== 'ALL' ? `&type=${encodeURIComponent(type)}` : '';
+  const res = await apiFetch(`/api/projects/${projectId}/search?q=${encodeURIComponent(query)}${typeParam}`);
   if (!res.ok) {
     const body = (await res.json().catch(() => undefined)) as ProblemBody | undefined;
     throw new ApiError(res.status, body?.title ?? 'Fehler', body?.detail ?? `Anfrage fehlgeschlagen (${res.status})`);
@@ -24,9 +27,9 @@ export async function searchProject(projectId: string, query: string): Promise<S
 }
 
 /** Queries start at two characters; shorter input is not searched. */
-export const useProjectSearch = (projectId: string | null, query: string) =>
+export const useProjectSearch = (projectId: string | null, query: string, type?: SearchTypeFilter) =>
   useQuery({
-    queryKey: ['project-search', projectId, query],
+    queryKey: ['project-search', projectId, query, type ?? 'ALL'],
     enabled: !!projectId && query.trim().length >= 2,
-    queryFn: () => searchProject(projectId!, query.trim()),
+    queryFn: () => searchProject(projectId!, query.trim(), type),
   });

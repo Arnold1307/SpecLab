@@ -43,6 +43,26 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('restores focus to previously active element on close', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <button data-testid="trigger-btn">Aktion</button>
+        <CommandPalette />
+      </MemoryRouter>,
+    );
+    const btn = screen.getByTestId('trigger-btn');
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
+
+    act(() => openWithShortcut());
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(btn));
+  });
+
   it('filters the pages by typed text and opens the chosen one with Enter', async () => {
     renderPalette();
     act(() => openWithShortcut());
