@@ -33,13 +33,14 @@ public class SearchController {
     @GetMapping("/api/projects/{projectId}/search")
     public List<SearchHit> search(@PathVariable UUID projectId,
                                   @RequestParam(defaultValue = "") String q,
+                                  @RequestParam(required = false) String type,
                                   @RequestParam(defaultValue = "20") int limit,
                                   Authentication auth) {
         String personaId = currentPersona.get().id();
         projectAccess.checkAccess(projectId, personaId, isOrgAdmin(auth));
         workItemAccess.checkProject(projectId);
         workItemAccess.requireTokenScope("project:read");
-        return search.search(projectId, q, limit);
+        return search.search(projectId, q, type, limit);
     }
 
     private boolean isOrgAdmin(Authentication auth) {

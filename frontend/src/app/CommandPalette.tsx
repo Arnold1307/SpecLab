@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { usePersona } from '@/app/personaContext';
 import { COMMAND_ITEMS, filterCommands, type CommandItem } from '@/app/commandItems';
@@ -13,6 +13,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const previousActiveElement = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const { admin } = usePersona();
 
@@ -20,7 +21,15 @@ export function CommandPalette() {
     function onShortcut(e: globalThis.KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen((value) => !value);
+        setOpen((value) => {
+          if (!value) {
+            previousActiveElement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            return true;
+          } else {
+            close();
+            return false;
+          }
+        });
       }
     }
     window.addEventListener('keydown', onShortcut);
@@ -33,6 +42,11 @@ export function CommandPalette() {
     setOpen(false);
     setQuery('');
     setActive(0);
+    const trigger = previousActiveElement.current;
+    if (trigger && typeof trigger.focus === 'function') {
+      setTimeout(() => trigger.focus(), 0);
+    }
+    previousActiveElement.current = null;
   }
 
   function choose(item: CommandItem) {
