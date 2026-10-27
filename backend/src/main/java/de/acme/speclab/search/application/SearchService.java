@@ -27,11 +27,23 @@ public class SearchService {
     }
 
     public List<SearchHit> search(UUID projectId, String query, int limit) {
+        return search(projectId, query, null, limit);
+    }
+
+    public List<SearchHit> search(UUID projectId, String query, String type, int limit) {
         if (query == null || query.isBlank()) return List.of();
         int capped = Math.max(1, Math.min(limit, MAX_LIMIT));
         List<SearchHit> hits = new ArrayList<>();
-        hits.addAll(knowledgeHits(projectId, query, capped));
-        hits.addAll(specHits(projectId, query, capped));
+
+        boolean includeKnowledge = type == null || type.isBlank() || "KNOWLEDGE".equalsIgnoreCase(type);
+        boolean includeSpec = type == null || type.isBlank() || "SPEC".equalsIgnoreCase(type);
+
+        if (includeKnowledge) {
+            hits.addAll(knowledgeHits(projectId, query, capped));
+        }
+        if (includeSpec) {
+            hits.addAll(specHits(projectId, query, capped));
+        }
         return hits.stream().sorted(Comparator.comparingDouble(SearchHit::rank).reversed()).limit(capped).toList();
     }
 

@@ -50,6 +50,29 @@ describe('SearchPage', () => {
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/api/projects/proj-1/search?q=Retry');
   });
 
+  it('supports filtering by type', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('type=SPEC')) {
+        return json([
+          { type: 'SPEC', id: 's1', title: 'Payment-Retry', snippet: 'Ein [[Retry]].', source: 'Spec PROJ-347', versionNo: 1, rank: 0.8 },
+        ]);
+      }
+      return json([]);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Suchbegriff'), 'Retry');
+    await userEvent.click(screen.getByRole('button', { name: 'Suchen' }));
+
+    expect(await screen.findByRole('button', { name: 'Specs' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Specs' }));
+
+    expect(await screen.findByRole('link', { name: 'Payment-Retry' })).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('type=SPEC'))).toBe(true);
+  });
+
   it('does not search for a single character', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
