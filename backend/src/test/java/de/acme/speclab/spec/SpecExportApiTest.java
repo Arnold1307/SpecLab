@@ -1,6 +1,8 @@
 package de.acme.speclab.spec;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -9,7 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.acme.speclab.TestcontainersConfig;
 import de.acme.speclab.identity.application.ApiTokenService;
 import de.acme.speclab.shared.ApiClientContext;
+import de.acme.speclab.spec.application.FactorySpecValidator;
+import de.acme.speclab.spec.application.FactorySpecValidator.Invalid;
+import de.acme.speclab.spec.application.FactorySpecValidator.Problem;
+import de.acme.speclab.spec.application.FactorySpecValidator.Unavailable;
+import de.acme.speclab.spec.application.FactorySpecValidator.Valid;
 import de.acme.speclab.spec.application.SpecExportService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +44,9 @@ class SpecExportApiTest {
     @Autowired ApiTokenService tokens;
     @Autowired SpecExportService export;
 
+    /** Der Validator ist in dieser Klasse ein Mock; die Tests legen das Ergebnis fest. */
+    @MockitoBean FactorySpecValidator validator;
+
     UUID vid;
     String rawToken;
     UUID tokenId;
@@ -48,6 +60,46 @@ class SpecExportApiTest {
         var created = tokens.createToken("Export-Test", "tom", DEFAULT_PROJECT, Set.of("spec:export"), null);
         rawToken = created.rawToken();
         tokenId = created.token().getId();
+        when(validator.validate(anyString())).thenReturn(new Valid());
+    }
+
+    @Test
+    void factorySpecIsDeliveredWithHashAndAudited() throws Exception {
+        long before = auditCount("SPEC_EXPORTED_FACTORY");
+        mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Factory-Spec-Hash", org.hamcrest.Matchers.startsWith("sha256:")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\"")));
+        assertThat(auditCount("SPEC_EXPORTED_FACTORY")).isEqualTo(before + 1);
+    }
+
+    @Test
+    void invalidFactorySpecIsRejectedWithErrorsAndNoPackage() throws Exception {
+        when(validator.validate(anyString()))
+                .thenReturn(new Invalid(List.of(new Problem("/requirements/0/title", "fehlt"))));
+        mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/requirements/0/title")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\""))));
+    }
+
+    @Test
+    void factorySpecFailsClosedWithoutValidator() throws Exception {
+        when(validator.validate(anyString())).thenReturn(new Unavailable("nicht eingerichtet"));
+        mvc.perform(get("/api/export/specs/" + vid + "/factory-spec").header("Authorization", "Bearer " + rawToken))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("\"format\":\"factory-spec/v1\""))));
+    }
+
+    @Test
+    void factorySpecWithoutTokenIsUnauthorized() throws Exception {
+        mvc.perform(get("/api/export/specs/" + vid + "/factory-spec"))
+                .andExpect(status().is4xxClientError());
+    }
+
+    private long auditCount(String action) {
+        return jdbc.sql("SELECT count(*) FROM audit_log WHERE action = :a AND target_id = :t")
+                .param("a", action).param("t", vid.toString()).query(Long.class).single();
     }
 
     @Test

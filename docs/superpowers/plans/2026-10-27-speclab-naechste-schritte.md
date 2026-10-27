@@ -1,0 +1,136 @@
+# SpecLab – Bestandsaufnahme und nächste Schritte
+
+**Datum:** 2026-10-27 · **Status:** Vorschlag, noch nicht abgestimmt
+**Grundlage:** statische Analyse von Code, Tests und Doku (`docs/07-roadmap.md`, `docs/09-verbesserungen-und-befunde.md`, `TODO.md`). Die App wurde dafür nicht gestartet und die Tests nicht ausgeführt. Der letzte dokumentierte grüne Lauf ist vom 2026-10-25 (Backend 702 Tests, Vitest 223, Playwright 10/10).
+
+---
+
+## 1. Kurzfazit
+
+| Frage | Antwort |
+|---|---|
+| Ist alles im Backend? | Fachlich weitgehend ja: 23 Module, rund 90 Endpunkte. Es gibt aber **zwei Workflow-Modelle nebeneinander** und eine **Freigabe-API ohne Oberfläche**. Der `factory-spec/v1`-Export fehlt ganz. |
+| Ist der Workflow gut? | Der Kern (Workshop → Spec → Review → Gate 1–3 → Ticket-Plan → Retro) ist stimmig. Der **Zustandsraum ist aber verwachsen**: `Stage` hat 13 Werte aus zwei Ausbaustufen, die Workflow-Engine kennt nur Gate 1, und Gate 3 ist noch eine **Demo-Simulation**. |
+| Ist das Frontend gut genug? | Technisch solide: Lazy-Routen, React Query in 20 Dateien, axe-Prüfungen, Fehlerzustände. Für **Erstnutzer schwer verständlich**: 15 flache Menüpunkte, drei Platzhalterseiten, doppelte Routen und Begriffe, die nicht zum Ablauf passen. |
+| Fehlen Tests? | Ja, gezielt: dünne Abdeckung bei den Gate-Modulen, große ungetestete Seiten im Frontend (`ProjectsPage` mit 495 Zeilen) und **kein einziger End-to-End-Test gegen das echte Backend**. |
+| Fehlen Use Cases? | Ja: Incident, Archiv, Trends/Kennzahlen, Benachrichtigungen, Übergabe an Flightdeck/ACTOR, Onboarding eines leeren Projekts, Spec-Vorlagen und SSO. |
+
+---
+
+## 2. Befunde im Detail
+
+### 2.1 Backend und Workflow
+
+| # | Befund | Beleg | Gewicht |
+|---|---|---|---|
+| B1 | **`factory-spec/v1`-Export fehlt.** Es gibt nur ein Markdown-Paket und lesenden MCP-Zugriff. | Kein Treffer für `factory-spec`/`FactorySpec`; `spec/api/SpecHandoff.java` | Hoch (Top-Priorität laut `TODO.md`) |
+| B2 | **Zwei Freigabewege.** `approval` bietet `/api/specs/{id}/gate1-approvals`; das Frontend nutzt jedoch die Workflow-Engine (`ApprovalModal`). `ApprovalCard.tsx` hängt nirgends ein. | `features/approval/ApprovalCard.tsx` wird nur im eigenen Test verwendet | Hoch |
+| B3 | **Verwachsenes `Stage`-Enum.** Es mischt Stufe-1-Werte (`IMPLEMENTATION`, `DEV_TEST`, `STAGING`, `PRODUCTION`) mit Stufe-2-Werten (`APPROVED`, `IN_DEMO`, `DEMO_DONE`, `IN_ACCEPTANCE`, …). Unklar, welche Werte noch erreichbar sind. | `shared/Stage.java` | Hoch |
+| B4 | **Die Workflow-Engine deckt nur Gate 1 ab.** Sie hört auf `SpecSubmitted`, `SpecApproved` und `ChangesRequested`, nicht auf Gate 2 (Abnahme) oder Gate 3 (Release). Vorlagen wie `security-review` steuern also nur den Anfang. | `workflow/application/WorkflowEventListener.java` | Mittel |
+| B5 | **Gate 3 ist eine Demo-Simulation.** Ein LLM-Aufruf `DEMO_SIMULATE` spielt Phasen durch, statt einen echten Deploy- oder Release-Nachweis aufzunehmen (Jira-Status, Repo-Tag, CI-Ergebnis). | `release/application/DemoSimulationService.java` | Mittel |
+| B6 | **Überholte Kommentare und Codepfade.** Es gibt noch Verweise auf Task-Briefs und einen „scripted“-Modus, obwohl die App keinen mehr hat (`AuditingLlmGateway`, `AiStatus.scripted`). | `release/…/DemoSimulationService.java`, `ai/application/AuditingLlmGateway.java:59` | Niedrig |
+| B7 | **Die Jira-Live-Prüfung steht seit Phase D aus.** | `docs/07-roadmap.md:68` | Mittel (braucht Zugangsdaten) |
+| B8 | **Der k6-Lasttest ist nicht in der CI.** | `docs/07-roadmap.md:73` | Niedrig |
+
+### 2.2 Frontend und Verständlichkeit
+
+| # | Befund | Beleg | Gewicht |
+|---|---|---|---|
+| F1 | **Flache Navigation mit 15 Einträgen**, ohne Gruppen nach Rolle oder Arbeitsschritt. Persönliches (Mein Tag), Arbeit (Board, Freigaben, Abnahmen), Wissen (Wissensbasis, Suche, /ask), Verwaltung (Projekte, Tokens, Konten, Einstellungen, Audit) und Platzhalter stehen gleichrangig nebeneinander. | `app/Sidebar.tsx:33-48` | Hoch |
+| F2 | **Drei Platzhalter im Menü:** „Archiv“, „Trends“ und „Neues Incident“ zeigen „Coming soon“. Das wirkt wie ein Prototyp. | `app/router.tsx:22,50,51` | Hoch |
+| F3 | **Doppelte Routen:** `/code`, `/ask` und `/ask-code`; `/versionen` und `/versions`; `/neu/feature` und `/items/new`; `/freigaben` und `/workflows/board` zeigen jeweils dieselbe Seite. | `app/router.tsx` | Niedrig |
+| F4 | **Uneinheitliche Begriffe und Icons.** „Fragen /ask“ zeigt einen Slash-Befehl im Menü. „Versionen“ hat ein Raketen-Icon. Das Archiv-Icon wird für „Archiv“ und für „Audit-Log“ benutzt. Der Tab „freigabe“ lädt die `ReviewTab`, Review und Gate 1 fallen also sprachlich zusammen. | `Sidebar.tsx`, `router.tsx:32` | Mittel |
+| F5 | **Kein geführter Einstieg.** Es fehlt ein „Was ist der nächste Schritt?“ pro Work Item, das über die Stage-Leiste hinausgeht, und ein Onboarding für ein leeres Projekt. | Seitenstruktur | Mittel |
+| F6 | **8 Seiten laden noch per `useEffect`/Promise-Kette** statt React Query. `ProjectProvider` schluckt Ladefehler. | `docs/09-…:23-24`, eigene Zählung | Mittel |
+| F7 | **Große Seiten ohne Test:** `ProjectsPage` (495 Zeilen), `WorkshopTab`, `OverviewTab`, `LoginPage`, `AskCodePage`; dazu die Komponenten `SubmitDialog`, `SpecHandoff`, `ScenarioDialog`, `CommentThread`, `LiveSpecPanel`, `Conversation`. | `pages/`, `features/` | Mittel |
+| F8 | **Barrierefreiheit nur teilweise geprüft.** Offen sind Fokusrückgabe, Kontrast und eine Gesamtprüfung aller Seiten. | `docs/09-…` | Mittel |
+
+### 2.3 Tests
+
+| Bereich | Stand | Lücke |
+|---|---|---|
+| Backend `approval`, `acceptance`, `persona`, `shared`, `retention`, `access` | je 1 Testklasse | Randfälle: Rollenrechte, doppelte Entscheidungen, falscher Zustand |
+| Backend `release`, `review` | 2 Testklassen | Rejection und Wiedereinreichung, Release ohne Abnahme |
+| Backend `workshop` | 4 Tests bei 26 Klassen | Streaming, Abbruch, LLM-Timeout |
+| Frontend | siehe F7 | Seiten- und Dialogtests |
+| E2E | 4 Specs, **alle API-gemockt** | **Kein Full-Stack-Durchlauf** des Hauptablaufs gegen ein echtes Backend mit Testcontainers |
+
+### 2.4 Fehlende Use Cases
+
+1. **Übergabe an Flightdeck/ACTOR** im Format `factory-spec/v1` (B1)
+2. **Incident** als zweiter Work-Item-Typ: Route vorhanden, Funktion nicht
+3. **Archiv:** abgeschlossene Specs finden und lesen (das Backend `archive` existiert, die Seite fehlt)
+4. **Trends/Kennzahlen:** Spec-Qualität über Zeit, Durchlaufzeit pro Gate, KI-Nutzung (Roadmap Phase „Analytics“)
+5. **Benachrichtigungen** für Nutzer: In-App-Postfach und E-Mail/Teams. Das Backend erzeugt sie, sichtbar sind sie nur als Zähler.
+6. **Spec-Vorlagen** je Projekt oder Domäne
+7. **SSO (OIDC)**: in der Roadmap offen
+8. **Onboarding:** erstes Projekt, erstes Feature, Beispiel-Spec
+
+---
+
+## 3. Plan
+
+Die Reihenfolge folgt dem Nutzen: zuerst das, was andere Systeme blockiert, dann Klarheit für Nutzer, dann Breite.
+
+### Phase 1 – Übergabe `factory-spec/v1` (Top-Priorität)
+
+Ziel: Eine freigegebene Spec-Version lässt sich als `factory-spec/v1` exportieren, wird vom Pontix-`FactorySpecValidator` geprüft und von Flightdeck und ACTOR importiert.
+
+1. Das Format `factory-spec/v1` und die Validator-Schnittstelle aus Pontix beschaffen (Schema, Pflichtfelder, Versionierung). **Klären:** Bibliothek, CLI oder HTTP-Aufruf?
+2. Design-Spec schreiben (`design-spec`-Skill). Inhalt: Zuordnung von Anforderung, Szenario, Entscheidung, Glossar, Quellen und Ticket-Plan auf das Format.
+3. Backend: einen `FactorySpecExporter` im Modul `spec`, aufgebaut auf `SpecHandoff`, mit Endpunkt `GET /api/specs/{vid}/export/factory-spec`. Der Validator läuft vor der Auslieferung, und eine Validierungsfehlerliste wird als 422 zurückgegeben.
+4. Audit-Aktion `SPEC_EXPORTED` mit Hash des Pakets.
+5. Frontend: Export-Schaltfläche im `SpecHandoff`, mit Anzeige der Validierungsfehler.
+6. Tests: Golden-File-Test gegen eine Beispiel-Spec, Validator-Fehlerfall, Rechteprüfung (nur freigegebene Versionen, Projektmitglieder).
+7. Den Empfang in Flightdeck und ACTOR prüfen (TODO.md, letzter Punkt).
+
+### Phase 2 – Workflow aufräumen
+
+1. **Ein Freigabeweg.** Entscheiden, ob Gate 1 über die Workflow-Engine oder über `approval` läuft. Empfehlung: Engine. Danach `gate1-approvals` und `ApprovalCard` entfernen oder die Engine auf `approval` aufsetzen. ADR schreiben.
+2. **`Stage` bereinigen.** Für jeden Wert prüfen, ob er erreichbar ist. Ungenutzte Werte (vermutlich `IMPLEMENTATION`, `DEV_TEST`, `STAGING`, `PRODUCTION`) per Migration auf die neuen Werte abbilden und entfernen. Zustandsdiagramm in `docs/02-architecture.md` aufnehmen.
+3. **Engine auf Gate 2 und 3 ausdehnen.** Die Engine soll auch auf Abnahme- und Release-Ereignisse hören, damit Vorlagen wie `security-review` den ganzen Ablauf steuern.
+4. **Demo-Simulation durch einen echten Release-Nachweis ersetzen.** Das kann ein Jira-Status `Done`, ein Repo-Tag oder eine manuelle Bestätigung mit Link sein. Die Simulation bleibt höchstens als ausdrücklicher Demo-Modus.
+5. Überholte Kommentare und den Pfad `scripted` entfernen (B6).
+
+### Phase 3 – Frontend verständlich machen
+
+1. **Navigation gruppieren:**
+   - Arbeit: Mein Tag, Board, Freigaben, Abnahmen
+   - Wissen: Wissensbasis, Suche, Code fragen
+   - Projekt: Versionen, Archiv
+   - Verwaltung (nur mit Rechten): Projekte, Tokens, Konten, Einstellungen, Audit
+
+   Einträge nach Rolle ausblenden, wo sie nichts bringen.
+2. **Platzhalter raus.** „Archiv“, „Trends“ und „Incident“ aus dem Menü nehmen, bis sie gebaut sind (oder in Phase 5 bauen).
+3. **Routen-Aliasse** auf eine Route pro Seite zurückführen und alte Pfade per Redirect weiterleiten.
+4. **Begriffe vereinheitlichen.** „Review“ und „Freigabe (Gate 1)“ trennen. Icons eindeutig machen. Slash-Befehle aus Menütexten entfernen. Begriffe in einem Glossar festhalten (`CONTEXT.md`).
+5. **„Nächster Schritt“-Karte** im `OverviewTab`: wer etwas tun muss, was zu tun ist, und ein Knopf dorthin.
+6. **Usability-Test mit 3 Personen** aus den Rollen RE, PO und QA anhand des Hauptablaufs, dann nachschärfen.
+7. Die restlichen 8 `useEffect`-Lader auf React Query umstellen und Ladefehler im `ProjectProvider` anzeigen.
+8. Barrierefreiheit vollständig prüfen: axe für alle Routen in Playwright, Fokusrückgabe, Kontrast.
+
+### Phase 4 – Testlücken schließen
+
+1. **Full-Stack-E2E des Hauptablaufs:** Backend mit Testcontainers und `ScriptedLlmGateway`, Frontend gebaut. Ablauf: Feature anlegen → Workshop → Spec → Review → Gate 1 → Abnahme → Release → Export. Läuft in der CI.
+2. Backend: Zustands- und Rechtetests für `approval`/Engine, `acceptance`, `release` und `review`, mit Fokus auf falsche Rolle, falschen Zustand und doppelte Entscheidung. Dazu Workshop-Streaming mit Timeout und Abbruch.
+3. Frontend: Tests für `ProjectsPage`, `WorkshopTab`, `OverviewTab`, `LoginPage`, `SubmitDialog` und `SpecHandoff`.
+4. Optional: k6-Lasttest als manuell auslösbaren CI-Job.
+
+### Phase 5 – Fehlende Use Cases (nach Priorität)
+
+1. **Benachrichtigungen** im Frontend: Postfach mit Ungelesen-Status, danach E-Mail/Teams.
+2. **Archiv-Seite** auf Basis des vorhandenen `archive`-Moduls.
+3. **Trends/Kennzahlen:** Durchlaufzeit je Gate, Anteil der Einreichungen mit Befunden, KI-Kosten pro Projekt.
+4. **Incident** als Work-Item-Typ mit eigenem, kurzem Workflow (`urgent-hotfix`).
+5. **Spec-Vorlagen** und **Onboarding** für neue Projekte.
+6. **SSO (OIDC)**, sobald ein Kunde danach fragt.
+7. **Jira-Live-Prüfung** (B7), sobald Sandbox-Zugangsdaten vorliegen.
+
+---
+
+## 4. Offene Entscheidungen
+
+1. Woher kommen Schema und Validator für `factory-spec/v1`, und in welcher Form (Maven-Abhängigkeit, CLI, Dienst)?
+2. Für Gate 1: Workflow-Engine oder Modul `approval` als einziger Weg?
+3. Gate 3: Welcher Nachweis zählt als „released“ (Jira, Repo-Tag, manuell)?
+4. Sollen Archiv, Trends und Incident gebaut werden oder vorerst ganz aus dem Produkt verschwinden?
