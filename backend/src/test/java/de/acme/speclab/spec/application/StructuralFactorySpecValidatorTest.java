@@ -12,63 +12,74 @@ class StructuralFactorySpecValidatorTest {
     private final StructuralFactorySpecValidator validator = new StructuralFactorySpecValidator();
 
     private static final String VALID = """
-            {"format":"factory-spec/v1","workItemKey":"PROJ-1","specVersionId":"11111111-1111-1111-1111-111111111111",
-             "versionNo":2,"status":"APPROVED","why":"w","what":"x","assumptions":[],
-             "requirements":[
-               {"key":"aaaa","title":"Login","text":"Anmelden","sources":[],"dependsOn":[],
-                "scenarios":[{"title":"ok","given":"g","when":"w","then":"t"}]},
-               {"key":"bbbb","title":"Logout","text":"Abmelden","sources":[],"dependsOn":["aaaa"],
-                "scenarios":[{"title":"ok","given":"g","when":"w","then":"t"}]}],
-             "decisions":[{"topic":"Sprache","status":"DECIDED","text":"Deutsch"}],
-             "knowledge":[{"kind":"GLOSSARY","title":"Spec","text":"Vertrag"}]}
+            ---
+            format: factory-spec/v1
+            ref: 'PROJ-42'
+            title: 'Payment retry'
+            version: 2
+            state: approved
+            ---
+
+            ## Ziel
+
+            Failed payments are retried once.
+
+            ## Nicht-Ziele
+
+            - Manual retries
+
+            ## Akzeptanzkriterien
+
+            ### AK-1
+
+            - **Gegeben** eine Zahlung fehlgeschlagen ist
+            - **Wenn** fünf Minuten vergangen sind
+            - **Dann** wird sie erneut versucht
+
+            ## Hintergrund
+
+            > SpecLab context
             """;
 
     @Test
-    void completePackagePasses() {
+    void validSharedMarkdownContractPasses() {
         assertThat(validator.validate(VALID)).isInstanceOf(Valid.class);
     }
 
     @Test
     void wrongFormatAndStatusAreReported() {
-        String json = VALID.replace("factory-spec/v1", "factory-spec/v0").replace("APPROVED", "DRAFT");
-        assertProblems(json, "/format", "/status");
+        String markdown = VALID.replace("factory-spec/v1", "factory-spec/v0").replace("state: approved", "state: released");
+        assertProblems(markdown, "/frontmatter/format", "/frontmatter/state");
     }
 
     @Test
-    void missingRequirementsAreReported() {
-        String json = "{\"format\":\"factory-spec/v1\",\"workItemKey\":\"PROJ-1\",\"specVersionId\":\"x\","
-                + "\"versionNo\":1,\"status\":\"APPROVED\",\"requirements\":[]}";
-        assertProblems(json, "/requirements");
+    void missingCriteriaAndFieldsAreReported() {
+        String markdown = VALID.replace("### AK-1\n\n- **Gegeben** eine Zahlung fehlgeschlagen ist\n- **Wenn** fünf Minuten vergangen sind\n- **Dann** wird sie erneut versucht\n", "");
+        assertProblems(markdown, "/acceptanceCriteria");
     }
 
     @Test
-    void requirementWithoutScenarioAndBlankTextIsReported() {
-        String json = "{\"format\":\"factory-spec/v1\",\"workItemKey\":\"PROJ-1\",\"specVersionId\":\"x\","
-                + "\"versionNo\":1,\"status\":\"APPROVED\",\"requirements\":["
-                + "{\"key\":\"aaaa\",\"title\":\"Login\",\"text\":\" \",\"sources\":[],\"dependsOn\":[],\"scenarios\":[]}]}";
-        assertProblems(json, "/requirements/0/text", "/requirements/0/scenarios");
+    void criterionPartsCannotBeEmptyOrTooLong() {
+        String markdown = VALID.replace("- **Gegeben** eine Zahlung fehlgeschlagen ist", "- **Gegeben** ")
+                .replace("- **Wenn** fünf Minuten vergangen sind", "- **Wenn** " + "x".repeat(301));
+        assertProblems(markdown, "/acceptanceCriteria/0/given", "/acceptanceCriteria/0/when");
     }
 
     @Test
-    void dependencyOnUnknownRequirementIsReported() {
-        String json = VALID.replace("\"dependsOn\":[\"aaaa\"]", "\"dependsOn\":[\"zzzz\"]");
-        assertProblems(json, "/requirements/1/dependsOn/0");
+    void criteriaMustBeContiguousAndAtMostEight() {
+        String markdown = VALID.replace("### AK-1", "### AK-2");
+        assertProblems(markdown, "/acceptanceCriteria/0");
+        String tooMany = VALID.replace("## Hintergrund", "### AK-2\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-3\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-4\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-5\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-6\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-7\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-8\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n### AK-9\n\n- **Gegeben** g\n- **Wenn** w\n- **Dann** t\n\n## Hintergrund");
+        assertProblems(tooMany, "/acceptanceCriteria");
     }
 
     @Test
-    void duplicateRequirementKeyIsReported() {
-        String json = VALID.replace("\"key\":\"bbbb\"", "\"key\":\"aaaa\"");
-        assertProblems(json, "/requirements/1/key");
+    void missingFrontmatterIsRejectedWithoutThrowing() {
+        assertThat(validator.validate("## Ziel\n\nno frontmatter")).isInstanceOf(Invalid.class);
     }
 
-    @Test
-    void invalidJsonIsRejectedWithoutThrowing() {
-        var outcome = validator.validate("{nicht json");
-        assertThat(outcome).isInstanceOf(Invalid.class);
-    }
-
-    private void assertProblems(String json, String... paths) {
-        var outcome = validator.validate(json);
+    private void assertProblems(String markdown, String... paths) {
+        var outcome = validator.validate(markdown);
         assertThat(outcome).isInstanceOf(Invalid.class);
         List<String> found = ((Invalid) outcome).errors().stream().map(Problem::path).toList();
         assertThat(found).contains(paths);

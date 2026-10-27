@@ -3,25 +3,22 @@ package de.acme.speclab.spec.application;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Paketmodell im Format factory-spec/v1. Die Felder stehen in der Reihenfolge, in der Jackson sie schreibt;
- * daraus entsteht der Hash, also nie ohne Versionsanhebung umsortieren.
- *
- * Hinweis: Das offizielle Schema liegt nicht in diesem Repo (Design, offene Frage 2). Dieses Modell ist der
- * SpecLab-Entwurf nach dem Design; der Validator entscheidet, ob es dem Schema entspricht.
- */
+/** Interne Quelldaten für das Markdown-Format factory-spec/v1. */
 public record FactorySpecDocument(
         String format,
         String workItemKey,
+        String title,
         UUID specVersionId,
         int versionNo,
         String status,
         String why,
         String what,
+        String designMd,
         List<String> assumptions,
         List<Requirement> requirements,
         List<Decision> decisions,
-        List<KnowledgeItem> knowledge) {
+        List<KnowledgeItem> knowledge,
+        List<PlanItem> ticketPlan) {
 
     public static final String FORMAT = "factory-spec/v1";
 
@@ -33,4 +30,7 @@ public record FactorySpecDocument(
     public record Decision(String topic, String status, String text) {}
 
     public record KnowledgeItem(String kind, String title, String text) {}
+
+    public record PlanItem(String requirementKey, String title, List<String> scenarioTitles,
+                          List<String> blockedBy, String action, String ticketKey) {}
 }

@@ -31,7 +31,7 @@ class SpecExportController {
      * Übergabepaket im Format factory-spec/v1 für API-Token (Scope spec:export, Rolle DEV oder QA).
      * 200 mit Paket, 422 mit Validierungsfehlern (kein Paket), 503 wenn kein Validator verfügbar ist.
      */
-    @GetMapping(value = "/api/export/specs/{vid}/factory-spec")
+    @GetMapping(value = "/api/export/specs/{vid}/factory-spec", produces = "text/markdown;charset=UTF-8")
     ResponseEntity<?> factorySpec(@PathVariable UUID vid) {
         return FactorySpecResponses.of(vid, factorySpec.export(vid, ApiClientContext.current().orElse(null)));
     }

@@ -20,10 +20,10 @@ final class FactorySpecResponses {
     static ResponseEntity<?> of(UUID vid, Result result) {
         return switch (result) {
             case Delivered d -> ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"spec-" + vid + ".factory-spec.json\"")
+                    .contentType(MediaType.parseMediaType("text/markdown;charset=UTF-8"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"spec-" + vid + ".factory-spec.md\"")
                     .header("X-Factory-Spec-Hash", d.sha256())
-                    .body(d.json());
+                    .body(d.markdown());
             case Rejected r -> problem(HttpStatus.UNPROCESSABLE_ENTITY, "Paket ungültig",
                     "Der Validator hat das Paket abgelehnt.", "errors", r.errors());
             case NotConfigured n -> problem(HttpStatus.SERVICE_UNAVAILABLE, "Validator nicht eingerichtet",

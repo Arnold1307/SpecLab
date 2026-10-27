@@ -72,14 +72,14 @@
 
 Die Reihenfolge folgt dem Nutzen: zuerst das, was andere Systeme blockiert, dann Klarheit für Nutzer, dann Breite.
 
-### Phase 1 – Übergabe `factory-spec/v1` (Export umgesetzt; Zielsystem-Integration offen)
+### Phase 1 – Übergabe `factory-spec/v1` (Markdown-Export umgesetzt; Zielsystem-Integration offen)
 
-Ziel: Eine freigegebene Spec-Version lässt sich als `factory-spec/v1` exportieren, wird vom Pontix-`FactorySpecValidator` geprüft und von Flightdeck und ACTOR importiert.
+Ziel: Eine freigegebene Spec-Version lässt sich als gemeinsames Markdown-Format `factory-spec/v1` exportieren und von Flightdeck sowie ACTOR importieren.
 
-1. **Umgesetzt:** JSON-Export `factory-spec/v1` mit SHA-256-Hash, Audit und `StructuralFactorySpecValidator`; Browser- und Token-Endpunkte sind dokumentiert in `docs/08-operations.md`.
-2. **Offen:** Verbindliches Schema und Pontix-Validator beschaffen; die aktuelle Prüfung bestätigt keine Kompatibilität mit dem offiziellen Schema.
-3. **Offen:** Ticket-Plan im selben Paketformat abbilden und mit den Verantwortlichen von Flightdeck und ACTOR abstimmen.
-4. **Offen:** Paket mit realen Zielsystemen importieren und Empfang/Hash prüfen. Siehe `TODO.md`.
+1. **Umgesetzt:** Markdown-Export `factory-spec/v1` mit SHA-256-Hash, Audit und Strukturprüfung; beide Endpunkte stehen in `docs/08-operations.md`.
+2. **Teilweise umgesetzt:** SpecLab bildet die derzeitigen Pontix-/Flightdeck-Prüfregeln lokal nach. Eine gemeinsam nutzbare Validator-Abhängigkeit und stabile Kriterien-IDs über Versionen fehlen.
+3. **Teilweise umgesetzt:** Ticket-Plan-Snapshot steht im `## Hintergrund`; Flightdecks Importmodell verwirft diesen Abschnitt. Für strukturierten Import braucht es eine Erweiterung des Zielvertrags.
+4. **Offen:** Import in Flightdeck real prüfen und einen ACTOR-Importer samt Empfang/Hash-Verifikation definieren. Siehe `TODO.md`.
 
 ### Phase 2 – Workflow aufräumen
 
@@ -134,6 +134,6 @@ Ziel: Eine freigegebene Spec-Version lässt sich als `factory-spec/v1` exportier
 
 ## Nachtrag (2026-10-27)
 
-Der Factory-Spec-Export wurde auf dem Feature-Branch implementiert: Token- und Sitzungsendpunkt, SHA-256-Prüfsumme, Audit-Einträge, SpecLab-Strukturprüfung und Export-Schaltfläche im Spec-Tab. Verifikation: Backend 720 Tests; Frontend 227 Tests; Lint und Build erfolgreich.
+Der Factory-Spec-Export wurde zunächst als JSON umgesetzt und danach anhand der lokalen Pontix- und Flightdeck-Verträge auf das gemeinsame Markdown-Format korrigiert. Diese Markdown-Umstellung braucht vor dem Merge einen frischen Build- und Testlauf.
 
-Damit ist die ursprüngliche Lücke B1 teilweise geschlossen. Offen bleiben das verbindliche Pontix-Schema samt offiziellem Validator, die Aufnahme des Ticket-Plans in das Format sowie reale Import- und Empfangstests mit Flightdeck und ACTOR. Siehe `TODO.md` und [Export-Design](../specs/2026-10-27-speclab-factory-spec-export-design.md).
+Damit ist B1 als exportierbare Datei teilweise geschlossen. Offen bleiben die gemeinsame Validator-Verteilung, versionsstabile Kriterien-IDs, Ticket-Plan-Übernahme im Flightdeck-Modell sowie reale Import- und Empfangstests mit Flightdeck und ACTOR. Siehe `TODO.md` und [Export-Design](../specs/2026-10-27-speclab-factory-spec-export-design.md).

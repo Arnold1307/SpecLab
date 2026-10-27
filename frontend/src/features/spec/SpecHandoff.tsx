@@ -44,7 +44,7 @@ export function SpecHandoff({ specId, versionNo, ticketKey, factoryExport = fals
     }
     if (!response.ok) throw toApiError(response, await response.json().catch(() => null));
     const sha256 = response.headers.get('X-Factory-Spec-Hash') ?? '';
-    saveBlob(await response.blob(), `spec-${safeKey}-v${versionNo}.factory-spec.json`);
+    saveBlob(await response.blob(), `spec-${safeKey}-v${versionNo}.factory-spec.md`);
     return { kind: 'delivered', sha256 };
   } });
   return <section aria-label="Spec-Übergabe" className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -58,7 +58,7 @@ export function SpecHandoff({ specId, versionNo, ticketKey, factoryExport = fals
 
     {factoryExport && <div className="space-y-2 border-t border-border pt-3">
       <h3 className="text-sm font-medium">Übergabe an Flightdeck und ACTOR (factory-spec/v1)</h3>
-      <p className="text-sm text-muted-foreground">Erzeugt das Übergabepaket im Format factory-spec/v1. Es wird vor dem Download geprüft; ein ungültiges Paket wird nicht geliefert.</p>
+      <p className="text-sm text-muted-foreground">Erzeugt die gemeinsame Markdown-Datei im Format factory-spec/v1. Sie wird vor dem Download geprüft; ein ungültiges Paket wird nicht geliefert.</p>
       <Button variant="outline" onClick={() => factory.mutate()} disabled={factory.isPending}>
         {factory.isPending ? 'Paket wird geprüft …' : 'Paket erzeugen'}
       </Button>
