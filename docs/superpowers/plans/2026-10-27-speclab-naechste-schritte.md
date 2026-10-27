@@ -1,7 +1,7 @@
 # SpecLab – Bestandsaufnahme und nächste Schritte
 
-**Datum:** 2026-10-27 · **Status:** Vorschlag, noch nicht abgestimmt
-**Grundlage:** statische Analyse von Code, Tests und Doku (`docs/07-roadmap.md`, `docs/09-verbesserungen-und-befunde.md`, `TODO.md`). Die App wurde dafür nicht gestartet und die Tests nicht ausgeführt. Der letzte dokumentierte grüne Lauf ist vom 2026-10-25 (Backend 702 Tests, Vitest 223, Playwright 10/10).
+**Datum:** 2026-10-27 · **Status:** Bestandsaufnahme mit Umsetzungsnachtrag
+**Grundlage:** ursprüngliche statische Analyse von Code, Tests und Doku (`docs/07-roadmap.md`, `docs/09-verbesserungen-und-befunde.md`, `TODO.md`). Die nachfolgenden Ergebnisse zum Factory-Spec-Export stehen im Nachtrag am Ende dieser Datei.
 
 ---
 
@@ -9,7 +9,7 @@
 
 | Frage | Antwort |
 |---|---|
-| Ist alles im Backend? | Fachlich weitgehend ja: 23 Module, rund 90 Endpunkte. Es gibt aber **zwei Workflow-Modelle nebeneinander** und eine **Freigabe-API ohne Oberfläche**. Der `factory-spec/v1`-Export fehlt ganz. |
+| Ist alles im Backend? | Fachlich weitgehend ja: 23 Module, rund 90 Endpunkte. Es gibt aber **zwei Workflow-Modelle nebeneinander** und eine **Freigabe-API ohne Oberfläche**. Der `factory-spec/v1`-Export wurde inzwischen umgesetzt; offizielle Schemaprüfung und Zielsystem-Import bleiben offen. |
 | Ist der Workflow gut? | Der Kern (Workshop → Spec → Review → Gate 1–3 → Ticket-Plan → Retro) ist stimmig. Der **Zustandsraum ist aber verwachsen**: `Stage` hat 13 Werte aus zwei Ausbaustufen, die Workflow-Engine kennt nur Gate 1, und Gate 3 ist noch eine **Demo-Simulation**. |
 | Ist das Frontend gut genug? | Technisch solide: Lazy-Routen, React Query in 20 Dateien, axe-Prüfungen, Fehlerzustände. Für **Erstnutzer schwer verständlich**: 15 flache Menüpunkte, drei Platzhalterseiten, doppelte Routen und Begriffe, die nicht zum Ablauf passen. |
 | Fehlen Tests? | Ja, gezielt: dünne Abdeckung bei den Gate-Modulen, große ungetestete Seiten im Frontend (`ProjectsPage` mit 495 Zeilen) und **kein einziger End-to-End-Test gegen das echte Backend**. |
@@ -23,7 +23,7 @@
 
 | # | Befund | Beleg | Gewicht |
 |---|---|---|---|
-| B1 | **`factory-spec/v1`-Export fehlt.** Es gibt nur ein Markdown-Paket und lesenden MCP-Zugriff. | Kein Treffer für `factory-spec`/`FactorySpec`; `spec/api/SpecHandoff.java` | Hoch (Top-Priorität laut `TODO.md`) |
+| B1 | ~~`factory-spec/v1`-Export fehlt.~~ Export und SpecLab-Strukturprüfung inzwischen umgesetzt; offizielles Schema und Flightdeck/ACTOR-Import noch offen. | `TODO.md`; Design-Nachtrag | Folgearbeit |
 | B2 | **Zwei Freigabewege.** `approval` bietet `/api/specs/{id}/gate1-approvals`; das Frontend nutzt jedoch die Workflow-Engine (`ApprovalModal`). `ApprovalCard.tsx` hängt nirgends ein. | `features/approval/ApprovalCard.tsx` wird nur im eigenen Test verwendet | Hoch |
 | B3 | **Verwachsenes `Stage`-Enum.** Es mischt Stufe-1-Werte (`IMPLEMENTATION`, `DEV_TEST`, `STAGING`, `PRODUCTION`) mit Stufe-2-Werten (`APPROVED`, `IN_DEMO`, `DEMO_DONE`, `IN_ACCEPTANCE`, …). Unklar, welche Werte noch erreichbar sind. | `shared/Stage.java` | Hoch |
 | B4 | **Die Workflow-Engine deckt nur Gate 1 ab.** Sie hört auf `SpecSubmitted`, `SpecApproved` und `ChangesRequested`, nicht auf Gate 2 (Abnahme) oder Gate 3 (Release). Vorlagen wie `security-review` steuern also nur den Anfang. | `workflow/application/WorkflowEventListener.java` | Mittel |
@@ -72,17 +72,14 @@
 
 Die Reihenfolge folgt dem Nutzen: zuerst das, was andere Systeme blockiert, dann Klarheit für Nutzer, dann Breite.
 
-### Phase 1 – Übergabe `factory-spec/v1` (Top-Priorität)
+### Phase 1 – Übergabe `factory-spec/v1` (Export umgesetzt; Zielsystem-Integration offen)
 
 Ziel: Eine freigegebene Spec-Version lässt sich als `factory-spec/v1` exportieren, wird vom Pontix-`FactorySpecValidator` geprüft und von Flightdeck und ACTOR importiert.
 
-1. Das Format `factory-spec/v1` und die Validator-Schnittstelle aus Pontix beschaffen (Schema, Pflichtfelder, Versionierung). **Klären:** Bibliothek, CLI oder HTTP-Aufruf?
-2. Design-Spec schreiben (`design-spec`-Skill). Inhalt: Zuordnung von Anforderung, Szenario, Entscheidung, Glossar, Quellen und Ticket-Plan auf das Format.
-3. Backend: einen `FactorySpecExporter` im Modul `spec`, aufgebaut auf `SpecHandoff`, mit Endpunkt `GET /api/specs/{vid}/export/factory-spec`. Der Validator läuft vor der Auslieferung, und eine Validierungsfehlerliste wird als 422 zurückgegeben.
-4. Audit-Aktion `SPEC_EXPORTED` mit Hash des Pakets.
-5. Frontend: Export-Schaltfläche im `SpecHandoff`, mit Anzeige der Validierungsfehler.
-6. Tests: Golden-File-Test gegen eine Beispiel-Spec, Validator-Fehlerfall, Rechteprüfung (nur freigegebene Versionen, Projektmitglieder).
-7. Den Empfang in Flightdeck und ACTOR prüfen (TODO.md, letzter Punkt).
+1. **Umgesetzt:** JSON-Export `factory-spec/v1` mit SHA-256-Hash, Audit und `StructuralFactorySpecValidator`; Browser- und Token-Endpunkte sind dokumentiert in `docs/08-operations.md`.
+2. **Offen:** Verbindliches Schema und Pontix-Validator beschaffen; die aktuelle Prüfung bestätigt keine Kompatibilität mit dem offiziellen Schema.
+3. **Offen:** Ticket-Plan im selben Paketformat abbilden und mit den Verantwortlichen von Flightdeck und ACTOR abstimmen.
+4. **Offen:** Paket mit realen Zielsystemen importieren und Empfang/Hash prüfen. Siehe `TODO.md`.
 
 ### Phase 2 – Workflow aufräumen
 
@@ -134,3 +131,9 @@ Ziel: Eine freigegebene Spec-Version lässt sich als `factory-spec/v1` exportier
 2. Für Gate 1: Workflow-Engine oder Modul `approval` als einziger Weg?
 3. Gate 3: Welcher Nachweis zählt als „released“ (Jira, Repo-Tag, manuell)?
 4. Sollen Archiv, Trends und Incident gebaut werden oder vorerst ganz aus dem Produkt verschwinden?
+
+## Nachtrag (2026-10-27)
+
+Der Factory-Spec-Export wurde auf dem Feature-Branch implementiert: Token- und Sitzungsendpunkt, SHA-256-Prüfsumme, Audit-Einträge, SpecLab-Strukturprüfung und Export-Schaltfläche im Spec-Tab. Verifikation: Backend 720 Tests; Frontend 227 Tests; Lint und Build erfolgreich.
+
+Damit ist die ursprüngliche Lücke B1 teilweise geschlossen. Offen bleiben das verbindliche Pontix-Schema samt offiziellem Validator, die Aufnahme des Ticket-Plans in das Format sowie reale Import- und Empfangstests mit Flightdeck und ACTOR. Siehe `TODO.md` und [Export-Design](../specs/2026-10-27-speclab-factory-spec-export-design.md).

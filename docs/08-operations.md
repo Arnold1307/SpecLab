@@ -105,11 +105,13 @@ Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
 Freigegebene Spec-Versionen (Status `APPROVED`, `SUPERSEDED`) sind für Entwickler-Werkzeuge lesbar:
 
 - **Markdown-Paket:** `GET /api/export/specs/{versionId}` mit Token, liefert eine Datei mit Versions-ID, Anforderungen, Quellen, Szenarien, Annahmen, Entscheidungen, Glossar und Standards.
+- **Factory-Spec-Paket:** `GET /api/export/specs/{versionId}/factory-spec` mit API-Token (Scope `spec:export`, Rolle DEV oder QA) oder `GET /api/specs/{versionId}/factory-spec` mit menschlicher Sitzung. Die Sitzung nutzt dieselbe Projekt-Leseberechtigung wie der ZIP-Export; API-Tokens werden am Sitzungs-Endpunkt mit `403` abgewiesen. Der Export liefert JSON im Format `factory-spec/v1` und den SHA-256-Hash im Header `X-Factory-Spec-Hash`. Vor der Ausgabe prüft `StructuralFactorySpecValidator` die Paketstruktur. Das ist keine offizielle Pontix-Schema-Prüfung.
 - **MCP-Server:** `POST /mcp` (JSON-RPC 2.0, Streamable HTTP mit einer JSON-Antwort je Anfrage). Werkzeuge `search_specs` und `get_spec`, Ressourcen `speclab://spec/{versionId}`. Liefert dasselbe Paket wie der Export.
 
 Regeln:
 - Das Token braucht den Scope `spec:export` und ein **Projekt**. Ein Token mit `spec:export` ohne Projekt wird beim Anlegen abgelehnt.
 - Der Ersteller des Tokens muss die Rolle **DEV** oder **QA** haben. Die Rolle wird bei jedem Zugriff geprüft; verliert die Person sie, verliert das Token den Zugriff.
+- Ein strukturell ungültiges Factory-Spec-Paket wird mit `422` und einer Liste aus Pfad und Fehlermeldung abgelehnt. Bei nicht verfügbarem Validator wird `503` geliefert; ein Paket wird in beiden Fällen nicht ausgegeben.
 - Fremde Projekte und Entwürfe, Versionen in Prüfung oder archivierte Versionen erscheinen als „nicht gefunden“.
 - Der MCP-Server ist ausschließlich lesend. Er schreibt nichts ins Repository und nicht nach Jira.
 

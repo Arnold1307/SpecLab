@@ -1,7 +1,7 @@
 # factory-spec/v1 Export – Umsetzungsplan
 
 **Datum:** 2026-10-27 · **Design:** [2026-10-27-speclab-factory-spec-export-design.md](../specs/2026-10-27-speclab-factory-spec-export-design.md)
-**Vorbedingung:** Offene Fragen 1 und 2 im Design sind beantwortet. Ohne sie werden nur die Schritte 1–5 umgesetzt (fail closed).
+**Status (2026-10-27):** Export, SpecLab-Strukturprüfung, Audit, Session-Endpunkt und Frontend sind umgesetzt. Dieser Plan beschreibt den ursprünglichen Vorschlag; Abweichungen und offene Integrationsarbeiten stehen im Design-Nachtrag und in `TODO.md`.
 
 ## Schritte
 
@@ -77,3 +77,10 @@ Erst melden, wenn alle drei Blöcke grün sind. Schritt 6 nur nach beantworteter
 
 ## Abnahme
 Die Acceptance Criteria 1–10 aus dem Design. Besonders: Acceptance 3 (503 ohne Validator) und 6 (deterministischer Hash) prüfen, bevor die Anbindung gemerged wird.
+
+## Umsetzungsnachtrag (2026-10-27)
+
+- Umgesetzt: Export, SHA-256-Prüfsumme, Audit, `StructuralFactorySpecValidator`, Token- und Sitzungsendpunkt sowie SpecLab-Frontend.
+- Der Pontix-Validator und das verbindliche Schema sind nicht im Repository verfügbar. Die Strukturprüfung ist keine Bestätigung gegen dieses Schema.
+- Tests laut Abschlusslauf: Backend 720; Frontend 227; Frontend-Lint und Build erfolgreich.
+- Noch offen: Ticket-Plan-Mapping und Empfangs-/Importprüfung in Flightdeck und ACTOR. Siehe `TODO.md`.
