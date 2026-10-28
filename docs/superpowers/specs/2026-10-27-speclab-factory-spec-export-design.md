@@ -4,13 +4,13 @@
 **Übergeordnet:** [SDLC-Workflow Welle 5 – Spec-Übergabe](2026-10-20-speclab-sdlc-welle5-uebergabe-design.md), Abschnitt 4.2
 **Quelle der Priorität:** `TODO.md` (Projektübersicht Kapitel 8 und 9)
 
-Entscheidungen, die ich selbst getroffen habe, sind mit **(meine Wahl)** markiert. Der gemeinsame Vertrag ist Markdown mit YAML-Frontmatter; Referenzen sind Pontix `docs/superpowers/specs/2026-10-15-factory-anbindung-design.md` und Flightdeck `docs/factory/specs/2026-10-15-factory-conventions-spec-format-design.md`. Ein JSON-Schema gibt es dafür nicht.
+Entscheidungen, die ich selbst getroffen habe, sind mit **(meine Wahl)** markiert. Der gemeinsame Vertrag ist Markdown mit YAML-Frontmatter und orientiert sich an der bestehenden Formatbeschreibung. Ein JSON-Schema gibt es dafür nicht.
 
 ## 1. Intention
 
-Eine freigegebene Spec-Version soll als Übergabepaket im gemeinsamen Markdown-Format `factory-spec/v1` vorliegen. SpecLab exportiert inzwischen YAML-Frontmatter sowie Ziel, Nicht-Ziele, Akzeptanzkriterien und Hintergrund. Die Strukturprüfung folgt den vorhandenen Regeln aus Pontix und dem Flightdeck-Parser. Der reale Import wurde noch nicht ausgeführt.
+Eine freigegebene Spec-Version soll als Übergabepaket im gemeinsamen Markdown-Format `factory-spec/v1` vorliegen. SpecLab exportiert YAML-Frontmatter sowie Ziel, Nicht-Ziele, Akzeptanzkriterien und Hintergrund. Die Strukturprüfung folgt den vorhandenen Regeln des Pontix-Prüfers. Der reale Import wurde noch nicht ausgeführt.
 
-Nutzen: Ein Dev oder QA exportiert eine Version einmal. Flightdeck kann Ziel, Nicht-Ziele und Akzeptanzkriterien als Spec-Entwurf übernehmen. Weitere SpecLab-Details und der Ticket-Plan stehen im Hintergrundabschnitt; Flightdecks aktueller Import übernimmt diesen Abschnitt nicht in seine Spec-Daten.
+Nutzen: Ein Dev oder QA exportiert eine Version einmal. Importierende Systeme können Ziel, Nicht-Ziele und Akzeptanzkriterien als Spec-Entwurf übernehmen. Weitere SpecLab-Details und der Ticket-Plan stehen im Hintergrundabschnitt; die strukturierte Übernahme hängt vom jeweiligen Importmodell ab.
 
 ## 2. Ziele
 
@@ -22,7 +22,7 @@ Nutzen: Ein Dev oder QA exportiert eine Version einmal. Flightdeck kann Ziel, Ni
 
 ## 3. Nicht-Ziele
 
-- Kein Schreibzugriff auf Flightdeck, ACTOR oder Jira. Das Paket wird abgeholt, nicht gepusht.
+- Kein Schreibzugriff auf externe Systeme. Das Paket wird abgeholt, nicht gepusht.
 - Kein eigener Import-Client. Der Ticket-Plan wird als menschenlesbarer Snapshot in `## Hintergrund` mitgegeben; ein Zielsystem kann ihn nur strukturiert übernehmen, wenn sein Importvertrag das unterstützt.
 - Keine Änderung am Markdown-Export und am MCP-Protokoll.
 - Keine Migration. Das Paket wird on-the-fly aus den bestehenden Tabellen erzeugt.
@@ -45,7 +45,7 @@ Nutzen: Ein Dev oder QA exportiert eine Version einmal. Flightdeck kann Ziel, Ni
 ### 4.3 Aufbau: Mapper plus Validator-Port
 
 - **`FactorySpecMapper`** (Paket `spec.application`): wandelt `SpecExportService`-Eingaben in das Paketmodell. Reine Funktion, ohne I/O, testbar mit Golden Files.
-- **`FactorySpecValidator`** (Port, Interface in `spec.application`): prüft den Factory-Spec-v1-Markdowntext. Die SpecLab-Implementierung folgt den vorhandenen Regeln aus Pontix und Flightdeck, ist aber noch keine gemeinsam genutzte Laufzeit-Abhängigkeit.
+- **`FactorySpecValidator`** (Port, Interface in `spec.application`): prüft den Factory-Spec-v1-Markdowntext. Die SpecLab-Implementierung folgt den vorhandenen Regeln des Pontix-Prüfers, ist aber noch keine gemeinsam genutzte Laufzeit-Abhängigkeit.
 - **Fail closed (meine Wahl):** Ist kein Validator konfiguriert, antwortet der Endpunkt mit **503** und einer klaren Meldung. Es wird nie ungeprüft exportiert. Damit kann Phase 1 gebaut werden, bevor der Validator feststeht.
 - Der Validator-Port wird nicht aus dem Frontend oder der Konfiguration in der Datenbank gelesen, nur aus Spring-Konfiguration (**meine Wahl**: Pflicht für eine Prüfung, die vor dem Export läuft).
 
@@ -72,7 +72,7 @@ Fehlerformat: RFC 9457 Problem-Detail, wie bestehende Fehler in `shared` (**Anna
 
 ### 4.6 Frontend
 
-- Am bestehenden `SpecHandoff` (`features/spec/SpecHandoff.tsx`) ein Abschnitt „Übergabe an Flightdeck/ACTOR“ mit Knopf **„Paket erzeugen und herunterladen“** (**meine Wahl**: Download, kein Direktversand).
+- Am bestehenden `SpecHandoff` (`features/spec/SpecHandoff.tsx`) ein Abschnitt für externe Werkzeuge mit Knopf **„Paket erzeugen und herunterladen“** (**meine Wahl**: Download, kein Direktversand).
 - Bei 422: Liste der Validierungsfehler mit Pfad und Meldung, kein Download.
 - Bei 503: Hinweis „Der Validator ist für diese Installation nicht eingerichtet“ (kein Fehlerbild, sondern Zustand).
 - Bei 409: Hinweis, dass nur freigegebene Versionen übergeben werden.
@@ -111,16 +111,16 @@ Siehe Plan, Abschnitt „Prüfungen“. Kurz: Golden-File-Test des Mappers, Vali
 ## 8. Annahmen
 
 1. Das Format ist Markdown mit YAML-Frontmatter, `## Ziel`, `## Nicht-Ziele`, `## Akzeptanzkriterien` und `## Hintergrund`.
-2. Pontix und Flightdeck besitzen derzeit getrennte Validator-Implementierungen. SpecLab bildet die gemeinsamen strukturellen Regeln lokal nach; eine gemeinsam nutzbare Abhängigkeit muss noch bereitgestellt werden.
-3. Flightdeck und ACTOR holen das Paket manuell oder über ihren eigenen Import ab. SpecLab ruft sie nicht auf.
-4. Der v1-Import in Flightdeck speichert Ziel, Nicht-Ziele und Kriterien, nicht den Hintergrundabschnitt. Requirements, Quellen, Entscheidungen und Ticket-Plan bleiben dort derzeit lesbarer Kontext, kein importiertes Datenmodell.
+2. Pontix und SpecLab besitzen derzeit getrennte Validator-Implementierungen. SpecLab bildet die gemeinsamen strukturellen Regeln lokal nach; eine gemeinsam nutzbare Abhängigkeit muss noch bereitgestellt werden.
+3. Externe Werkzeuge holen das Paket manuell oder über ihren eigenen Import ab. SpecLab ruft sie nicht auf.
+4. Importmodelle können Ziel, Nicht-Ziele und Kriterien übernehmen; der Hintergrundabschnitt mit Anforderungen, Quellen, Entscheidungen und Ticket-Plan bleibt lesbarer Kontext, sofern kein Importmodell dafür existiert.
 5. Fehlerformat RFC 9457 wird im Projekt bereits verwendet (zu prüfen).
 
 ## 9. Offene Fragen
 
 1. **Validator-Verteilung:** Pontix stellt einen HTTP-Prüfdienst bereit, den SpecLab optional aufruft; eine gemeinsam genutzte Bibliothek gibt es nicht. Soll die Verbindung in einer späteren Deployment-Stufe verpflichtend werden?
 2. **Stabile Kriterien-IDs:** Wie werden IDs bei geänderten Specs erhalten? SpecLab nummeriert derzeit die Szenarien pro Export fortlaufend; eine dauerhafte Zuordnung fehlt.
-3. **Versionierung:** Was passiert, wenn Flightdeck `factory-spec/v2` verlangt? Soll SpecLab mehrere Versionen gleichzeitig ausgeben?
+3. **Versionierung:** Was passiert, wenn ein Zielsystem `factory-spec/v2` verlangt? Soll SpecLab mehrere Versionen gleichzeitig ausgeben?
 4. **Wer exportiert:** Token-Export bleibt DEV/QA; der Browser-Endpunkt nutzt die Work-Item-Leseberechtigung wie ZIP. Diese Entscheidung ist umgesetzt.
 5. **Empfang:** Wie prüft das Ziel den Empfang (TODO.md, letzter Punkt)? Braucht es einen Rückkanal, z. B. eine Empfangsbestätigung mit Hash?
 
@@ -136,8 +136,8 @@ Abweichungen und Grenzen:
 - **Sitzungszugriff für Browser.** Der Endpunkt nutzt die Leseberechtigung der Work Item wie der ZIP-Export. API-Tokens werden dort mit `403` abgewiesen; sie verwenden den Token-Endpunkt mit Scope `spec:export` und Rolle DEV oder QA.
 - **Nicht veröffentlichte oder fremde Versionen liefern 404.** So kann ein Token nicht erkennen, ob ein fremder oder nicht exportierbarer Entwurf existiert.
 - **Ablehnungen werden als Ergebnis zurückgegeben, nicht als Exception.** So bleibt der Audit-Eintrag auch bei einem Fehler erhalten.
-- **Kriterien-IDs und Datenumfang.** IDs werden pro Export in Requirement-/Szenario-Reihenfolge als `AK-1` usw. erzeugt, aber nicht versionsübergreifend gespeichert. Der Ticket-Plan erscheint im Hintergrund, den Flightdecks Importmodell nicht übernimmt.
-- **Zielsysteme.** Flightdeck besitzt einen Markdown-Importer, ACTOR noch keinen. Import und Empfangsbestätigung sind noch nicht Ende-zu-Ende geprüft.
+- **Kriterien-IDs und Datenumfang.** IDs werden pro Export in Requirement-/Szenario-Reihenfolge als `AK-1` usw. erzeugt, aber nicht versionsübergreifend gespeichert. Der Ticket-Plan erscheint im Hintergrund; seine strukturierte Übernahme ist noch ungeklärt.
+- **Zielsysteme.** Import und Empfangsbestätigung sind noch nicht Ende-zu-Ende geprüft.
 
 ### Verifikation
 

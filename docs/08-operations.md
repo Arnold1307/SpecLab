@@ -105,14 +105,14 @@ Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
 Freigegebene Spec-Versionen (Status `APPROVED`, `SUPERSEDED`) sind für Entwickler-Werkzeuge lesbar:
 
 - **Markdown-Paket:** `GET /api/export/specs/{versionId}` mit Token, liefert eine Datei mit Versions-ID, Anforderungen, Quellen, Szenarien, Annahmen, Entscheidungen, Glossar und Standards.
-- **Factory-Spec-Paket:** `GET /api/export/specs/{versionId}/factory-spec` mit API-Token (Scope `spec:export`, Rolle DEV oder QA) oder `GET /api/specs/{versionId}/factory-spec` mit menschlicher Sitzung. Die Sitzung nutzt dieselbe Projekt-Leseberechtigung wie der ZIP-Export; API-Tokens werden am Sitzungs-Endpunkt mit `403` abgewiesen. Beide Endpunkte liefern Markdown mit YAML-Frontmatter im gemeinsamen Format `factory-spec/v1` (`text/markdown`) und den SHA-256-Hash im Header `X-Factory-Spec-Hash`. Vor der Ausgabe prüft `StructuralFactorySpecValidator` Pflichtabschnitte, Frontmatter, Akzeptanzkriterien und Feldlängen. Die Regeln sind lokal nach den vorhandenen Pontix-/Flightdeck-Prüfern umgesetzt; es gibt noch keine gemeinsam genutzte Validator-Abhängigkeit.
+- **Factory-Spec-Paket:** `GET /api/export/specs/{versionId}/factory-spec` mit API-Token (Scope `spec:export`, Rolle DEV oder QA) oder `GET /api/specs/{versionId}/factory-spec` mit menschlicher Sitzung. Die Sitzung nutzt dieselbe Projekt-Leseberechtigung wie der ZIP-Export; API-Tokens werden am Sitzungs-Endpunkt mit `403` abgewiesen. Beide Endpunkte liefern Markdown mit YAML-Frontmatter im gemeinsamen Format `factory-spec/v1` (`text/markdown`) und den SHA-256-Hash im Header `X-Factory-Spec-Hash`. Vor der Ausgabe prüft `StructuralFactorySpecValidator` Pflichtabschnitte, Frontmatter, Akzeptanzkriterien und Feldlängen. Die Regeln sind lokal nach vorhandenen Validator-Implementierungen umgesetzt; es gibt noch keine gemeinsam genutzte Validator-Abhängigkeit. Das Paket wird zum Download bereitgestellt und nicht automatisch an externe Werkzeuge übertragen.
 - **MCP-Server:** `POST /mcp` (JSON-RPC 2.0, Streamable HTTP mit einer JSON-Antwort je Anfrage). Werkzeuge `search_specs` und `get_spec`, Ressourcen `speclab://spec/{versionId}`. Liefert dasselbe Paket wie der Export.
 
 Regeln:
 - Das Token braucht den Scope `spec:export` und ein **Projekt**. Ein Token mit `spec:export` ohne Projekt wird beim Anlegen abgelehnt.
 - Der Ersteller des Tokens muss die Rolle **DEV** oder **QA** haben. Die Rolle wird bei jedem Zugriff geprüft; verliert die Person sie, verliert das Token den Zugriff.
 - Ein strukturell ungültiges Factory-Spec-Paket wird mit `422` und einer Liste aus Pfad und Fehlermeldung abgelehnt. Bei nicht verfügbarem Validator wird `503` geliefert; ein Paket wird in beiden Fällen nicht ausgegeben.
-- Der Ticket-Plan steht als lesbarer Snapshot im Abschnitt `## Hintergrund`. Flightdecks Importmodell übernimmt diesen Abschnitt derzeit nicht in die importierte Spec.
+- Der Ticket-Plan steht als lesbarer Snapshot im Abschnitt `## Hintergrund`; ob er strukturiert übernommen wird, hängt vom Importmodell des Zielsystems ab.
 - Fremde Projekte und Entwürfe, Versionen in Prüfung oder archivierte Versionen erscheinen als „nicht gefunden“.
 - Der MCP-Server ist ausschließlich lesend. Er schreibt nichts ins Repository und nicht nach Jira.
 

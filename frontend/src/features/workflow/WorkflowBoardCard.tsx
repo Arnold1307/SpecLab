@@ -20,12 +20,9 @@ export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardPro
       <div>
         {/* Top meta row */}
         <div className="flex items-center justify-between gap-1 text-xs">
-          <Link
-            to={`/items/${card.ticketKey}`}
-            className="font-mono font-semibold text-primary hover:underline"
-          >
+          <span className="font-mono font-semibold text-primary">
             {card.ticketKey}
-          </Link>
+          </span>
           <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground uppercase">
             {card.priority}
           </span>
