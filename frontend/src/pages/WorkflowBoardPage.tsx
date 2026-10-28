@@ -8,6 +8,7 @@ import { ApprovalModal } from '@/features/workflow/ApprovalModal';
 import { TemplateSelector } from '@/features/workflow/TemplateSelector';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorNote } from '@/shared/ErrorNote';
 
 export default function WorkflowBoardPage() {
   const [filter, setFilter] = useState<'ALL' | 'AWAITING_ME' | 'BLOCKED'>('ALL');
@@ -43,12 +44,9 @@ export default function WorkflowBoardPage() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-5 text-destructive space-y-2">
-        <h3 className="font-semibold">Workflow Board konnte nicht geladen werden</h3>
-        <p className="text-sm">{(error as any)?.message || 'Unbekannter Serverfehler.'}</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Erneut versuchen
-        </Button>
+      <div className="space-y-2">
+        <h3 className="font-semibold text-destructive">Workflow Board konnte nicht geladen werden</h3>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
       </div>
     );
   }

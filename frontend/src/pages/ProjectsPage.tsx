@@ -1,4 +1,4 @@
-import { apiDetail } from '@/api/problem';
+import { ApiError, apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FolderKanban, Plus, Users, Shield, Trash2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import type {
   ProjectGroupMappingView,
   ProjectRole,
 } from '@/api/types';
+import { ErrorNote } from '@/shared/ErrorNote';
 
 export default function ProjectsPage() {
   const { refreshProjects } = useProject();
@@ -41,6 +42,7 @@ export default function ProjectsPage() {
   const [members, setMembers] = useState<ProjectMembershipView[]>([]);
   const [mappings, setMappings] = useState<ProjectGroupMappingView[]>([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
 
   // Add member modal/state
   const [newMemberPersonaId, setNewMemberPersonaId] = useState('');
@@ -52,6 +54,7 @@ export default function ProjectsPage() {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const data = await listProjects();
       setProjects(data);
@@ -74,16 +77,22 @@ export default function ProjectsPage() {
 
   async function handleSelectProject(project: ProjectView) {
     setSelectedProject(project);
+    setDetailsError(null);
+    setMembers([]);
+    setMappings([]);
     setLoadingDetails(true);
     try {
-      const [m, g] = await Promise.all([
-        getProjectMembers(project.id).catch(() => []),
-        getProjectMappings(project.id).catch(() => []),
+      const [membersResult, mappingsResult] = await Promise.allSettled([
+        getProjectMembers(project.id),
+        getProjectMappings(project.id),
       ]);
-      setMembers(m);
-      setMappings(g);
+      if (membersResult.status === 'fulfilled') setMembers(membersResult.value);
+      if (mappingsResult.status === 'fulfilled') setMappings(mappingsResult.value);
+      const failure = membersResult.status === 'rejected' ? membersResult.reason
+        : mappingsResult.status === 'rejected' ? mappingsResult.reason : null;
+      if (failure) setDetailsError(apiDetail(failure) || 'Fehler beim Laden der Projektdetails');
     } catch (err) {
-      setError(apiDetail(err) || 'Fehler beim Laden der Projektdetails');
+      setDetailsError(apiDetail(err) || 'Fehler beim Laden der Projektdetails');
     } finally {
       setLoadingDetails(false);
     }
@@ -203,7 +212,10 @@ export default function ProjectsPage() {
           {error && (
             <Alert variant="destructive">
               <AlertTitle>Fehler</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="flex items-center gap-3">
+                {error}
+                <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+              </AlertDescription>
             </Alert>
           )}
 
@@ -212,6 +224,13 @@ export default function ProjectsPage() {
               Lade Mitglieder und Rollen …
             </div>
           ) : (
+            <>
+            {detailsError && (
+              <ErrorNote
+                error={new ApiError(0, 'Fehler beim Laden der Projektdetails', detailsError)}
+                onRetry={() => void handleSelectProject(selectedProject)}
+              />
+            )}
             <div className="grid gap-6 md:grid-cols-2">
               {/* Projekt-Mitglieder */}
               <div className="rounded-lg border border-border bg-card p-5 space-y-4">
@@ -278,6 +297,7 @@ export default function ProjectsPage() {
                           </div>
                         </div>
                         <Button
+                          aria-label={`Mitglied ${m.personaId} entfernen`}
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:bg-destructive/10"
@@ -353,6 +373,7 @@ export default function ProjectsPage() {
                           </div>
                         </div>
                         <Button
+                          aria-label={`Mapping ${g.idpGroup} entfernen`}
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:bg-destructive/10"
@@ -366,6 +387,7 @@ export default function ProjectsPage() {
                 </div>
               </div>
             </div>
+            </>
           )}
         </div>
       ) : (
@@ -385,7 +407,10 @@ export default function ProjectsPage() {
           {error && (
             <Alert variant="destructive">
               <AlertTitle>Fehler</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="flex items-center gap-3">
+                {error}
+                <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+              </AlertDescription>
             </Alert>
           )}
 

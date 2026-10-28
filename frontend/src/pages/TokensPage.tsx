@@ -34,6 +34,7 @@ export default function TokensPage() {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const data = await listTokens();
       setTokens(data);
@@ -111,7 +112,10 @@ export default function TokensPage() {
       {error && (
         <Alert variant="destructive">
           <AlertTitle>Fehler</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="flex items-center gap-3">
+            {error}
+            <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+          </AlertDescription>
         </Alert>
       )}
 
@@ -202,6 +206,7 @@ export default function TokensPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button
+                        aria-label={`Token ${token.name} sperren`}
                         variant="ghost"
                         size="sm"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"

@@ -16,12 +16,20 @@ import java.util.stream.Collectors;
  * requirement text, sources, dependencies, scenarios and assumptions.
  */
 public record SpecComparison(int fromVersion, int toVersion, boolean purposeChanged, boolean scopeChanged,
+                             TextChange purposeChange, TextChange scopeChange,
                              List<String> addedRequirements, List<String> removedRequirements,
                              List<RequirementChange> changedRequirements,
                              List<String> addedAssumptions, List<String> removedAssumptions) {
 
-    /** Which parts of one requirement differ between the two versions. Field names are stable API values. */
-    public record RequirementChange(String requirement, List<String> fields) {}
+    /**
+     * Which parts of one requirement differ between the two versions. Field names are stable API values.
+     * {@code textChanges} carries the old and new wording for title and text changes so a reviewer can see the diff.
+     */
+    public record RequirementChange(String requirement, List<String> fields, List<TextChange> textChanges,
+                                    List<String> sourcesBefore, List<String> sourcesAfter) {}
+
+    /** Old and new wording of one changed text field ({@code TITLE} or {@code TEXT}). */
+    public record TextChange(String field, String before, String after) {}
 
     public static SpecComparison between(SpecView from, SpecView to) {
         Map<String, RequirementView> before = index(from.requirements());
@@ -37,12 +45,16 @@ public record SpecComparison(int fromVersion, int toVersion, boolean purposeChan
             RequirementView current = after.get(key);
             if (current == null) continue;
             List<String> fields = changedFields(old, current);
-            if (!fields.isEmpty()) changed.add(new RequirementChange(current.title(), fields));
+            if (!fields.isEmpty()) changed.add(new RequirementChange(current.title(), fields,
+                    textChanges(old, current, fields), old.sources(), current.sources()));
         }
 
+        boolean purposeChanged = !Objects.equals(clean(from.why()), clean(to.why()));
+        boolean scopeChanged = !Objects.equals(clean(from.what()), clean(to.what()));
         return new SpecComparison(from.versionNo(), to.versionNo(),
-                !Objects.equals(clean(from.why()), clean(to.why())),
-                !Objects.equals(clean(from.what()), clean(to.what())),
+                purposeChanged, scopeChanged,
+                purposeChanged ? new TextChange("WHY", clean(from.why()), clean(to.why())) : null,
+                scopeChanged ? new TextChange("WHAT", clean(from.what()), clean(to.what())) : null,
                 added, removed, changed,
                 difference(to.assumptions(), from.assumptions()),
                 difference(from.assumptions(), to.assumptions()));
@@ -64,6 +76,13 @@ public record SpecComparison(int fromVersion, int toVersion, boolean purposeChan
         if (!Objects.equals(old.dependsOn(), current.dependsOn())) fields.add("DEPENDENCIES");
         if (!scenarioKeys(old.scenarios()).equals(scenarioKeys(current.scenarios()))) fields.add("SCENARIOS");
         return fields;
+    }
+
+    private static List<TextChange> textChanges(RequirementView old, RequirementView current, List<String> fields) {
+        List<TextChange> texts = new ArrayList<>();
+        if (fields.contains("TITLE")) texts.add(new TextChange("TITLE", clean(old.title()), clean(current.title())));
+        if (fields.contains("TEXT")) texts.add(new TextChange("TEXT", clean(old.text()), clean(current.text())));
+        return texts;
     }
 
     private static Set<String> scenarioKeys(List<ScenarioView> scenarios) {
