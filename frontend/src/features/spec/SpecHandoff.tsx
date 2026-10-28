@@ -57,7 +57,7 @@ export function SpecHandoff({ specId, versionNo, ticketKey, factoryExport = fals
     {download.error && <p role="alert" className="text-sm text-destructive">{download.error.message}</p>}
 
     {factoryExport && <div className="space-y-2 border-t border-border pt-3">
-      <h3 className="text-sm font-medium">Übergabe an Flightdeck und ACTOR (factory-spec/v1)</h3>
+      <h3 className="text-sm font-medium">Übergabepaket für externe Werkzeuge (factory-spec/v1)</h3>
       <p className="text-sm text-muted-foreground">Erzeugt die gemeinsame Markdown-Datei im Format factory-spec/v1. Sie wird vor dem Download geprüft; ein ungültiges Paket wird nicht geliefert.</p>
       <Button variant="outline" onClick={() => factory.mutate()} disabled={factory.isPending}>
         {factory.isPending ? 'Paket wird geprüft …' : 'Paket erzeugen'}
