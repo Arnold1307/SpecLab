@@ -4,6 +4,7 @@ import { useMyDay } from '@/api/hooks';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/shared/EmptyState';
+import { ErrorNote } from '@/shared/ErrorNote';
 
 const ICON = { APPROVE: CheckCircle2, CONTINUE_WORKSHOP: MessagesSquare, ACCEPT: FlaskConical, IMPLEMENT: Wrench, WATCH: Eye } as const;
 
@@ -13,7 +14,9 @@ function greeting() {
 }
 
 export default function MyDayPage() {
-  const { data, isLoading } = useMyDay();
+  const { data, isLoading, error, refetch } = useMyDay();
+  // Without this branch a failed request would leave the skeleton on screen forever.
+  if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <Skeleton className="h-40 w-full" />;
   const { persona, tasks, stats } = data;
   return (

@@ -14,7 +14,11 @@ const comparison = {
   scopeChanged: false,
   addedRequirements: ['Logout'],
   removedRequirements: ['Gastzugang'],
-  changedRequirements: [{ requirement: 'Login', fields: ['TEXT', 'SCENARIOS'] }],
+  changedRequirements: [{
+    requirement: 'Login',
+    fields: ['TEXT', 'SCENARIOS'],
+    textChanges: [{ field: 'TEXT', before: 'Nutzer meldet sich an.', after: 'Nutzer meldet sich mit SSO an.' }],
+  }],
   addedAssumptions: [],
   removedAssumptions: ['Der Nutzer hat ein Konto.'],
 };
@@ -40,6 +44,18 @@ describe('SpecComparePanel', () => {
     expect(screen.getByText('Warum wurde geändert.')).toBeInTheDocument();
     expect(screen.getByText('Entfernte Annahme: Der Nutzer hat ein Konto.')).toBeInTheDocument();
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/api/specs/v2/compare/v1');
+  });
+
+  it('marks the added words of a text change and labels them for screen readers', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(comparison)));
+    const { container } = mount([{ id: 'v2', versionNo: 2 }, { id: 'v1', versionNo: 1 }]);
+
+    await screen.findByText('Neue Anforderung: Logout');
+    const added = container.querySelectorAll('ins');
+    expect(added).toHaveLength(1);
+    expect(added[0]).toHaveTextContent('mit SSO');
+    expect(added[0]).toHaveTextContent('ergänzt:');
+    expect(container.querySelectorAll('del')).toHaveLength(0);
   });
 
   it('shows nothing when there is no other version to compare with', () => {

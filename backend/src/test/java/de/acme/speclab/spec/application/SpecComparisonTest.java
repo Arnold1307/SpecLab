@@ -58,6 +58,16 @@ class SpecComparisonTest {
     }
 
     @Test
+    void carriesOldAndNewWordingForChangedTitleAndText() {
+        var before = spec(1, "w", List.of(req("R-1", "Login", "Alt.", List.of(), List.of())), List.of());
+        var after = spec(2, "w", List.of(req("R-1", "Anmeldung", "Neu.", List.of(), List.of())), List.of());
+        var change = SpecComparison.between(before, after).changedRequirements().get(0);
+        assertThat(change.textChanges()).containsExactly(
+                new SpecComparison.TextChange("TITLE", "Login", "Anmeldung"),
+                new SpecComparison.TextChange("TEXT", "Alt.", "Neu."));
+    }
+
+    @Test
     void whitespaceOnlyEditsAreNotChanges() {
         var before = spec(1, "Warum", List.of(req("R-1", "Login", "Text", List.of(), List.of())), List.of("Annahme eins lang genug."));
         var after = spec(2, "Warum ", List.of(req("R-1", "Login", "Text  ", List.of(), List.of())), List.of(" Annahme eins lang genug."));

@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useWorkflowStatus, useWorkflowHistory, useResubmitWorkflow, useTransitionWorkflow } from '@/api/workflowHooks';
+import { ErrorNote } from '@/shared/ErrorNote';
 import type { WorkflowStatusView } from '@/api/workflowTypes';
 import { WorkflowTimeline } from './WorkflowTimeline';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ export function WorkflowStatus({
 }: WorkflowStatusProps) {
   const [showHistory, setShowHistory] = useState(false);
 
-  const { data: fetchedStatus, isLoading, error } = useWorkflowStatus(initialStatus ? undefined : featureId);
+  const { data: fetchedStatus, isLoading, error, refetch } = useWorkflowStatus(initialStatus ? undefined : featureId);
   const status = initialStatus ?? fetchedStatus;
 
   const resolvedId = status?.workItemId || status?.ticketKey || featureId;
@@ -47,8 +48,9 @@ export function WorkflowStatus({
 
   if (error) {
     return (
-      <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-        Workflow-Status konnte nicht geladen werden.
+      <div className="space-y-2 text-sm">
+        <p className="font-medium text-destructive">Workflow-Status konnte nicht geladen werden.</p>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
       </div>
     );
   }

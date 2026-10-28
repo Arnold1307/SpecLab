@@ -4,6 +4,7 @@ import { Copy, Check, FileCode, Layers } from 'lucide-react';
 import { useWorkflowTemplates, useCloneWorkflowTemplate } from '@/api/workflowHooks';
 import type { WorkflowTemplate, WorkflowTemplateDefinition } from '@/api/workflowTypes';
 import { Button } from '@/components/ui/button';
+import { ErrorNote } from '@/shared/ErrorNote';
 import {
   Dialog,
   DialogContent,
@@ -29,7 +30,7 @@ export function TemplateSelector({
   allowClone = true,
   className = '',
 }: TemplateSelectorProps) {
-  const { data: templates = [], isLoading, error } = useWorkflowTemplates();
+  const { data: templates = [], isLoading, error, refetch } = useWorkflowTemplates();
   const [cloneTarget, setCloneTarget] = useState<WorkflowTemplate | null>(null);
   const [newKey, setNewKey] = useState('');
   const [newName, setNewName] = useState('');
@@ -85,8 +86,9 @@ export function TemplateSelector({
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
-        Templates konnten nicht geladen werden.
+      <div className="space-y-2 text-xs">
+        <p className="font-medium text-destructive">Templates konnten nicht geladen werden.</p>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
       </div>
     );
   }
