@@ -5,7 +5,7 @@ import de.acme.speclab.spec.application.FactorySpecDocument.Scenario;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** Renders the shared Flightdeck/Pontix factory-spec/v1 Markdown contract. */
+/** Renders the shared Pontix factory-spec/v1 Markdown contract. */
 @Component
 public class FactorySpecMarkdownRenderer {
 
@@ -104,7 +104,7 @@ public class FactorySpecMarkdownRenderer {
             markdown.append("Kein Ticket-Plan fÃ¼r diese Version verfÃ¼gbar.\n");
             return;
         }
-        markdown.append("Der Flightdeck-v1-Importer Ã¼bernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.\n\n");
+        markdown.append("Der factory-spec/v1-Importer Ã¼bernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.\n\n");
         for (FactorySpecDocument.PlanItem item : items) {
             markdown.append("#### ").append(oneLine(item.title())).append("\n\n")
                     .append("- Requirement-Key: ").append(oneLine(item.requirementKey())).append('\n')
