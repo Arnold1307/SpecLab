@@ -64,3 +64,5 @@ Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE
 - [`docs/01.1_SDD_Spec_Driven_v10.md`](docs/01.1_SDD_Spec_Driven_v10.md) – der Spec-Driven-Development-Ansatz
 - `CLAUDE.md` – Regeln und Befehle für Coding-Agenten
 - `TODO.md` – offene Punkte aus der SDLC-Projektübersicht; der Markdown-Export `factory-spec/v1` ist umgesetzt, Ticket-Plan-Übernahme und Importprüfung mit den Zielsystemen sind noch offen
+
+Der Factory-Spec-Export nutzt standardmäßig die lokale Strukturprüfung. Für die gemeinsame Pontix-Prüfung kann `SPECLAB_PONTIX_VALIDATOR_ENABLED=true` gesetzt werden; erforderlich sind `SPECLAB_PONTIX_VALIDATOR_BASE_URL`, `SPECLAB_PONTIX_VALIDATOR_USERNAME` und `SPECLAB_PONTIX_VALIDATOR_PASSWORD`. Pontix benötigt dafür das optionale Maschinenkonto mit Rolle `FACTORY_SPEC_VALIDATOR`, das ausschließlich den Prüf-Endpunkt aufrufen darf (`SECURITY_SPECLAB_VALIDATOR_PASSWORD`). Netzwerk- oder Authentifizierungsfehler blockieren den Export.

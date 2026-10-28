@@ -9,6 +9,8 @@ import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
 import { planMove } from '@/features/board/planMove';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorNote } from '@/shared/ErrorNote';
 
 function Column({ stage, label, jiraStatus, children }: { stage: string; label: string; jiraStatus: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage });
@@ -29,7 +31,7 @@ function Column({ stage, label, jiraStatus, children }: { stage: string; label: 
 
 export default function BoardPage() {
   const [filter, setFilter] = useState('ALL');
-  const { data } = useBoard(filter);
+  const { data, error, refetch } = useBoard(filter);
   const move = useMoveCard();
   const { persona } = usePersona();
   const readOnly = persona?.role === 'PO';
@@ -55,7 +57,8 @@ export default function BoardPage() {
     else doMove(String(e.active.id), to);
   }
 
-  if (!data) return null;
+  if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
+  if (!data) return <Skeleton className="h-40 w-full" />;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">

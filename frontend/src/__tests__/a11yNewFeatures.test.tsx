@@ -51,7 +51,7 @@ describe('accessibility of the newer features', () => {
   it('version comparison panel has no serious violations', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({
       fromVersion: 2, toVersion: 1, purposeChanged: true, scopeChanged: false,
-      addedRequirements: ['Logout'], removedRequirements: [], changedRequirements: [{ requirement: 'Login', fields: ['TEXT'] }],
+      addedRequirements: ['Logout'], removedRequirements: [], changedRequirements: [{ requirement: 'Login', fields: ['TEXT'], textChanges: [] }],
       addedAssumptions: [], removedAssumptions: [],
     })));
     const { container } = render(withClient(

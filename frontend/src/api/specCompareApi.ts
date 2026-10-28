@@ -5,14 +5,29 @@ import { ApiError, type ProblemBody } from './problem';
 /** Field names are the stable values of the backend's RequirementChange.fields. */
 export type ChangedField = 'TITLE' | 'TEXT' | 'SOURCES' | 'DEPENDENCIES' | 'SCENARIOS';
 
+/** Old and new wording of a changed TITLE or TEXT field. */
+export interface TextChange {
+  field: 'TITLE' | 'TEXT' | 'WHY' | 'WHAT';
+  before: string;
+  after: string;
+}
+
 export interface SpecComparison {
   fromVersion: number;
   toVersion: number;
   purposeChanged: boolean;
   scopeChanged: boolean;
+  purposeChange: TextChange | null;
+  scopeChange: TextChange | null;
   addedRequirements: string[];
   removedRequirements: string[];
-  changedRequirements: { requirement: string; fields: ChangedField[] }[];
+  changedRequirements: {
+    requirement: string;
+    fields: ChangedField[];
+    textChanges: TextChange[];
+    sourcesBefore: string[];
+    sourcesAfter: string[];
+  }[];
   addedAssumptions: string[];
   removedAssumptions: string[];
 }

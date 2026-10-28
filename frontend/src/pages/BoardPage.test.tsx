@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import BoardPage from './BoardPage';
 
 let role = 'RE';
+const board = vi.hoisted(() => ({ override: undefined as Record<string, unknown> | undefined }));
 vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ persona: { id: 'x', name: 'X', role, avatarColor: '#000' } }) }));
 vi.mock('@/api/hooks', () => ({
   useMoveCard: () => ({ mutateAsync: vi.fn() }),
-  useBoard: () => ({
+  useBoard: () => board.override ?? ({
     data: {
       counts: { all: 22, features: 14, incidents: 8 },
       lastSync: new Date().toISOString(),
@@ -51,4 +53,14 @@ test('PO sieht einen Hinweis, dass das Board nur lesbar ist', () => {
 test('enthaelt keinen fabrizierten JIRA-Sync-Hinweis ("Mit JIRA abgeglichen vor 2 Min.")', () => {
   render(<MemoryRouter><BoardPage /></MemoryRouter>);
   expect(screen.queryByText(/Mit JIRA abgeglichen vor 2 Min\./i)).not.toBeInTheDocument();
+});
+
+test('zeigt bei einem Fehler eine Meldung mit Wiederholen statt einer leeren Seite', async () => {
+  const refetch = vi.fn();
+  board.override = { data: undefined, error: new Error('Board nicht erreichbar'), refetch };
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.getByRole('alert')).toHaveTextContent('Board nicht erreichbar');
+  await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  board.override = undefined;
 });

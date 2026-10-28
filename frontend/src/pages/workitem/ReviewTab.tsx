@@ -7,17 +7,24 @@ import { CommentThread } from '@/features/review/CommentThread';
 import { WorkflowStatus } from '@/features/workflow/WorkflowStatus';
 import { ApprovalModal } from '@/features/workflow/ApprovalModal';
 import { useItemContext } from './WorkItemLayout';
+import { ErrorNote } from '@/shared/ErrorNote';
+import type { ApiError } from '@/api/problem';
 
 export default function ReviewTab() {
   const { item } = useItemContext();
   const [isApprovalOpen, setIsApprovalOpen] = useState(false);
-  const { data: spec } = useSpec(item.key);
+  const specQuery = useSpec(item.key);
+  const { data: spec } = specQuery;
   const inReview = spec && spec.status !== 'DRAFT';
-  const { data: review } = useReview(inReview ? spec.id : undefined);
-  const { data: quality } = useQuality(inReview ? spec.id : undefined);
+  const reviewQuery = useReview(inReview ? spec.id : undefined);
+  const qualityQuery = useQuality(inReview ? spec.id : undefined);
+  const { data: review } = reviewQuery;
+  const { data: quality } = qualityQuery;
   const comment = useComment(spec?.id ?? '');
   const resolve = useResolveComment();
 
+  if (specQuery.isLoading) return <p role="status">Spec wird geladen …</p>;
+  if (specQuery.error) return <ErrorNote error={specQuery.error as ApiError} onRetry={() => void specQuery.refetch()} />;
   if (!spec || !inReview)
     return (
       <EmptyState
@@ -25,7 +32,9 @@ export default function ReviewTab() {
         text="Sobald die Spec eingereicht ist, geben RE und Dev sie hier frei."
       />
     );
-  if (!review) return <p role="status">Freigabe wird geladen …</p>;
+  if (reviewQuery.isLoading) return <p role="status">Freigabe wird geladen …</p>;
+  if (reviewQuery.error) return <ErrorNote error={reviewQuery.error as ApiError} onRetry={() => void reviewQuery.refetch()} />;
+  if (!review) return null;
 
   const canComment = review.specStatus === 'IN_REVIEW';
   const thread = (id: string, label: string, type: 'REQUIREMENT' | 'SCENARIO') => (
@@ -57,6 +66,7 @@ export default function ReviewTab() {
         </div>
       )}
       {quality && <QualityLight report={quality} />}
+      {qualityQuery.error && <ErrorNote error={qualityQuery.error as ApiError} onRetry={() => void qualityQuery.refetch()} />}
 
       {/* Workflow Engine Status & Approvals */}
       <WorkflowStatus

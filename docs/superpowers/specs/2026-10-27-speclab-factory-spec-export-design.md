@@ -118,7 +118,7 @@ Siehe Plan, Abschnitt „Prüfungen“. Kurz: Golden-File-Test des Mappers, Vali
 
 ## 9. Offene Fragen
 
-1. **Validator-Verteilung:** Kann Pontix seinen Prüfer als gemeinsam nutzbare Bibliothek oder Dienst anbieten? Der heutige Pontix-Prüfer prüft Markdown, nicht JSON.
+1. **Validator-Verteilung:** Pontix stellt einen HTTP-Prüfdienst bereit, den SpecLab optional aufruft; eine gemeinsam genutzte Bibliothek gibt es nicht. Soll die Verbindung in einer späteren Deployment-Stufe verpflichtend werden?
 2. **Stabile Kriterien-IDs:** Wie werden IDs bei geänderten Specs erhalten? SpecLab nummeriert derzeit die Szenarien pro Export fortlaufend; eine dauerhafte Zuordnung fehlt.
 3. **Versionierung:** Was passiert, wenn Flightdeck `factory-spec/v2` verlangt? Soll SpecLab mehrere Versionen gleichzeitig ausgeben?
 4. **Wer exportiert:** Token-Export bleibt DEV/QA; der Browser-Endpunkt nutzt die Work-Item-Leseberechtigung wie ZIP. Diese Entscheidung ist umgesetzt.
@@ -128,11 +128,11 @@ Die Kernformat-Frage ist beantwortet. Offen bleiben Validator-Verteilung, stabil
 
 ## 10. Umsetzungsstand (2026-10-27)
 
-Umgesetzt: Markdown-Renderer für `factory-spec/v1`, Paketmodell `FactorySpecDocument`, `FactorySpecValidator`-Port mit `StructuralFactorySpecValidator`, Export-Service, Token-Endpunkt `GET /api/export/specs/{vid}/factory-spec`, Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec`, Audit-Aktionen `SPEC_EXPORTED_FACTORY` und `SPEC_EXPORT_REJECTED`, Ticket-Plan-Snapshot im Hintergrundabschnitt und Export-Schaltfläche im `SpecHandoff`.
+Umgesetzt: Markdown-Renderer für `factory-spec/v1`, Paketmodell `FactorySpecDocument`, `FactorySpecValidator`-Port mit `StructuralFactorySpecValidator`, Export-Service, Token-Endpunkt `GET /api/export/specs/{vid}/factory-spec`, Sitzungs-Endpunkt `GET /api/specs/{vid}/factory-spec`, Audit-Aktionen `SPEC_EXPORTED_FACTORY` und `SPEC_EXPORT_REJECTED`, Ticket-Plan-Snapshot im Hintergrundabschnitt und Export-Schaltfläche im `SpecHandoff`. Optional kann `PontixFactorySpecValidator` die gerenderte Markdown-Datei über `POST /api/jira/superpowers/factory-spec/validate` prüfen. Die Verbindung wird mit `SPECLAB_PONTIX_VALIDATOR_ENABLED`, `SPECLAB_PONTIX_VALIDATOR_BASE_URL`, `SPECLAB_PONTIX_VALIDATOR_USERNAME` und `SPECLAB_PONTIX_VALIDATOR_PASSWORD` konfiguriert; in Pontix ist dafür ein separates Konto mit Rolle `FACTORY_SPEC_VALIDATOR` erforderlich. Bei aktivierter Verbindung blockieren Netz-, Authentifizierungs- und Validatorfehler den Export. Die lokale Strukturprüfung bleibt der Standard, wenn die Verbindung deaktiviert ist.
 
 Abweichungen und Grenzen:
 
-- **Lokale Strukturprüfung statt gemeinsamer Validator-Abhängigkeit.** Die Prüfung deckt Frontmatter, Pflichtabschnitte, 1–8 sequenzielle Kriterien, Given/When/Then und Feldlängen ab. Die Regeln sind mit den vorliegenden Pontix- und Flightdeck-Implementierungen abgeglichen; es gibt noch keine gemeinsam eingebundene Bibliothek.
+- **Lokale Strukturprüfung plus optionaler Pontix-Dienst.** Standardmäßig prüft SpecLab lokal. Mit `SPECLAB_PONTIX_VALIDATOR_ENABLED=true` sendet es das gerenderte Markdown an Pontix; die Pontix-Antwort ist dann maßgeblich. Verbindungs-, Authentifizierungs- und Validatorfehler blockieren den Export. Die HTTP-Verbindung nutzt Basic Auth, CSRF-Cookie-Priming über `/api/auth/me` und begrenzte Connect-/Read-Timeouts.
 - **Sitzungszugriff für Browser.** Der Endpunkt nutzt die Leseberechtigung der Work Item wie der ZIP-Export. API-Tokens werden dort mit `403` abgewiesen; sie verwenden den Token-Endpunkt mit Scope `spec:export` und Rolle DEV oder QA.
 - **Nicht veröffentlichte oder fremde Versionen liefern 404.** So kann ein Token nicht erkennen, ob ein fremder oder nicht exportierbarer Entwurf existiert.
 - **Ablehnungen werden als Ergebnis zurückgegeben, nicht als Exception.** So bleibt der Audit-Eintrag auch bei einem Fehler erhalten.

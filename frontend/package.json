@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/check-theme-contrast.mjs",
     "api:gen": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/schema.d.ts",
     "e2e": "playwright test"
   },
