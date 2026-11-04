@@ -23,15 +23,21 @@ public class FactorySpecMarkdownRenderer {
                 .append("## Nicht-Ziele\n\n")
                 .append("## Akzeptanzkriterien\n\n");
 
-        int criterionNumber = 0;
-        for (Requirement requirement : document.requirements()) {
-            for (Scenario scenario : requirement.scenarios()) {
-                criterionNumber++;
-                markdown.append("### AK-").append(criterionNumber).append("\n\n")
-                        .append("- **Gegeben** ").append(oneLine(scenario.given())).append('\n')
-                        .append("- **Wenn** ").append(oneLine(scenario.when())).append('\n')
-                        .append("- **Dann** ").append(oneLine(scenario.then())).append("\n\n");
-            }
+        List<Scenario> allScenarios = document.requirements().stream()
+                .flatMap(r -> r.scenarios().stream())
+                .sorted(java.util.Comparator.comparingInt(FactorySpecMarkdownRenderer::criterionIndex))
+                .toList();
+
+        int fallbackNumber = 0;
+        for (Scenario scenario : allScenarios) {
+            fallbackNumber++;
+            String id = scenario.criterionId() != null && !scenario.criterionId().isBlank()
+                    ? scenario.criterionId()
+                    : "AK-" + fallbackNumber;
+            markdown.append("### ").append(id).append("\n\n")
+                    .append("- **Gegeben** ").append(oneLine(scenario.given())).append('\n')
+                    .append("- **Wenn** ").append(oneLine(scenario.when())).append('\n')
+                    .append("- **Dann** ").append(oneLine(scenario.then())).append("\n\n");
         }
 
         markdown.append("## Hintergrund\n\n")
@@ -52,7 +58,7 @@ public class FactorySpecMarkdownRenderer {
                 markdown.append("- Quellen: ").append(joinOneLine(requirement.sources())).append('\n');
             }
             if (!requirement.dependsOn().isEmpty()) {
-                markdown.append("- AbhÃ¤ngig von: ").append(joinOneLine(requirement.dependsOn())).append('\n');
+                markdown.append("- Abhängig von: ").append(joinOneLine(requirement.dependsOn())).append('\n');
             }
             markdown.append('\n');
             appendQuoted(markdown, requirement.text());
@@ -101,10 +107,10 @@ public class FactorySpecMarkdownRenderer {
     private static void appendTicketPlan(StringBuilder markdown, List<FactorySpecDocument.PlanItem> items) {
         markdown.append("\n### Ticket-Plan (SpecLab-Snapshot)\n\n");
         if (items.isEmpty()) {
-            markdown.append("Kein Ticket-Plan fÃ¼r diese Version verfÃ¼gbar.\n");
+            markdown.append("Kein Ticket-Plan für diese Version verfügbar.\n");
             return;
         }
-        markdown.append("Der factory-spec/v1-Importer Ã¼bernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.\n\n");
+        markdown.append("Der factory-spec/v1-Importer übernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.\n\n");
         for (FactorySpecDocument.PlanItem item : items) {
             markdown.append("#### ").append(oneLine(item.title())).append("\n\n")
                     .append("- Requirement-Key: ").append(oneLine(item.requirementKey())).append('\n')
@@ -143,5 +149,15 @@ public class FactorySpecMarkdownRenderer {
 
     private static String oneLine(String value) {
         return value == null ? "" : value.replace('\r', ' ').replace('\n', ' ').replaceAll("\\s+", " ").trim();
+    }
+
+    static int criterionIndex(Scenario s) {
+        if (s == null || s.criterionId() == null) return Integer.MAX_VALUE;
+        if (s.criterionId().startsWith("AK-")) {
+            try {
+                return Integer.parseInt(s.criterionId().substring(3));
+            } catch (NumberFormatException ignored) {}
+        }
+        return Integer.MAX_VALUE;
     }
 }

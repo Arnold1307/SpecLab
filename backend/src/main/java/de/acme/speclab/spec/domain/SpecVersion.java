@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -71,6 +72,15 @@ public class SpecVersion {
 
     public void clearGenerated() { requirements.clear(); tasks.clear(); }
 
+    public int nextCriterionNumber() {
+        return requirements.stream()
+                .flatMap(r -> r.getScenarios().stream())
+                .map(Scenario::getCriterionNumber)
+                .filter(Objects::nonNull)
+                .max(Integer::compareTo)
+                .orElse(0) + 1;
+    }
+
     public SpecVersion copyAsNext() {
         SpecVersion next = new SpecVersion(workItemId, versionNo + 1);
         next.setTexts(why, what, designMd);
@@ -79,7 +89,10 @@ public class SpecVersion {
             Requirement nr = next.addRequirement(r.getCapability(), r.getTitle(), r.getText(), r.getSources());
             nr.keepKeyFrom(r);
             r.getScenarios().stream().sorted(Comparator.comparingInt(Scenario::getSeq))
-                    .forEach(s -> nr.addScenario(s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics()));
+                    .forEach(s -> {
+                        Scenario ns = nr.addScenario(s.getTitle(), s.getGiven(), s.getWhen(), s.getThen(), s.getOrigin(), s.getDecisionTopics());
+                        ns.keepKeyFrom(s);
+                    });
         }
         tasks.forEach(t -> next.addTask(t.getText()));
         return next;

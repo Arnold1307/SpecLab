@@ -25,7 +25,11 @@ public record FactorySpecDocument(
     public record Requirement(UUID key, String title, String text, List<String> sources, List<String> dependsOn,
                               List<Scenario> scenarios) {}
 
-    public record Scenario(String title, String given, String when, String then) {}
+    public record Scenario(String criterionId, String title, String given, String when, String then) {
+        public Scenario(String title, String given, String when, String then) {
+            this(null, title, given, when, then);
+        }
+    }
 
     public record Decision(String topic, String status, String text) {}
 
