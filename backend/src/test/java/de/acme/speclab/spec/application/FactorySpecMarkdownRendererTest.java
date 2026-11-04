@@ -2,6 +2,10 @@ package de.acme.speclab.spec.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -81,6 +85,26 @@ class FactorySpecMarkdownRendererTest {
         assertThat(checksumLine(renamedPlan)).isNotEqualTo(checksumLine(withPlan));
     }
 
+    @Test
+    @DisplayName("Checksum-Zeile selbst geht nicht in den Hash ein")
+    void checksumLineIsExcludedFromDigest() {
+        String normalized = renderer.render(document(List.of(), List.of()))
+                .replace("\r\n", "\n")
+                .replace('\r', '\n');
+        String body = bodyAfterClosingFrontmatter(normalized);
+        String digest = sha256Hex(body);
+
+        assertThat(frontmatterIncludingClosingDelimiter(normalized)).contains(checksumLine(normalized));
+        assertThat(body).doesNotContain("checksum:");
+        assertThat(checksumLine(normalized)).isEqualTo("checksum: sha256:" + digest);
+        assertThat(sha256Hex(checksumLine(normalized) + "\n" + body)).isNotEqualTo(digest);
+
+        String replaced = normalized.replace(
+                checksumLine(normalized), "checksum: sha256:" + "0".repeat(64));
+        assertThat(replaced).isNotEqualTo(normalized);
+        assertThat(sha256Hex(bodyAfterClosingFrontmatter(replaced))).isEqualTo(digest);
+    }
+
     private static String checksumLine(String markdown) {
         return markdown.lines().filter(line -> line.startsWith("checksum:")).findFirst().orElse("");
     }
@@ -93,6 +117,34 @@ class FactorySpecMarkdownRendererTest {
             }
         }
         return "";
+    }
+
+    private static String bodyAfterClosingFrontmatter(String normalized) {
+        int closing = closingFrontmatterStart(normalized);
+        return normalized.substring(closing + "---\n".length());
+    }
+
+    private static String frontmatterIncludingClosingDelimiter(String normalized) {
+        int closing = closingFrontmatterStart(normalized);
+        return normalized.substring(0, closing + "---\n".length());
+    }
+
+    private static int closingFrontmatterStart(String normalized) {
+        int searchFrom = normalized.startsWith("---\n") ? 4 : 0;
+        int newlineBefore = normalized.indexOf("\n---\n", searchFrom);
+        if (newlineBefore < 0) {
+            throw new IllegalStateException("factory-spec/v1 ohne schließendes Frontmatter");
+        }
+        return newlineBefore + 1;
+    }
+
+    private static String sha256Hex(String body) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(body.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 ist in jeder Java-Laufzeit verfügbar", e);
+        }
     }
 
     private static FactorySpecDocument document(List<FactorySpecDocument.Requirement> requirements,
