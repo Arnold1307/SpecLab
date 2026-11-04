@@ -9,6 +9,7 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 - Features und Work Items, Workshops, Spec-Dokumente mit Versionen und Qualitätsampel
 - Review, Gate 1 (Freigabe), Gate 2 (Abnahme), Gate 3 (Release) mit Workflow-Vorlagen (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`), Eskalation und Benachrichtigungen
 - Ticket-Plan aus der Spec, Jira-Synchronisation in beide Richtungen (lokale Fallback-Adapter ohne Jira)
+- Export `factory-spec/v1` schreibt `checksum: sha256:` über den Rumpf nach dem schließenden Frontmatter, UTF-8 und `\n`. Die Zeile selbst liegt im Frontmatter und geht nicht in den Hash ein. Ziel und Ticket-Plan ändern ihn, ein geänderter Titel nicht.
 - Projekt-Wissensbasis mit Vorschlägen (annehmen/ablehnen), Spec-Retro schlägt Wissenseinträge vor
 - Projekte mit Rollen (PO/BA/RE/DEV/QA/VIEWER), IdP-Gruppen-Mapping, API-Token-Scopes
 - Hash-verketteter Audit-Log mit Prüfung und Export, Aufbewahrungsjob, verschlüsselte Einstellungen
