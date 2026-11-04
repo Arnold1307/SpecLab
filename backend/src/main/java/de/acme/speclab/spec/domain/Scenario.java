@@ -21,6 +21,8 @@ public class Scenario {
     @Column(name = "decision_topics", columnDefinition = "jsonb") private List<String> decisionTopics = new ArrayList<>();
     @Column(name = "added_after_approval") private boolean addedAfterApproval;
     private int seq;
+    @Column(name = "scenario_key") private UUID scenarioKey = UUID.randomUUID();
+    @Column(name = "criterion_number") private Integer criterionNumber;
     @Version private long version;
 
     protected Scenario() {}
@@ -35,6 +37,14 @@ public class Scenario {
     }
 
     public UUID getId() { return id; }
+    public UUID getScenarioKey() { return scenarioKey; }
+    public Integer getCriterionNumber() { return criterionNumber; }
+    public void assignCriterionNumber(int number) { this.criterionNumber = number; }
+    public void keepKeyFrom(Scenario previous) {
+        this.scenarioKey = previous.scenarioKey;
+        this.criterionNumber = previous.criterionNumber;
+    }
+    public void keepKey(UUID key) { this.scenarioKey = key; }
     public Requirement getRequirement() { return requirement; }
     public String getTitle() { return title; }
     public String getGiven() { return given; }
