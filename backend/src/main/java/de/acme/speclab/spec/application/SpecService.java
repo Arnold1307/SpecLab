@@ -82,15 +82,26 @@ public class SpecService implements Specs {
         } else {
             throw new DomainRuleViolation("Die Spec liegt zur Freigabe vor oder ist freigegeben und kann nicht neu erzeugt werden.");
         }
-        record Kept(String reqTitle, String title, String given, String when, String then, List<String> topics) {}
+        record Kept(String reqTitle, String title, String given, String when, String then, List<String> topics,
+                    UUID scenarioKey, Integer criterionNumber) {}
         List<Kept> kept = manual.stream().map(s -> new Kept(s.getRequirement().getTitle(), s.getTitle(), s.getGiven(),
-                s.getWhen(), s.getThen(), s.getDecisionTopics())).toList();
+                s.getWhen(), s.getThen(), s.getDecisionTopics(), s.getScenarioKey(), s.getCriterionNumber())).toList();
         // Schlüssel und Abhängigkeiten gehen über den Titel auf die neu erzeugte Anforderung über.
         record Identity(UUID key, List<String> dependsOn) {}
+        record ScenarioIdentity(UUID key, Integer criterionNumber) {}
         Map<String, Identity> identities = new HashMap<>();
+        Map<String, ScenarioIdentity> existingScenariosBySemantic = new HashMap<>();
+        Map<String, ScenarioIdentity> existingScenariosByTitle = new HashMap<>();
         if (target.getStatus() == SpecStatus.DRAFT) {
-            target.getRequirements().forEach(r -> identities.putIfAbsent(r.getTitle(),
-                    new Identity(r.getRequirementKey(), List.copyOf(r.getDependsOn()))));
+            target.getRequirements().forEach(r -> {
+                identities.putIfAbsent(r.getTitle(),
+                        new Identity(r.getRequirementKey(), List.copyOf(r.getDependsOn())));
+                r.getScenarios().forEach(s -> {
+                    ScenarioIdentity si = new ScenarioIdentity(s.getScenarioKey(), s.getCriterionNumber());
+                    existingScenariosBySemantic.putIfAbsent(semanticKey(s.getGiven(), s.getWhen(), s.getThen()), si);
+                    existingScenariosByTitle.putIfAbsent(s.getTitle(), si);
+                });
+            });
         }
 
         target.recordAuthorIfAbsent(authorPersonaId);
@@ -100,8 +111,19 @@ public class SpecService implements Specs {
         repo.saveAndFlush(target);
         for (SpecDraft.RequirementDraft rd : draft.requirements()) {
             Requirement r = target.addRequirement(rd.capability() == null ? "core" : rd.capability(), rd.title(), rd.text(), rd.sources());
-            for (SpecDraft.ScenarioDraft sd : rd.scenarios())
-                r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
+            for (SpecDraft.ScenarioDraft sd : rd.scenarios()) {
+                Scenario s = r.addScenario(sd.title(), sd.given(), sd.when(), sd.then(), "GENERATED", sd.decisionTopics());
+                ScenarioIdentity matched = existingScenariosBySemantic.remove(semanticKey(sd.given(), sd.when(), sd.then()));
+                if (matched == null) {
+                    matched = existingScenariosByTitle.remove(sd.title());
+                }
+                if (matched != null) {
+                    s.keepKey(matched.key());
+                    if (matched.criterionNumber() != null) {
+                        s.assignCriterionNumber(matched.criterionNumber());
+                    }
+                }
+            }
             Identity id = identities.remove(rd.title());
             if (id != null) {
                 r.keepKey(id.key());
@@ -113,7 +135,17 @@ public class SpecService implements Specs {
         for (Kept k : kept) {
             Requirement home = target.getRequirements().stream().filter(r -> r.getTitle().equals(k.reqTitle()))
                     .findFirst().orElse(target.getRequirements().get(0));
-            home.addScenario(k.title(), k.given(), k.when(), k.then(), "MANUAL", k.topics());
+            Scenario s = home.addScenario(k.title(), k.given(), k.when(), k.then(), "MANUAL", k.topics());
+            if (k.scenarioKey() != null) s.keepKey(k.scenarioKey());
+            if (k.criterionNumber() != null) s.assignCriterionNumber(k.criterionNumber());
+        }
+        int nextNum = target.nextCriterionNumber();
+        for (Requirement r : target.getRequirements()) {
+            for (Scenario s : r.getScenarios()) {
+                if (s.getCriterionNumber() == null) {
+                    s.assignCriterionNumber(nextNum++);
+                }
+            }
         }
         draft.tasks().forEach(target::addTask);
         target.markOutdated(false);
@@ -128,7 +160,8 @@ public class SpecService implements Specs {
         v.requireEditable();
         Requirement r = v.getRequirements().stream().filter(x -> x.getId().equals(in.requirementId())).findFirst()
                 .orElseThrow(() -> new NotFoundException("Diese Anforderung gibt es nicht."));
-        r.addScenario(in.title(), in.given(), in.when(), in.then(), "MANUAL", List.of());
+        Scenario s = r.addScenario(in.title(), in.given(), in.when(), in.then(), "MANUAL", List.of());
+        s.assignCriterionNumber(v.nextCriterionNumber());
         return view(repo.save(v));
     }
 
@@ -346,5 +379,13 @@ public class SpecService implements Specs {
         return new SpecView(v.getId(), key, v.getVersionNo(), v.getStatus().name(), v.getWhy(), v.getWhat(), v.getDesignMd(),
                 v.isOutdated(), v.isChangesRequested(), v.getMergeRequestRef(), v.getCreatedAt(), reqs, tasks, versions, open,
                 v.getAssumptions());
+    }
+
+    private static String semanticKey(String given, String when, String then) {
+        return clean(given) + "|" + clean(when) + "|" + clean(then);
+    }
+
+    private static String clean(String s) {
+        return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
     }
 }

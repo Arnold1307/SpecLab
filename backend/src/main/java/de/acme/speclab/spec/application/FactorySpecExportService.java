@@ -14,6 +14,7 @@ import de.acme.speclab.spec.application.FactorySpecValidator.ValidationOutcome;
 import de.acme.speclab.spec.application.SpecPackageRenderer.DecisionEntry;
 import de.acme.speclab.spec.domain.SpecStatus;
 import de.acme.speclab.spec.domain.SpecVersion;
+import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -22,6 +23,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,14 +48,25 @@ public class FactorySpecExportService {
     private final TicketPlanService ticketPlans;
     private final FactorySpecValidator validator;
     private final ApplicationEventPublisher events;
+    private final SpecVersionRepository versions;
+
+    @Autowired
+    public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
+                                    KnowledgeContext knowledge, FactorySpecMapper mapper,
+                                    FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
+                                    FactorySpecValidator validator, ApplicationEventPublisher events,
+                                    @Autowired(required = false) SpecVersionRepository versions) {
+        this.access = access; this.workItems = workItems; this.decisions = decisions;
+        this.knowledge = knowledge; this.mapper = mapper; this.markdownRenderer = markdownRenderer;
+        this.ticketPlans = ticketPlans; this.validator = validator; this.events = events;
+        this.versions = versions;
+    }
 
     public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
                                     KnowledgeContext knowledge, FactorySpecMapper mapper,
                                     FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
                                     FactorySpecValidator validator, ApplicationEventPublisher events) {
-        this.access = access; this.workItems = workItems; this.decisions = decisions;
-        this.knowledge = knowledge; this.mapper = mapper; this.markdownRenderer = markdownRenderer;
-        this.ticketPlans = ticketPlans; this.validator = validator; this.events = events;
+        this(access, workItems, decisions, knowledge, mapper, markdownRenderer, ticketPlans, validator, events, null);
     }
 
     /** Ergebnis eines Exports: genau eines der drei Fälle. Zugriffsfehler werden als Exception geworfen. */
@@ -86,7 +99,10 @@ public class FactorySpecExportService {
         List<PlanItem> plan = v.getStatus() == SpecStatus.APPROVED
                 ? ticketPlans.preview(v.getId()).items()
                 : List.of();
-        String markdown = markdownRenderer.render(mapper.map(item.key(), item.title(), v, decisionEntries,
+        List<SpecVersion> history = versions != null
+                ? versions.findByWorkItemIdOrderByVersionNoAsc(v.getWorkItemId())
+                : List.of(v);
+        String markdown = markdownRenderer.render(mapper.map(item.key(), item.title(), v, history, decisionEntries,
                 knowledgeEntries, plan));
 
         ValidationOutcome outcome = validator.validate(markdown);
