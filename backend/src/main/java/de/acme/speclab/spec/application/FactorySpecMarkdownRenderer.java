@@ -2,6 +2,10 @@ package de.acme.speclab.spec.application;
 
 import de.acme.speclab.spec.application.FactorySpecDocument.Requirement;
 import de.acme.speclab.spec.application.FactorySpecDocument.Scenario;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -77,7 +81,37 @@ public class FactorySpecMarkdownRenderer {
         appendKnowledge(markdown, "Glossar", "GLOSSARY", document.knowledge());
         appendKnowledge(markdown, "Standards", "STANDARD", document.knowledge());
         appendTicketPlan(markdown, document.ticketPlan());
-        return markdown.toString();
+        return withChecksum(markdown.toString());
+    }
+
+    /**
+     * Inserts {@code checksum: sha256:<hex>} immediately before the closing frontmatter delimiter.
+     * The digest covers only the body after that delimiter, so the line is not part of its own input.
+     */
+    private static String withChecksum(String markdown) {
+        String normalized = markdown.replace("\r\n", "\n").replace('\r', '\n');
+        int closing = closingFrontmatterStart(normalized);
+        String body = normalized.substring(closing + "---\n".length());
+        String checksumLine = "checksum: " + sha256(body) + "\n";
+        return normalized.substring(0, closing) + checksumLine + normalized.substring(closing);
+    }
+
+    private static int closingFrontmatterStart(String normalized) {
+        int searchFrom = normalized.startsWith("---\n") ? 4 : 0;
+        int newlineBefore = normalized.indexOf("\n---\n", searchFrom);
+        if (newlineBefore < 0) {
+            throw new IllegalStateException("factory-spec/v1 ohne schließendes Frontmatter");
+        }
+        return newlineBefore + 1;
+    }
+
+    private static String sha256(String body) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(body.getBytes(StandardCharsets.UTF_8));
+            return "sha256:" + HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 ist in jeder Java-Laufzeit verfügbar", e);
+        }
     }
 
     private static void appendList(StringBuilder markdown, String title, List<String> values) {

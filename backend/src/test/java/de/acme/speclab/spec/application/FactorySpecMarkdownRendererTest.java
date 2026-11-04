@@ -50,17 +50,68 @@ class FactorySpecMarkdownRendererTest {
         assertThat(markdown).doesNotContain("####");
     }
 
+    @Test
+    @DisplayName("Checksumme ist stabil, steht vor dem schließenden Frontmatter und folgt dem Ziel")
+    void checksumIsStableAndChangesWithGoal() {
+        FactorySpecDocument document = document(List.of(), List.of());
+
+        String first = renderer.render(document);
+        String second = renderer.render(document);
+
+        assertThat(checksumLine(first)).matches("^checksum: sha256:[a-f0-9]{64}$");
+        assertThat(first.lines().filter(line -> line.startsWith("checksum:")).toList()).hasSize(1);
+        assertThat(lineAfterChecksum(first)).isEqualTo("---");
+        assertThat(second).isEqualTo(first);
+
+        String otherGoal = renderer.render(document("Zahlung", "Ein anderes Ziel", List.of(), List.of()));
+        assertThat(checksumLine(otherGoal)).matches("^checksum: sha256:[a-f0-9]{64}$");
+        assertThat(checksumLine(otherGoal)).isNotEqualTo(checksumLine(first));
+
+        String otherTitle = renderer.render(document("Andere Überschrift", "Zahlung soll erfasst werden", List.of(), List.of()));
+        assertThat(checksumLine(otherTitle)).isEqualTo(checksumLine(first));
+
+        FactorySpecDocument.PlanItem planItem = new FactorySpecDocument.PlanItem(
+                "PAY-1", "Zahlung erfassen", List.of("Karte"), List.of(), "anlegen", "");
+        String withPlan = renderer.render(document(List.of(), List.of(planItem)));
+        assertThat(checksumLine(withPlan)).isNotEqualTo(checksumLine(first));
+
+        FactorySpecDocument.PlanItem renamed = new FactorySpecDocument.PlanItem(
+                "PAY-1", "Zahlung stornieren", List.of("Karte"), List.of(), "anlegen", "");
+        String renamedPlan = renderer.render(document(List.of(), List.of(renamed)));
+        assertThat(checksumLine(renamedPlan)).isNotEqualTo(checksumLine(withPlan));
+    }
+
+    private static String checksumLine(String markdown) {
+        return markdown.lines().filter(line -> line.startsWith("checksum:")).findFirst().orElse("");
+    }
+
+    private static String lineAfterChecksum(String markdown) {
+        String[] lines = markdown.split("\n", -1);
+        for (int i = 0; i < lines.length - 1; i++) {
+            if (lines[i].startsWith("checksum:")) {
+                return lines[i + 1];
+            }
+        }
+        return "";
+    }
+
     private static FactorySpecDocument document(List<FactorySpecDocument.Requirement> requirements,
+                                                List<FactorySpecDocument.PlanItem> ticketPlan) {
+        return document("Zahlung", "Zahlung soll erfasst werden", requirements, ticketPlan);
+    }
+
+    private static FactorySpecDocument document(String title, String what,
+                                                List<FactorySpecDocument.Requirement> requirements,
                                                 List<FactorySpecDocument.PlanItem> ticketPlan) {
         return new FactorySpecDocument(
                 FactorySpecDocument.FORMAT,
                 "PAY",
-                "Zahlung",
+                title,
                 UUID.fromString("11111111-1111-1111-1111-111111111111"),
                 1,
                 "APPROVED",
                 "warum",
-                "Zahlung soll erfasst werden",
+                what,
                 "design",
                 List.of(),
                 requirements,
