@@ -67,7 +67,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
       base-path: /actuator
   endpoint:
     health:
@@ -79,6 +79,26 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
 springdoc.api-docs.path: /v3/api-docs
 # Automatische Stufenwechsel (SpecSubmitted/SpecApproved/ChangesRequested). Standard aus: Freigabe-Übergänge
 # passieren nur bewusst. Lokale Demo mit SPECLAB_WORKFLOW_AUTO_APPROVE=true aktivieren.
