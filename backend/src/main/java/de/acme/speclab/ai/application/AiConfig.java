@@ -9,18 +9,32 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 @Configuration
 @EnableConfigurationProperties(AiModelsProperties.class)
 class AiConfig {
     private static final String MISSING_KEY = "missing";
+    static final String GOLDEN_PATH_PROD_REJECTED =
+            "Profil 'golden-path' darf nicht zusammen mit dem Produktionsprofil 'prod' aktiv sein.";
 
-    // No scripted answers and no silent fallback. Misconfiguration stops startup.
+    // Golden Path: vorbereitete Antworten ohne API-Schlüssel.
+    // Produktion: kein stiller Fallback – fehlender Schlüssel oder unbekannter Provider stoppt den Start.
     @Bean
-    SwitchableLlmBackend switchableLlmBackend(@Value("${speclab.ai.provider}") String provider,
+    SwitchableLlmBackend switchableLlmBackend(Environment env,
+                          @Value("${speclab.ai.provider}") String provider,
                           @Value("${speclab.ai.api-key-present:}") String apiKey,
                           @Value("${spring.ai.anthropic.chat.options.model}") String model,
                           ObjectProvider<ChatClient.Builder> chatClient) {
+        boolean goldenPath = env.acceptsProfiles(Profiles.of("golden-path"));
+        boolean prod = env.acceptsProfiles(Profiles.of("prod"));
+        if (goldenPath && prod) {
+            throw new IllegalStateException(GOLDEN_PATH_PROD_REJECTED);
+        }
+        if (goldenPath) {
+            return new SwitchableLlmBackend(new ScriptedLlmGateway());
+        }
         if (!"anthropic".equalsIgnoreCase(provider)) {
             throw new IllegalStateException("Unbekannter AI-Provider '" + provider + "'. Erlaubt: 'anthropic'.");
         }
