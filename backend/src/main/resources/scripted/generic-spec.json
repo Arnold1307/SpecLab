@@ -1,0 +1,15 @@
+{
+  "why": "Die Anforderung löst ein konkretes Problem der Nutzerinnen und Nutzer und reduziert Aufwand in der Sachbearbeitung.",
+  "what": "Die Funktion wird wie in der Werkstatt besprochen umgesetzt; fehlerhafte Eingaben werden verständlich abgewiesen.",
+  "requirements": [
+    {"capability": "core", "title": "Kernfunktion", "text": "Das System SHALL die besprochene Funktion für die Nutzergruppe bereitstellen.",
+     "scenarios": [
+       {"title": "Erfolgreiche Nutzung", "given": "eine berechtigte Person ist angemeldet", "when": "sie die Funktion mit gültigen Angaben nutzt",
+        "then": "wird das Ergebnis gespeichert und bestätigt", "decisionTopics": ["Ziel", "Nutzergruppe"]},
+       {"title": "Fehlerhafte Eingabe", "given": "eine Angabe fehlt", "when": "die Person speichert",
+        "then": "erscheint eine verständliche Meldung und nichts wird gespeichert", "decisionTopics": ["Fehlerhafte Eingaben"]}
+     ]}
+  ],
+  "designMd": "## Ansatz\nUmsetzung im betroffenen Modul nach Team-Standard.",
+  "tasks": ["Funktion umsetzen", "Validierung ergänzen", "Tests für alle Szenarien"]
+}
