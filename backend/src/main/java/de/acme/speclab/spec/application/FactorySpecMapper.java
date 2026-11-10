@@ -9,7 +9,10 @@ import de.acme.speclab.spec.application.FactorySpecDocument.Scenario;
 import de.acme.speclab.spec.application.SpecPackageRenderer.DecisionEntry;
 import de.acme.speclab.spec.domain.SpecVersion;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -36,7 +39,25 @@ public class FactorySpecMapper {
                                    List<DecisionEntry> decisions,
                                    List<KnowledgeContext.AcceptedEntry> knowledge,
                                    List<de.acme.speclab.spec.application.PlanItem> ticketPlan) {
-        java.util.Map<UUID, String> criterionIds = criterionIdResolver.resolve(v, history);
+        Map<UUID, String> criterionIds = criterionIdResolver.resolve(v, history);
+        List<Requirement> requirements = v.getRequirements().stream()
+                .sorted(Comparator.comparingInt(r -> r.getSeq()))
+                .map(r -> new Requirement(
+                        r.getRequirementKey(),
+                        r.getTitle(),
+                        nz(r.getText()),
+                        List.copyOf(r.getSources()),
+                        List.copyOf(r.getDependsOn()),
+                        r.getScenarios().stream()
+                                .sorted(Comparator.comparingInt(s -> s.getSeq()))
+                                .map(s -> new Scenario(
+                                        criterionIds.getOrDefault(s.getId(), "AK-1"),
+                                        s.getTitle(),
+                                        nz(s.getGiven()),
+                                        nz(s.getWhen()),
+                                        nz(s.getThen())))
+                                .toList()))
+                .toList();
         return new FactorySpecDocument(
                 FactorySpecDocument.FORMAT,
                 workItemKey,
@@ -48,24 +69,7 @@ public class FactorySpecMapper {
                 nz(v.getWhat()),
                 nz(v.getDesignMd()),
                 List.copyOf(v.getAssumptions()),
-                v.getRequirements().stream()
-                        .sorted(Comparator.comparingInt(r -> r.getSeq()))
-                        .map(r -> new Requirement(
-                                r.getRequirementKey(),
-                                r.getTitle(),
-                                nz(r.getText()),
-                                List.copyOf(r.getSources()),
-                                List.copyOf(r.getDependsOn()),
-                                r.getScenarios().stream()
-                                        .sorted(Comparator.comparingInt(s -> s.getSeq()))
-                                        .map(s -> new Scenario(
-                                                criterionIds.getOrDefault(s.getId(), "AK-1"),
-                                                s.getTitle(),
-                                                nz(s.getGiven()),
-                                                nz(s.getWhen()),
-                                                nz(s.getThen())))
-                                        .toList()))
-                        .toList(),
+                requirements,
                 decisions.stream()
                         .sorted(Comparator.comparing(DecisionEntry::topic))
                         .map(d -> new Decision(d.topic(), d.status(), nz(d.text())))
@@ -75,10 +79,43 @@ public class FactorySpecMapper {
                                 .thenComparing(KnowledgeContext.AcceptedEntry::title))
                         .map(k -> new KnowledgeItem(k.kind(), k.title(), nz(k.text())))
                         .toList(),
-                ticketPlan.stream()
-                        .map(p -> new PlanItem(p.requirementKey(), p.title(), List.copyOf(p.scenarioTitles()),
-                                List.copyOf(p.blockedBy()), p.action().name(), nz(p.ticketKey())))
-                        .toList());
+                mapTicketPlan(ticketPlan, requirements));
+    }
+
+    /** Aktion create/link, Szenarien als AK-n, Blocker als TP-n in Planreihenfolge. */
+    private static List<PlanItem> mapTicketPlan(List<de.acme.speclab.spec.application.PlanItem> ticketPlan,
+                                                List<Requirement> requirements) {
+        Map<String, Map<String, String>> akByReqAndTitle = new HashMap<>();
+        for (Requirement requirement : requirements) {
+            Map<String, String> byTitle = new HashMap<>();
+            for (Scenario scenario : requirement.scenarios()) {
+                byTitle.putIfAbsent(scenario.title(), scenario.criterionId());
+            }
+            akByReqAndTitle.put(requirement.key().toString(), byTitle);
+        }
+        Map<String, String> tpByTitle = new LinkedHashMap<>();
+        for (int i = 0; i < ticketPlan.size(); i++) {
+            tpByTitle.putIfAbsent(ticketPlan.get(i).title(), "TP-" + (i + 1));
+        }
+        return ticketPlan.stream()
+                .map(p -> new PlanItem(
+                        p.requirementKey(),
+                        p.title(),
+                        p.scenarioTitles().stream()
+                                .map(title -> akByReqAndTitle
+                                        .getOrDefault(p.requirementKey(), Map.of())
+                                        .getOrDefault(title, title))
+                                .toList(),
+                        p.blockedBy().stream()
+                                .map(title -> tpByTitle.getOrDefault(title, title))
+                                .toList(),
+                        mapAction(p.action()),
+                        nz(p.ticketKey())))
+                .toList();
+    }
+
+    private static String mapAction(TicketAction action) {
+        return action == TicketAction.CREATE ? "create" : "link";
     }
 
     private static String nz(String s) {
