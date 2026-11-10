@@ -1,0 +1,72 @@
+package de.acme.speclab.identity.application;
+
+import de.acme.speclab.persona.Personas;
+import de.acme.speclab.project.ProjectRole;
+import de.acme.speclab.project.application.ProjectService;
+import de.acme.speclab.shared.Role;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.stereotype.Component;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Golden Path (WS-05 T4): legt DEV/PO-Demo-Konten und Projektmitgliedschaften an.
+ * Nur unter Profil {@code golden-path}; mit {@code prod} startet AiConfig bereits nicht.
+ */
+@Component
+@Profile("golden-path")
+@Order(100)
+class GoldenPathSeedRunner implements ApplicationRunner {
+    private static final Logger log = LoggerFactory.getLogger(GoldenPathSeedRunner.class);
+    private static final UUID DEFAULT_PROJECT = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final String DEFAULT_PASSWORD = "golden-path-demo";
+
+    private final Personas personas;
+    private final AccountService accounts;
+    private final ProjectService projects;
+    private final Environment env;
+
+    GoldenPathSeedRunner(Personas personas, AccountService accounts, ProjectService projects, Environment env) {
+        this.personas = personas;
+        this.accounts = accounts;
+        this.projects = projects;
+        this.env = env;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (env.acceptsProfiles(Profiles.of("prod"))) {
+            throw new IllegalStateException("Golden-Path-Seed darf nicht mit Profil 'prod' laufen.");
+        }
+        ensureAccount("tom", "Tom", Role.DEV, "#0ea5e9", EnumSet.of(ProjectRole.DEV));
+        ensureAccount("paul", "Paul", Role.PO, "#16a34a", EnumSet.of(ProjectRole.PO));
+        ensureMembership("1", EnumSet.of(ProjectRole.RE, ProjectRole.PROJECT_ADMIN));
+        log.info("Golden-Path-Seed: Demo-Konten tom/paul und Projektrollen bereit");
+    }
+
+    private void ensureAccount(String id, String name, Role role, String color, Set<ProjectRole> projectRoles) {
+        personas.provisionIfAbsent(id, name, role, color);
+        boolean exists = accounts.list().stream().anyMatch(u -> id.equals(u.getUsername()));
+        if (!exists) {
+            String password = env.getProperty("SPECLAB_GOLDEN_PATH_DEMO_PASSWORD", DEFAULT_PASSWORD);
+            accounts.create(id, password, id, false);
+        }
+        ensureMembership(id, projectRoles);
+    }
+
+    private void ensureMembership(String personaId, Set<ProjectRole> roles) {
+        if (projects.findById(DEFAULT_PROJECT).isEmpty()) {
+            throw new IllegalStateException("Standardprojekt fehlt für Golden-Path-Seed");
+        }
+        projects.addOrUpdateMembership(DEFAULT_PROJECT, personaId, roles, "GOLDEN_PATH");
+    }
+}
