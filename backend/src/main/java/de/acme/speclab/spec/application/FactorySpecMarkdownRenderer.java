@@ -139,26 +139,19 @@ public class FactorySpecMarkdownRenderer {
     }
 
     private static void appendTicketPlan(StringBuilder markdown, List<FactorySpecDocument.PlanItem> items) {
-        markdown.append("\n### Ticket-Plan (SpecLab-Snapshot)\n\n");
         if (items.isEmpty()) {
-            markdown.append("Kein Ticket-Plan für diese Version verfügbar.\n");
             return;
         }
-        markdown.append("Der factory-spec/v1-Importer übernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.\n\n");
+        markdown.append("\n## Ticket-Plan\n\n");
+        int index = 1;
         for (FactorySpecDocument.PlanItem item : items) {
-            markdown.append("#### ").append(oneLine(item.title())).append("\n\n")
-                    .append("- Requirement-Key: ").append(oneLine(item.requirementKey())).append('\n')
-                    .append("- Aktion: ").append(oneLine(item.action())).append('\n');
-            if (!item.scenarioTitles().isEmpty()) {
-                markdown.append("- Szenarien: ").append(joinOneLine(item.scenarioTitles())).append('\n');
-            }
-            if (!item.blockedBy().isEmpty()) {
-                markdown.append("- Blockiert durch: ").append(joinOneLine(item.blockedBy())).append('\n');
-            }
-            if (!item.ticketKey().isBlank()) {
-                markdown.append("- Ticket: ").append(oneLine(item.ticketKey())).append('\n');
-            }
-            markdown.append('\n');
+            markdown.append("### TP-").append(index++).append("\n\n")
+                    .append("- **Titel** ").append(oneLine(item.title())).append('\n')
+                    .append("- **Requirement** ").append(oneLine(item.requirementKey())).append('\n')
+                    .append("- **Aktion** ").append(oneLine(item.action())).append('\n')
+                    .append("- **Szenarien** ").append(joinOneLine(item.scenarioTitles())).append('\n')
+                    .append("- **Blockiert durch** ").append(joinOneLine(item.blockedBy())).append('\n')
+                    .append("- **Ticket** ").append(oneLine(item.ticketKey())).append("\n\n");
         }
     }
 

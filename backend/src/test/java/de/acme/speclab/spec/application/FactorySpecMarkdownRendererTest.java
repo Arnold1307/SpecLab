@@ -16,8 +16,8 @@ class FactorySpecMarkdownRendererTest {
     private final FactorySpecMarkdownRenderer renderer = new FactorySpecMarkdownRenderer();
 
     @Test
-    @DisplayName("Ticket-Plan-Snapshot rendert Heading, Aktion und Importer-Hinweis")
-    void ticketPlanSnapshotRendersPlanItem() {
+    @DisplayName("Ticket-Plan steht als ##-Abschnitt mit TP-n und Vertragsfeldern")
+    void ticketPlanRendersContractSection() {
         FactorySpecDocument.Scenario scenario = new FactorySpecDocument.Scenario(
                 "AK-1", "Karte", "Karte liegt vor", "Betrag wird erfasst", "Zahlung ist gespeichert");
         FactorySpecDocument.Requirement requirement = new FactorySpecDocument.Requirement(
@@ -27,31 +27,44 @@ class FactorySpecMarkdownRendererTest {
                 List.of(),
                 List.of(),
                 List.of(scenario));
-        FactorySpecDocument.PlanItem planItem = new FactorySpecDocument.PlanItem(
-                "PAY-1", "Zahlung erfassen", List.of("Karte"), List.of(), "anlegen", "");
-        FactorySpecDocument document = document(List.of(requirement), List.of(planItem));
+        FactorySpecDocument.PlanItem first = new FactorySpecDocument.PlanItem(
+                "PAY-1", "Zahlung erfassen", List.of("AK-1"), List.of(), "create", "");
+        FactorySpecDocument.PlanItem second = new FactorySpecDocument.PlanItem(
+                "PAY-2", "Zahlung bestätigen", List.of("AK-1"), List.of("TP-1"), "create", "");
+        FactorySpecDocument document = document(List.of(requirement), List.of(first, second));
 
         String markdown = renderer.render(document);
 
         assertThat(markdown).contains(
-                "### Ticket-Plan (SpecLab-Snapshot)",
-                "#### Zahlung erfassen",
-                "- Requirement-Key: PAY-1",
-                "- Aktion: anlegen",
-                "Der factory-spec/v1-Importer übernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.",
+                "## Ticket-Plan",
+                "### TP-1",
+                "- **Titel** Zahlung erfassen",
+                "- **Requirement** PAY-1",
+                "- **Aktion** create",
+                "- **Szenarien** AK-1",
+                "### TP-2",
+                "- **Titel** Zahlung bestätigen",
+                "- **Blockiert durch** TP-1",
                 "## Ziel",
                 "### AK-1");
+        assertThat(markdown).doesNotContain(
+                "### Ticket-Plan (SpecLab-Snapshot)",
+                "Der factory-spec/v1-Importer übernimmt diesen Hintergrundabschnitt nicht in seine Spec-Daten.",
+                "Kein Ticket-Plan für diese Version verfügbar.");
+        int hintergrund = markdown.indexOf("## Hintergrund");
+        int ticketPlan = markdown.indexOf("## Ticket-Plan");
+        assertThat(ticketPlan).isGreaterThan(hintergrund);
+        assertThat(markdown.substring(hintergrund, ticketPlan)).doesNotContain("### TP-");
     }
 
     @Test
-    @DisplayName("Leerer Ticket-Plan nennt die fehlende Verfügbarkeit ohne Item-Überschriften")
-    void emptyTicketPlanRendersUnavailableSentence() {
+    @DisplayName("Leerer Ticket-Plan lässt den Abschnitt weg")
+    void emptyTicketPlanOmitsSection() {
         FactorySpecDocument document = document(List.of(), List.of());
 
         String markdown = renderer.render(document);
 
-        assertThat(markdown).contains("Kein Ticket-Plan für diese Version verfügbar.");
-        assertThat(markdown).doesNotContain("####");
+        assertThat(markdown).doesNotContain("## Ticket-Plan", "### TP-", "Kein Ticket-Plan für diese Version verfügbar.");
     }
 
     @Test
@@ -75,12 +88,12 @@ class FactorySpecMarkdownRendererTest {
         assertThat(checksumLine(otherTitle)).isEqualTo(checksumLine(first));
 
         FactorySpecDocument.PlanItem planItem = new FactorySpecDocument.PlanItem(
-                "PAY-1", "Zahlung erfassen", List.of("Karte"), List.of(), "anlegen", "");
+                "PAY-1", "Zahlung erfassen", List.of("AK-1"), List.of(), "create", "");
         String withPlan = renderer.render(document(List.of(), List.of(planItem)));
         assertThat(checksumLine(withPlan)).isNotEqualTo(checksumLine(first));
 
         FactorySpecDocument.PlanItem renamed = new FactorySpecDocument.PlanItem(
-                "PAY-1", "Zahlung stornieren", List.of("Karte"), List.of(), "anlegen", "");
+                "PAY-1", "Zahlung stornieren", List.of("AK-1"), List.of(), "create", "");
         String renamedPlan = renderer.render(document(List.of(), List.of(renamed)));
         assertThat(checksumLine(renamedPlan)).isNotEqualTo(checksumLine(withPlan));
     }

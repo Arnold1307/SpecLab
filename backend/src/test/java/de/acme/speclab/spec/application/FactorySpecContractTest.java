@@ -6,6 +6,7 @@ import de.sdlc.contracts.factoryspec.AcceptanceCriterion;
 import de.sdlc.contracts.factoryspec.Checksums;
 import de.sdlc.contracts.factoryspec.FactorySpec;
 import de.sdlc.contracts.factoryspec.FactorySpecParser;
+import de.sdlc.contracts.factoryspec.TicketPlanItem;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -62,6 +63,66 @@ class FactorySpecContractTest {
         assertThat(spec.acceptanceCriteria())
                 .extracting(AcceptanceCriterion::id)
                 .containsExactly("AK-1", "AK-2", "AK-3");
+        assertThat(spec.ticketPlan()).isEmpty();
+        assertThat(spec.checksum()).isEqualTo(Checksums.bodyChecksum(markdown));
+    }
+
+    @Test
+    @DisplayName("Ticket-Plan mit zwei Positionen und Blocker wird vom gemeinsamen Parser gelesen")
+    void renderedTicketPlanParsesWithSharedParser() {
+        FactorySpecDocument.Requirement login = new FactorySpecDocument.Requirement(
+                UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                "Login",
+                "Nutzer meldet sich an.",
+                List.of(),
+                List.of(),
+                List.of(scenario("AK-1", "Login", "Nutzer ist registriert", "er meldet sich an",
+                        "Sitzung ist aktiv")));
+        FactorySpecDocument.Requirement logout = new FactorySpecDocument.Requirement(
+                UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+                "Logout",
+                "Nutzer meldet sich ab.",
+                List.of(),
+                List.of(),
+                List.of(scenario("AK-2", "Logout", "Sitzung ist aktiv", "er meldet sich ab",
+                        "Sitzung ist beendet")));
+        FactorySpecDocument.PlanItem tp1 = new FactorySpecDocument.PlanItem(
+                "REQ-1", "Login umsetzen", List.of("AK-1"), List.of(), "create", "");
+        FactorySpecDocument.PlanItem tp2 = new FactorySpecDocument.PlanItem(
+                "REQ-2", "Logout umsetzen", List.of("AK-2"), List.of("TP-1"), "create", "OPS-40");
+        FactorySpecDocument document = new FactorySpecDocument(
+                FactorySpecDocument.FORMAT,
+                "AUTH",
+                "An- und Abmeldung",
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                1,
+                "APPROVED",
+                "Sessions steuern",
+                "Login und Logout bereitstellen.",
+                "Bestehende Auth nutzen.",
+                List.of(),
+                List.of(login, logout),
+                List.of(),
+                List.of(),
+                List.of(tp1, tp2));
+
+        String markdown = renderer.render(document);
+
+        assertThat(markdown).contains("## Ticket-Plan");
+        assertThat(markdown.substring(markdown.indexOf("## Hintergrund"), markdown.indexOf("## Ticket-Plan")))
+                .doesNotContain("### TP-");
+
+        FactorySpec spec = FactorySpecParser.parse(markdown);
+        assertThat(spec.ticketPlan()).hasSize(2);
+        assertThat(spec.ticketPlan().get(0)).extracting(
+                TicketPlanItem::id, TicketPlanItem::title, TicketPlanItem::requirement,
+                TicketPlanItem::action, TicketPlanItem::scenarios, TicketPlanItem::blockedBy,
+                TicketPlanItem::ticket)
+                .containsExactly("TP-1", "Login umsetzen", "REQ-1", "create", List.of("AK-1"), List.of(), "");
+        assertThat(spec.ticketPlan().get(1)).extracting(
+                TicketPlanItem::id, TicketPlanItem::title, TicketPlanItem::action,
+                TicketPlanItem::scenarios, TicketPlanItem::blockedBy, TicketPlanItem::ticket)
+                .containsExactly("TP-2", "Logout umsetzen", "create", List.of("AK-2"), List.of("TP-1"), "OPS-40");
         assertThat(spec.checksum()).isEqualTo(Checksums.bodyChecksum(markdown));
     }
 
