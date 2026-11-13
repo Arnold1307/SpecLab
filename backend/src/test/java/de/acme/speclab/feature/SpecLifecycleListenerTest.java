@@ -33,6 +33,19 @@ class SpecLifecycleListenerTest {
         assertThat(items.get("PROJ-380").stageHint()).isEqualTo("Änderungen angefordert");
         publisher.publishEvent(new SpecSubmitted(w.id(), spec));
         publisher.publishEvent(new SpecApproved(w.id(), spec));
+        // Q-3: Gate 1 setzt APPROVED, nicht IMPLEMENTATION.
+        assertThat(items.get("PROJ-380").stage()).isEqualTo(APPROVED);
+        // IMPLEMENTATION erst mit der Empfangsbestätigung "accepted".
+        publisher.publishEvent(new SpecHandoffAccepted(w.id(), spec, "SPEC-380-v1"));
         assertThat(items.get("PROJ-380").stage()).isEqualTo(IMPLEMENTATION);
+    }
+
+    @Test
+    void handoffAcceptedBeforeGate1DoesNotStartImplementation() {
+        var w = items.createFromTicket("PROJ-381", new PersonaView("lena", "Lena", Role.RE, "#4f46e5"));
+        UUID spec = UUID.randomUUID();
+        publisher.publishEvent(new SpecSubmitted(w.id(), spec));
+        publisher.publishEvent(new SpecHandoffAccepted(w.id(), spec, "SPEC-381-v1"));
+        assertThat(items.get("PROJ-381").stage()).isEqualTo(APPROVAL);
     }
 }

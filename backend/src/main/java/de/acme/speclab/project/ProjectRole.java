@@ -7,7 +7,8 @@ public enum ProjectRole {
     QA,
     PO,
     VIEWER,
-    PROJECT_ADMIN;
+    PROJECT_ADMIN,
+    REVIEWER;
 
     public static ProjectRole fromString(String value) {
         if (value == null || value.isBlank()) {

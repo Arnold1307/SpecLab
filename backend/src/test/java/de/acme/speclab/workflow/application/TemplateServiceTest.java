@@ -24,7 +24,8 @@ class TemplateServiceTest {
         assertThat(template.stages()).extracting("id").containsExactly("draft", "proposal", "approved", "deploy");
 
         var proposal = template.stages().get(1);
-        assertThat(proposal.getApprovers()).containsExactly("role:lead-engineer", "role:product-owner");
+        // Q-1: Gate 1 wird von Reviewer und PO freigegeben (vorher lead-engineer = DEV).
+        assertThat(proposal.getApprovers()).containsExactly("role:reviewer", "role:product-owner");
         assertThat(proposal.getRequiredApprovals()).isEqualTo(2);
         assertThat(proposal.getTimeout()).isEqualTo(172800L);
         assertThat(proposal.getEscalateTo()).containsExactly("role:manager");

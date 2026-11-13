@@ -18,10 +18,11 @@ class PersonaApiTest {
     @Autowired MockMvc mvc;
 
     @Test
-    void listsFourPersonasWithSession() throws Exception {
+    // Fixture-Personen: lena, tom, sara, paul und (Q-1) die Reviewer-Persona rita aus V29__reviewer_seed.sql.
+    void listsFivePersonasWithSession() throws Exception {
         mvc.perform(get("/api/personas").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.length()").value(4))
+           .andExpect(jsonPath("$.length()").value(5))
            .andExpect(jsonPath("$[0].id").value("lena"))
            .andExpect(jsonPath("$[0].role").value("RE"));
     }

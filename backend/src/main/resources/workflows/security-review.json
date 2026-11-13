@@ -19,7 +19,7 @@
       "id": "proposal",
       "name": "Proposal Review",
       "description": "Technical and product review",
-      "approvers": ["role:lead-engineer", "role:product-owner"],
+      "approvers": ["role:reviewer", "role:product-owner"],
       "requiredApprovals": 2,
       "autoTransitionOn": [],
       "timeout": 172800,

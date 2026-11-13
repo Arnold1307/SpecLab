@@ -8,7 +8,8 @@ import java.util.List;
 @Component
 public class ApprovalPolicy {
     public enum Outcome { PENDING, APPROVED, CHANGES_REQUESTED }
-    static final List<Role> REQUIRED = List.of(Role.RE, Role.DEV);
+    // Q-1: Gate 1 braucht einen Reviewer und einen PO (RE und DEV allein reichen nicht).
+    static final List<Role> REQUIRED = List.of(Role.REVIEWER, Role.PO);
 
     public Outcome outcome(List<Approval> approvals) {
         if (approvals.stream().anyMatch(a -> !a.isApproved())) return Outcome.CHANGES_REQUESTED;

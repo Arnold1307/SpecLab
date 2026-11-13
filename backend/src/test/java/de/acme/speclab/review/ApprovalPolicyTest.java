@@ -13,13 +13,21 @@ class ApprovalPolicyTest {
     final ApprovalPolicy policy = new ApprovalPolicy();
     final UUID v = UUID.randomUUID();
 
-    @Test void pendingUntilBothRoles() {
+    // Q-1: Gate 1 braucht Reviewer und PO; RE und DEV allein reichen nicht.
+    @Test void pendingUntilReviewerAndPo() {
         assertThat(policy.outcome(List.of())).isEqualTo(PENDING);
-        assertThat(policy.missingRoles(List.of())).containsExactly(RE, DEV);
+        assertThat(policy.missingRoles(List.of())).containsExactly(REVIEWER, PO);
+        var reviewer = Approval.approve(v, "rita", REVIEWER, null);
+        assertThat(policy.outcome(List.of(reviewer))).isEqualTo(PENDING);
+        assertThat(policy.missingRoles(List.of(reviewer))).containsExactly(PO);
+        assertThat(policy.outcome(List.of(reviewer, Approval.approve(v, "paul", PO, null)))).isEqualTo(APPROVED);
+    }
+
+    @Test void reAndDevDoNotApprove() {
         var re = Approval.approve(v, "lena", RE, null);
-        assertThat(policy.outcome(List.of(re))).isEqualTo(PENDING);
-        assertThat(policy.missingRoles(List.of(re))).containsExactly(DEV);
-        assertThat(policy.outcome(List.of(re, Approval.approve(v, "tom", DEV, null)))).isEqualTo(APPROVED);
+        var dev = Approval.approve(v, "tom", DEV, null);
+        assertThat(policy.outcome(List.of(re, dev))).isEqualTo(PENDING);
+        assertThat(policy.missingRoles(List.of(re, dev))).containsExactly(REVIEWER, PO);
     }
 
     @Test void anyChangeRequestWins() {

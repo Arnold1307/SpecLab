@@ -60,7 +60,7 @@ export type CommentView = S['CommentView'];
 export type Stage = NonNullable<S['WorkItemView']['stage']>;
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
 
-export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO' | 'BA' | 'RE' | 'QA' | 'VIEWER';
+export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO' | 'BA' | 'RE' | 'QA' | 'REVIEWER' | 'VIEWER';
 
 export type ProjectView = {
   id: string;
