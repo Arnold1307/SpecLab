@@ -19,9 +19,15 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+// identity.GoldenPathSeedRunner legt die Standard-Projektmitgliedschaft an (findById,
+// addOrUpdateMembership). Das öffentliche Projects-Interface deckt das nicht ab; statt das
+// ganze project.application-Package zu öffnen, wird nur diese Klasse per @NamedInterface
+// freigegeben, wie bei StageService (Spring Modulith 2.1+).
+@NamedInterface
 @Service
 @Transactional
 public class ProjectService implements Projects {
