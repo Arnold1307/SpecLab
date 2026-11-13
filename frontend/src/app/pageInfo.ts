@@ -27,7 +27,7 @@ const ENTRIES: Entry[] = [
         'Die Liste „Deine nächsten Schritte“ durchgehen.',
         'Einen Eintrag anklicken, um direkt zum passenden Feature und Schritt zu springen.',
       ],
-      notes: ['Die Aufgaben richten sich nach deiner Rolle (RE, DEV, QA, PO).'],
+      notes: ['Die Aufgaben richten sich nach deiner Rolle (RE, DEV, QA, PO, Reviewer).'],
     },
   },
   {

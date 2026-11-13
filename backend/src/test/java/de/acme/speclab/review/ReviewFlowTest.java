@@ -6,9 +6,12 @@ import com.jayway.jsonpath.JsonPath;
 import de.acme.speclab.TestcontainersConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import de.acme.speclab.shared.events.SpecHandoffAccepted;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ReviewFlowTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
+    @Autowired ApplicationEventPublisher publisher;
     String vid;
     String featureId;
 
@@ -59,18 +63,43 @@ class ReviewFlowTest {
                 .content("{\"decision\":\"" + decision + "\",\"comment\":" + (comment == null ? "null" : "\"" + comment + "\"") + "}"));
     }
 
+    // Q-1: Gate 1 (Proposal) wird von Reviewer und PO freigegeben; DEV allein reicht nicht.
     @Test
-    void devAndPoApproveViaWorkflowMovesToImplementation() throws Exception {
-        vote("tom", "APPROVED", null).andExpect(status().isOk())
+    void reviewerAndPoApproveViaWorkflowMovesToApprovedNotImplementation() throws Exception {
+        vote("rita", "APPROVED", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentGate.approvedCount").value(1));
-        vote("tom", "APPROVED", null).andExpect(status().isConflict());
+        vote("rita", "APPROVED", null).andExpect(status().isConflict());
         vote("paul", "APPROVED", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentGate.met").value(true));
+        // Q-3: nach Gate 1 APPROVED, noch nicht IMPLEMENTATION.
+        mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.stage").value("APPROVED"));
+        mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
+    @Test
+    void devCannotPassGate1EvenWithPoApproval() throws Exception {
+        vote("tom", "APPROVED", null).andExpect(status().isConflict());
+        vote("paul", "APPROVED", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentGate.met").value(false));
+        mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.stage").value("APPROVAL"));
+    }
+
+    // Q-3: IMPLEMENTATION erst mit der Empfangsbestätigung "accepted" (Ereignis SpecHandoffAccepted).
+    @Test
+    void handoffAcceptedAfterGate1StartsImplementation() throws Exception {
+        vote("rita", "APPROVED", null).andExpect(status().isOk());
+        vote("paul", "APPROVED", null).andExpect(status().isOk());
+        String workItemId = JsonPath.read(mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String specId = JsonPath.read(mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        publisher.publishEvent(new SpecHandoffAccepted(UUID.fromString(workItemId), UUID.fromString(specId), "PROJ-347-v1"));
         mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.stage").value("IMPLEMENTATION"))
            .andExpect(jsonPath("$.ticketStatus").value("In Progress"));
-        mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
-           .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 
     @Test
@@ -81,9 +110,9 @@ class ReviewFlowTest {
 
     @Test
     void changeRequestNeedsCommentAndCreatesVersionTwo() throws Exception {
-        vote("tom", "REJECTED", "  ").andExpect(status().isConflict())
+        vote("rita", "REJECTED", "  ").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Bitte kurz beschreiben, was geändert werden soll."));
-        vote("tom", "REJECTED", "Retry-Grenze fehlt").andExpect(status().isOk())
+        vote("rita", "REJECTED", "Retry-Grenze fehlt").andExpect(status().isOk())
                 .andExpect(jsonPath("$.paused").value(true));
         mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.stage").value("DRAFT"));
@@ -94,7 +123,7 @@ class ReviewFlowTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(get("/api/specs/" + v2 + "/review").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.previousChangeRequest.comment").value("Retry-Grenze fehlt"))
-           .andExpect(jsonPath("$.previousChangeRequest.personaName").value("Tom"));
+           .andExpect(jsonPath("$.previousChangeRequest.personaName").value("Rita"));
         mvc.perform(post("/api/specs/" + v2 + "/submit").with(AsPersona.as("lena"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true,\"overrideReason\":\"Review-Fenster mit dem Owner abgestimmt\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/features/" + featureId + "/workflow").with(AsPersona.as("lena")))
