@@ -53,12 +53,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check unique Flyway versions
+        run: bash .github/scripts/check-flyway-versions.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       # Testcontainers uses the Docker daemon of the runner.
+      # Source pin declares sdlc-contracts 2.0.0, including Ticket-Plan support.
+      - name: Checkout shared contracts
+        uses: actions/checkout@v7
+        with:
+          repository: Arnold1307/sdlc-contracts
+          ref: 9bf158a5eded00e69dee7edaf4344426941584c2
+          path: .contracts
+      - name: Install shared contracts
+        run: ./backend/mvnw -B -f .contracts/java/pom.xml install -DskipTests
       - run: ./backend/mvnw -B -f backend/pom.xml verify
 
   maven-security:
@@ -67,11 +78,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check unique Flyway versions
+        run: bash .github/scripts/check-flyway-versions.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Checkout shared contracts
+        uses: actions/checkout@v7
+        with:
+          repository: Arnold1307/sdlc-contracts
+          ref: 9bf158a5eded00e69dee7edaf4344426941584c2
+          path: .contracts
+      - name: Install shared contracts
+        run: ./backend/mvnw -B -f .contracts/java/pom.xml install -DskipTests
       - name: Resolve Maven dependency metadata
         run: ./backend/mvnw -B -f backend/pom.xml dependency:resolve
       - name: Scan Maven dependencies (high and critical fail)

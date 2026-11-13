@@ -27,7 +27,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 // Flag ON (workflow.auto-approve=true). Runs against real PostgreSQL without a surrounding test
 // transaction, so the AFTER_COMMIT listener fires as it does in production.
-@SpringBootTest(properties = "workflow.auto-approve=true")
+// management.tracing.enabled=false: ohne lokalen OTLP-Collector loggt der Exporter ERROR-Zeilen
+// ("Failed to export spans"), die die Log-Assertions (doesNotContain("ERROR")) verfälschen. Dieser
+// Test prüft keine Traces; TracingIntegrationTest bleibt mit Tracing aktiv.
+@SpringBootTest(properties = {"workflow.auto-approve=true", "management.tracing.enabled=false"})
 @Import(TestcontainersConfig.class)
 @ExtendWith(OutputCaptureExtension.class)
 class WorkflowEventListenerTest {
@@ -128,7 +131,9 @@ class WorkflowEventListenerTest {
         assertThat(instances.findById(instance.getId()).orElseThrow().getCurrentStage()).isEqualTo("review");
         assertThat(events.findByWorkflowInstanceIdOrderByCreatedAtDesc(instance.getId())).isEmpty();
         assertThat(output.getOut()).contains("INFO").contains(instance.getId().toString());
-        assertThat(output.getOut()).doesNotContain("ERROR");
+        // Nur die eigene Instanz prüfen: das Log ist ein gemeinsamer Strom (Exporter-Fehler anderer
+        // Kontexte und der bewusste ERROR-Fall aus shouldLogUnexpectedFailure… können hineinfallen).
+        assertThat(output.getOut()).doesNotContain("failed for workflow instance " + instance.getId());
     }
 
     @Test
@@ -145,10 +150,12 @@ class WorkflowEventListenerTest {
     @Test
     void shouldNoOpForFeatureWithoutWorkflowInstance(CapturedOutput output) {
         long eventsBefore = events.count();
+        UUID workItemId = UUID.randomUUID();
 
-        listener.onSpecSubmitted(new SpecSubmitted(UUID.randomUUID(), UUID.randomUUID()));
+        listener.onSpecSubmitted(new SpecSubmitted(workItemId, UUID.randomUUID()));
 
-        assertThat(output.getOut()).doesNotContain("ERROR");
+        // Kein Log zu diesem Work Item: ein fehlender Workflow ist ein No-op, kein Fehler.
+        assertThat(output.getOut()).doesNotContain(workItemId.toString());
         assertThat(events.count()).isEqualTo(eventsBefore);
     }
 
