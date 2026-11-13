@@ -39,12 +39,15 @@ public class ApprovalService {
     // Retained for backward-compatibility with NotificationService
     static final Map<Role, String> APPROVER_ROLE_BY_PERSONA_ROLE = Map.of(
             Role.DEV, "role:lead-engineer",
-            Role.PO, "role:product-owner");
+            Role.PO, "role:product-owner",
+            Role.REVIEWER, "role:reviewer");
 
     // ProjectRole -> stage approver role (spec 8.5 / Stufe 4 Welle 1, fail-closed).
+    // Q-1: Gate 1 (standard-approval, proposal) verlangt role:reviewer und role:product-owner.
     static final Map<ProjectRole, String> APPROVER_ROLE_BY_PROJECT_ROLE = Map.of(
             ProjectRole.DEV, "role:lead-engineer",
-            ProjectRole.PO, "role:product-owner");
+            ProjectRole.PO, "role:product-owner",
+            ProjectRole.REVIEWER, "role:reviewer");
     private static final Set<String> MAPPED_APPROVER_ROLES = Set.copyOf(APPROVER_ROLE_BY_PROJECT_ROLE.values());
 
     public static String approverRoleFor(Role personaRole) {
@@ -52,6 +55,7 @@ public class ApprovalService {
         return switch (personaRole) {
             case DEV -> "role:lead-engineer";
             case PO -> "role:product-owner";
+            case REVIEWER -> "role:reviewer";
             default -> null;
         };
     }

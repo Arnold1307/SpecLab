@@ -64,14 +64,16 @@ public class ApprovalService implements Gate1Approvals {
         return approvals.findBySpecVersionIdAndPersonaId(specVersionId, personaId).isPresent();
     }
 
+    // Q-1: Gate 1 ist vollständig, wenn ein Reviewer und ein PO freigegeben haben (WORKFLOW.md).
+    // Q-3: Die Stufe wird auf APPROVED gesetzt, IMPLEMENTATION folgt erst mit der Empfangsbestätigung.
     private void checkGate1Complete(SpecVersion spec, Persona triggeredBy) {
         var allApprovals = approvals.findBySpecVersionId(spec.getId());
-        var re = allApprovals.stream().anyMatch(a -> a.getRole() == Role.RE);
-        var dev = allApprovals.stream().anyMatch(a -> a.getRole() == Role.DEV);
+        var reviewer = allApprovals.stream().anyMatch(a -> a.getRole() == Role.REVIEWER);
+        var po = allApprovals.stream().anyMatch(a -> a.getRole() == Role.PO);
 
-        if (re && dev) {
+        if (reviewer && po) {
             stages.systemMove(spec.getWorkItemId(), Stage.APPROVED, triggeredBy.getId(),
-                    "Gate 1: RE + DEV haben freigegeben");
+                    "Gate 1: Reviewer + PO haben freigegeben");
         }
     }
 

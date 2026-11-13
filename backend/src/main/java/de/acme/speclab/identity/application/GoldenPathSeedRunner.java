@@ -49,8 +49,10 @@ class GoldenPathSeedRunner implements ApplicationRunner {
         }
         ensureAccount("tom", "Tom", Role.DEV, "#0ea5e9", EnumSet.of(ProjectRole.DEV));
         ensureAccount("paul", "Paul", Role.PO, "#16a34a", EnumSet.of(ProjectRole.PO));
+        // Q-1: Gate 1 braucht einen Reviewer (getrennt von RE/DEV) und einen PO.
+        ensureAccount("rita", "Rita", Role.REVIEWER, "#7c3aed", EnumSet.of(ProjectRole.REVIEWER));
         ensureMembership("1", EnumSet.of(ProjectRole.RE, ProjectRole.PROJECT_ADMIN));
-        log.info("Golden-Path-Seed: Demo-Konten tom/paul und Projektrollen bereit");
+        log.info("Golden-Path-Seed: Demo-Konten tom/paul/rita und Projektrollen bereit");
     }
 
     private void ensureAccount(String id, String name, Role role, String color, Set<ProjectRole> projectRoles) {
