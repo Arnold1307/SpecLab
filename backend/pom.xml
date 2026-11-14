@@ -22,6 +22,13 @@
   </properties>
   <dependencyManagement>
     <dependencies>
+      <!-- The OTLP OkHttp 5 sender needs Okio 3.16.4; the Anthropic OkHttp 4 client otherwise
+           wins Maven's nearest-version mediation with Okio 3.6.0 and breaks async trace export. -->
+      <dependency>
+        <groupId>com.squareup.okio</groupId>
+        <artifactId>okio-jvm</artifactId>
+        <version>3.16.4</version>
+      </dependency>
       <dependency>
         <groupId>org.springframework.ai</groupId>
         <artifactId>spring-ai-bom</artifactId>
