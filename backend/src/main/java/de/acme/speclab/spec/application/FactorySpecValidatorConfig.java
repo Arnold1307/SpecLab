@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 import java.net.http.HttpClient;
 
 @Configuration
-@EnableConfigurationProperties(PontixFactorySpecValidatorProperties.class)
+@EnableConfigurationProperties({PontixFactorySpecValidatorProperties.class, ActorHandoffProperties.class})
 class FactorySpecValidatorConfig {
 
     /** The local structural checker is the default; deployments can use Pontix as the authoritative validator. */
