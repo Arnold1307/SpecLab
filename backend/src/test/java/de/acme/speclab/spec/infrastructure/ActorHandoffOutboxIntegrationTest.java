@@ -33,7 +33,9 @@ class ActorHandoffOutboxIntegrationTest {
     private static final List<CapturedRequest> REQUESTS = new CopyOnWriteArrayList<>();
     private static final AtomicInteger RESPONSE_STATUS = new AtomicInteger(200);
     private static final AtomicReference<String> RESPONSE_BODY = new AtomicReference<>(
-            "{\"receipt\":\"actor-receipt-42\",\"status\":\"accepted\"}");
+            "{\"taskId\":\"00000000-0000-0000-0000-000000000001\",\"receipt\":"
+                    + "{\"event_id\":\"%EVENT_ID%\",\"receiver\":\"ACTOR\",\"status\":\"accepted\","
+                    + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
     private static HttpServer receiver;
 
     @Autowired ActorHandoffOutbox outbox;
@@ -63,7 +65,9 @@ class ActorHandoffOutboxIntegrationTest {
         db.sql("DELETE FROM actor_handoff_outbox").update();
         REQUESTS.clear();
         RESPONSE_STATUS.set(200);
-        RESPONSE_BODY.set("{\"receipt\":\"actor-receipt-42\",\"status\":\"accepted\"}");
+        RESPONSE_BODY.set("{\"taskId\":\"00000000-0000-0000-0000-000000000001\",\"receipt\":"
+                + "{\"event_id\":\"%EVENT_ID%\",\"receiver\":\"ACTOR\",\"status\":\"accepted\","
+                + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
     }
 
     @Test
@@ -86,7 +90,8 @@ class ActorHandoffOutboxIntegrationTest {
         JsonNode body = JSON.readTree(request.body());
         assertThat(body.path("markdown").asText()).isEqualTo(markdown);
         assertThat(status(eventId)).isEqualTo("ACCEPTED");
-        assertThat(receipt(eventId).path("receipt").asText()).isEqualTo("actor-receipt-42");
+        assertThat(receipt(eventId).path("event_id").asText()).isEqualTo(eventId.toString());
+        assertThat(receipt(eventId).path("status").asText()).isEqualTo("accepted");
         assertThat(attempts(eventId)).isEqualTo(1);
     }
 
@@ -104,7 +109,9 @@ class ActorHandoffOutboxIntegrationTest {
         String firstEventId = REQUESTS.getFirst().eventId();
         db.sql("UPDATE actor_handoff_outbox SET next_attempt_at=now() WHERE event_id=:id").param("id", eventId).update();
         RESPONSE_STATUS.set(200);
-        RESPONSE_BODY.set("{\"receipt\":\"actor-receipt-retry\",\"status\":\"accepted\"}");
+        RESPONSE_BODY.set("{\"taskId\":\"00000000-0000-0000-0000-000000000001\",\"receipt\":"
+                + "{\"event_id\":\"%EVENT_ID%\",\"receiver\":\"ACTOR\",\"status\":\"accepted\","
+                + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
 
         outbox.relay();
 
@@ -113,14 +120,16 @@ class ActorHandoffOutboxIntegrationTest {
         assertThat(REQUESTS).hasSize(2);
         assertThat(REQUESTS.get(1).eventId()).isEqualTo(firstEventId);
         assertThat(firstEventId).isEqualTo(eventId.toString());
-        assertThat(receipt(eventId).path("receipt").asText()).isEqualTo("actor-receipt-retry");
+        assertThat(receipt(eventId).path("event_id").asText()).isEqualTo(eventId.toString());
     }
 
     @Test
     void recordsPermanentActorRejectionAndItsReceipt() throws Exception {
         UUID eventId = enqueue("Reject this delivery.");
         RESPONSE_STATUS.set(422);
-        RESPONSE_BODY.set("{\"status\":\"rejected\",\"reason\":\"invalid_spec\"}");
+        RESPONSE_BODY.set("{\"code\":\"INVALID_SPEC\",\"receipt\":{\"event_id\":\"%EVENT_ID%\","
+                + "\"receiver\":\"ACTOR\",\"status\":\"rejected\",\"reason\":\"invalid_spec\","
+                + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
 
         outbox.relay();
 
@@ -132,12 +141,42 @@ class ActorHandoffOutboxIntegrationTest {
     @Test
     void persistsDuplicateReceiptAsSuccessfulIdempotentDelivery() throws Exception {
         UUID eventId = enqueue("Already imported spec.");
-        RESPONSE_BODY.set("{\"receipt\":\"actor-receipt-existing\",\"status\":\"duplicate\"}");
+        RESPONSE_BODY.set("{\"taskId\":\"00000000-0000-0000-0000-000000000001\",\"receipt\":"
+                + "{\"event_id\":\"%EVENT_ID%\",\"receiver\":\"ACTOR\",\"status\":\"duplicate\","
+                + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
 
         outbox.relay();
 
         assertThat(status(eventId)).isEqualTo("ACCEPTED");
         assertThat(receipt(eventId).path("status").asText()).isEqualTo("duplicate");
+    }
+
+    @Test
+    void retriesSuccessfulHttpResponseWithoutValidMatchingReceipt() throws Exception {
+        UUID eventId = enqueue("Do not acknowledge without a correlated receipt.");
+        RESPONSE_BODY.set("{\"taskId\":\"00000000-0000-0000-0000-000000000001\",\"receipt\":"
+                + "{\"event_id\":\"00000000-0000-0000-0000-000000000099\",\"receiver\":\"ACTOR\","
+                + "\"status\":\"accepted\",\"received_at\":\"2026-11-14T10:00:00Z\"}}");
+
+        outbox.relay();
+
+        assertThat(status(eventId)).isEqualTo("PENDING");
+        assertThat(attempts(eventId)).isEqualTo(1);
+        assertThat(lastError(eventId)).contains("does not match");
+    }
+
+    @Test
+    void recordsRejectedReceiptEvenWhenActorRespondsWithSuccessStatus() throws Exception {
+        UUID eventId = enqueue("ACTOR can return an explicit rejection receipt.");
+        RESPONSE_BODY.set("{\"receipt\":{\"event_id\":\"%EVENT_ID%\",\"receiver\":\"ACTOR\","
+                + "\"status\":\"rejected\",\"reason\":\"invalid_spec\","
+                + "\"received_at\":\"2026-11-14T10:00:00Z\"}}");
+
+        outbox.relay();
+
+        assertThat(status(eventId)).isEqualTo("REJECTED");
+        assertThat(receipt(eventId).path("status").asText()).isEqualTo("rejected");
+        assertThat(receipt(eventId).path("reason").asText()).isEqualTo("invalid_spec");
     }
 
     private UUID enqueue(String markdown) {
@@ -152,7 +191,8 @@ class ActorHandoffOutboxIntegrationTest {
         REQUESTS.add(new CapturedRequest(exchange.getRequestURI().getPath(),
                 exchange.getRequestHeaders().getFirst("X-Actor-Handoff-Token"),
                 exchange.getRequestHeaders().getFirst("X-SDLC-Event-Id"), body));
-        byte[] response = RESPONSE_BODY.get().getBytes(StandardCharsets.UTF_8);
+        String responseBody = RESPONSE_BODY.get().replace("%EVENT_ID%", exchange.getRequestHeaders().getFirst("X-SDLC-Event-Id"));
+        byte[] response = responseBody.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(RESPONSE_STATUS.get(), response.length);
         try (var stream = exchange.getResponseBody()) {
@@ -174,6 +214,11 @@ class ActorHandoffOutboxIntegrationTest {
     private int attempts(UUID eventId) {
         return db.sql("SELECT attempts FROM actor_handoff_outbox WHERE event_id=:id")
                 .param("id", eventId).query(Integer.class).single();
+    }
+
+    private String lastError(UUID eventId) {
+        return db.sql("SELECT last_error FROM actor_handoff_outbox WHERE event_id=:id")
+                .param("id", eventId).query(String.class).single();
     }
 
     private record CapturedRequest(String path, String token, String eventId, String body) {}
