@@ -15,6 +15,7 @@ import de.acme.speclab.spec.application.SpecPackageRenderer.DecisionEntry;
 import de.acme.speclab.spec.domain.SpecStatus;
 import de.acme.speclab.spec.domain.SpecVersion;
 import de.acme.speclab.spec.infrastructure.SpecVersionRepository;
+import de.acme.speclab.spec.infrastructure.ActorHandoffOutbox;
 import de.acme.speclab.workshop.WorkshopDecisions;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -49,24 +50,35 @@ public class FactorySpecExportService {
     private final FactorySpecValidator validator;
     private final ApplicationEventPublisher events;
     private final SpecVersionRepository versions;
+    private final ActorHandoffOutbox handoffOutbox;
 
     @Autowired
     public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
                                     KnowledgeContext knowledge, FactorySpecMapper mapper,
                                     FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
                                     FactorySpecValidator validator, ApplicationEventPublisher events,
-                                    @Autowired(required = false) SpecVersionRepository versions) {
+                                    SpecVersionRepository versions,
+                                    ActorHandoffOutbox handoffOutbox) {
         this.access = access; this.workItems = workItems; this.decisions = decisions;
         this.knowledge = knowledge; this.mapper = mapper; this.markdownRenderer = markdownRenderer;
         this.ticketPlans = ticketPlans; this.validator = validator; this.events = events;
         this.versions = versions;
+        this.handoffOutbox = handoffOutbox;
     }
 
     public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
                                     KnowledgeContext knowledge, FactorySpecMapper mapper,
                                     FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
                                     FactorySpecValidator validator, ApplicationEventPublisher events) {
-        this(access, workItems, decisions, knowledge, mapper, markdownRenderer, ticketPlans, validator, events, null);
+        this(access, workItems, decisions, knowledge, mapper, markdownRenderer, ticketPlans, validator, events, null, null);
+    }
+
+    public FactorySpecExportService(SpecExportAccess access, WorkItems workItems, WorkshopDecisions decisions,
+                                    KnowledgeContext knowledge, FactorySpecMapper mapper,
+                                    FactorySpecMarkdownRenderer markdownRenderer, TicketPlanService ticketPlans,
+                                    FactorySpecValidator validator, ApplicationEventPublisher events,
+                                    SpecVersionRepository versions) {
+        this(access, workItems, decisions, knowledge, mapper, markdownRenderer, ticketPlans, validator, events, versions, null);
     }
 
     /** Ergebnis eines Exports: genau eines der drei Fälle. Zugriffsfehler werden als Exception geworfen. */
@@ -108,6 +120,7 @@ public class FactorySpecExportService {
         ValidationOutcome outcome = validator.validate(markdown);
         if (outcome instanceof Valid) {
             String hash = sha256(markdown);
+            if (handoffOutbox != null) handoffOutbox.enqueue(v.getId(), actor, hash, markdown);
             events.publishEvent(new FactorySpecExported(v.getId(), actor, hash));
             return new Delivered(markdown, hash);
         }
