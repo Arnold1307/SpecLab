@@ -10,6 +10,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Ticket-Plan-Snapshot im Export `factory-spec/v1` im Abschnitt `## Hintergrund` (4. November).
 
 ### Changed
+- ACTOR-Handoff wird nur bei einem gültigen `sdlc-receipt/v1` mit passender `event_id` als angenommen gespeichert; explizite Ablehnungen bleiben sichtbar, ungültige Antworten werden wiederholt.
 - Export `factory-spec/v1`: `checksum: sha256:` über den Körper nach dem schließenden Frontmatter. Die Checksum-Zeile selbst geht nicht in den Hash ein (4. November).
 
 ### Documentation
