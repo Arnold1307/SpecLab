@@ -31,6 +31,10 @@ server:
         http-only: true
         same-site: lax
 speclab:
+  handoff:
+    actor-url: ${SPECLAB_HANDOFF_ACTOR_URL:http://localhost:8082}
+    team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
+    token: ${ACTOR_HANDOFF_TOKEN:}
   # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
   # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
   #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
