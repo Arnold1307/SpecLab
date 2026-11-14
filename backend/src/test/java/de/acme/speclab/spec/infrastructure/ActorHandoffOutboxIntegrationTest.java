@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import de.acme.speclab.TestcontainersConfig;
+import de.acme.speclab.spec.application.ActorHandoffProperties;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @SpringBootTest(properties = "speclab.handoff.poll-interval=PT1H")
 @Import(TestcontainersConfig.class)
@@ -40,6 +42,8 @@ class ActorHandoffOutboxIntegrationTest {
 
     @Autowired ActorHandoffOutbox outbox;
     @Autowired JdbcClient db;
+    @Autowired ActorHandoffProperties handoffProperties;
+    @Autowired PlatformTransactionManager transactionManager;
 
     @DynamicPropertySource
     static void handoffProperties(DynamicPropertyRegistry properties) {
@@ -124,6 +128,30 @@ class ActorHandoffOutboxIntegrationTest {
     }
 
     @Test
+    void retriesRateLimitThenDeadLettersAfterMaximumAttempts() {
+        UUID eventId = enqueue("Respect rate limits and stop after the retry budget.");
+        RESPONSE_STATUS.set(429);
+        RESPONSE_BODY.set("{\"status\":\"rate_limited\"}");
+
+        outbox.relay();
+
+        assertThat(status(eventId)).isEqualTo("PENDING");
+        assertThat(attempts(eventId)).isEqualTo(1);
+        assertThat(lastError(eventId)).contains("429");
+
+        RESPONSE_STATUS.set(503);
+        for (int retry = 0; retry < 4; retry++) {
+            db.sql("UPDATE actor_handoff_outbox SET next_attempt_at=now() WHERE event_id=:id")
+                    .param("id", eventId).update();
+            outbox.relay();
+        }
+
+        assertThat(status(eventId)).isEqualTo("FAILED");
+        assertThat(attempts(eventId)).isEqualTo(5);
+        assertThat(REQUESTS).hasSize(5);
+    }
+
+    @Test
     void recordsPermanentActorRejectionAndItsReceipt() throws Exception {
         UUID eventId = enqueue("Reject this delivery.");
         RESPONSE_STATUS.set(422);
@@ -149,6 +177,21 @@ class ActorHandoffOutboxIntegrationTest {
 
         assertThat(status(eventId)).isEqualTo("ACCEPTED");
         assertThat(receipt(eventId).path("status").asText()).isEqualTo("duplicate");
+    }
+
+    @Test
+    void twoRelayInstancesCannotClaimTheSamePendingEventAndStaleClaimsCanBeRecovered() {
+        UUID eventId = enqueue("Claim this once at a time.");
+        ActorHandoffOutbox secondInstance = new ActorHandoffOutbox(db, handoffProperties, transactionManager);
+
+        assertThat(outbox.claimBatch()).containsExactly(eventId);
+        assertThat(secondInstance.claimBatch()).doesNotContain(eventId);
+
+        db.sql("UPDATE actor_handoff_outbox SET updated_at=now()-interval '3 minutes' WHERE event_id=:id")
+                .param("id", eventId).update();
+
+        assertThat(secondInstance.claimBatch()).containsExactly(eventId);
+        assertThat(attempts(eventId)).isEqualTo(2);
     }
 
     @Test
