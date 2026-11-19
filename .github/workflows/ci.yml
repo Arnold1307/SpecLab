@@ -2,8 +2,22 @@ name: CI
 
 on:
   push:
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".superpowers/**"
+      - ".claude/**"
+      - ".agents/**"
+      - "LICENSE"
     branches: [main, stufe-3]
   pull_request:
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".superpowers/**"
+      - ".claude/**"
+      - ".agents/**"
+      - "LICENSE"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,6 +30,7 @@ jobs:
   # Path filter without third-party actions: diff the changed files and expose flags.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -51,6 +66,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Check unique Flyway versions
@@ -76,6 +92,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Check unique Flyway versions
@@ -117,6 +134,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -138,6 +156,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -175,6 +194,7 @@ jobs:
   # Deployment smoke: exercise the real frontend proxy, backend and PostgreSQL stack.
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       COMPOSE_PROJECT_NAME: speclab-smoke-${{ github.run_id }}-${{ github.run_attempt }}
       SPECLAB_DB_NAME: speclab_smoke
