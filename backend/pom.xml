@@ -27,7 +27,7 @@
       <dependency>
         <groupId>com.squareup.okio</groupId>
         <artifactId>okio-jvm</artifactId>
-        <version>3.16.4</version>
+        <version>3.18.2</version>
       </dependency>
       <dependency>
         <groupId>org.springframework.ai</groupId>
@@ -61,7 +61,7 @@
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-core</artifactId></dependency>
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-jpa</artifactId></dependency>
     <dependency><groupId>org.springframework.ai</groupId><artifactId>spring-ai-starter-model-anthropic</artifactId></dependency>
-    <dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java-client-okhttp</artifactId><version>3.1.0</version></dependency>
+    <dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java-client-okhttp</artifactId><version>3.8.0</version></dependency>
     <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-api</artifactId><version>${springdoc.version}</version></dependency>
 
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
@@ -93,7 +93,7 @@
         <!-- The build needs Java 21 and Maven 3.9+; without the rule an older Maven failed with a vague error. -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
-        <version>3.6.3</version>
+        <version>3.7.0</version>
         <executions>
           <execution>
             <id>enforce-toolchain</id>
