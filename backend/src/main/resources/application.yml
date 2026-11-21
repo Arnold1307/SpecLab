@@ -46,7 +46,15 @@ speclab:
     api-key-present: ${ANTHROPIC_API_KEY:}
     question-timeout: 30s
     spec-timeout: 120s
-    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Welle 1: nur Anbieter anthropic.
+    # gateway: company-mcp POST /llm/v1/chat/completions. Standard bleibt anthropic.
+    gateway:
+      base-url: ${SPECLAB_AI_GATEWAY_BASE_URL:}
+      token: ${SPECLAB_AI_GATEWAY_TOKEN:}
+      tenant-id: ${SPECLAB_AI_GATEWAY_TENANT_ID:}
+      alias: ${SPECLAB_AI_GATEWAY_ALIAS:gruendlich}
+      data-class: ${SPECLAB_AI_DATA_CLASS:vertraulich}
+      timeout-seconds: ${SPECLAB_AI_GATEWAY_TIMEOUT_SECONDS:120}
+    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Anbieter muss zum Provider passen.
     models:
       - provider: anthropic
         model: claude-sonnet-5
