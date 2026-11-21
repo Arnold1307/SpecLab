@@ -55,6 +55,34 @@ class AiConfigFailFastTest {
     }
 
     @Test
+    void gatewayWithoutBaseUrlFailsStartup() {
+        gatewayRunner().run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(rootCause(ctx.getStartupFailure()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(AiConfig.GATEWAY_BASE_URL_REQUIRED);
+        });
+    }
+
+    @Test
+    void gatewayWithTargetStartsAndKeepsScriptedForGoldenPath() {
+        ApplicationContextRunner configured = gatewayRunner(
+            "speclab.ai.gateway.base-url=http://company-mcp:8080/llm/v1",
+            "speclab.ai.gateway.token=service-token",
+            "speclab.ai.gateway.tenant-id=a1a1a1a1-0000-4000-8000-000000000001",
+            "speclab.ai.gateway.alias=gruendlich");
+        configured.run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(SwitchableLlmBackend.class).provider()).isEqualTo("gateway");
+            assertThat(ctx.getBean(SwitchableLlmBackend.class).model()).isEqualTo("gruendlich");
+        });
+        configured.withPropertyValues("spring.profiles.active=golden-path").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(SwitchableLlmBackend.class).provider()).isEqualTo("scripted");
+        });
+    }
+
+    @Test
     void goldenPathProfileStartsWithoutApiKey() {
         runner("anthropic", "", "golden-path").run(ctx -> {
             assertThat(ctx).hasNotFailed();
@@ -76,5 +104,11 @@ class AiConfigFailFastTest {
     private static Throwable rootCause(Throwable t) {
         while (t.getCause() != null) t = t.getCause();
         return t;
+    }
+
+    private static ApplicationContextRunner gatewayRunner(String... extra) {
+        ApplicationContextRunner base = runner("gateway", "")
+            .withPropertyValues("speclab.ai.models[0].provider=gateway", "speclab.ai.models[0].model=gruendlich");
+        return extra.length == 0 ? base : base.withPropertyValues(extra);
     }
 }
