@@ -38,10 +38,10 @@ class LocalAdaptersTest {
     void wikiSearchFindsGermanWordFormsPerBranch() {
         List<WikiPage> hits = wiki.search("Zahlungen erneut versuchen Circuit Breaker", "dev", 3);
         assertThat(hits).isNotEmpty();
-        assertThat(hits.get(0).path()).isEqualTo("openwiki/payment.md");
-        assertThat(hits.get(0).ref()).isEqualTo("openwiki/payment.md@a3f9c2");
-        assertThat(wiki.exists("openwiki/payment.md@a3f9c2")).isTrue();
-        assertThat(wiki.exists("openwiki/erfunden.md@000000")).isFalse();
+        assertThat(hits.get(0).path()).isEqualTo("wiki/payment.md");
+        assertThat(hits.get(0).ref()).isEqualTo("wiki/payment.md@a3f9c2");
+        assertThat(wiki.exists("wiki/payment.md@a3f9c2")).isTrue();
+        assertThat(wiki.exists("wiki/erfunden.md@000000")).isFalse();
     }
 
     @Test

@@ -20,7 +20,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ### Known limits
 - Ticket-Plan wird in den Importmodellen nicht übernommen.
 - Empfang und Import mit realen Zielsystemen (ACTOR, Pontix) sind nicht durchgängig geprüft.
-- Jira-, GitLab- und OpenWiki-Adapter arbeiten mit lokalen Daten.
+- Jira-, GitLab- und Wiki-Adapter arbeiten mit lokalen Daten.
 
 ## [Stand 2026-10-28]
 

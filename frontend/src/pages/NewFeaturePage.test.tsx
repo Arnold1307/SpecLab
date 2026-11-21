@@ -10,7 +10,7 @@ vi.mock('@/api/hooks', () => ({
     { key: 'PROJ-371', title: 'Kundensuche nach Vertragsnummer', type: 'Story', priority: 'LOW', status: 'To Do', description: 'y', linked: false },
   ] }),
   useTicket: (key?: string) => ({ data: key ? { ticket: { key, title: 'Payment-Retry bei fehlgeschlagenen Transaktionen', description: 'Beschreibung', type: 'Story', priority: 'HIGH' },
-    hint: { title: 'Zahlungsmodul (payment/)', ref: 'openwiki/payment.md@a3f9c2', excerpt: 'Circuit Breaker vorhanden' } } : undefined }),
+    hint: { title: 'Zahlungsmodul (payment/)', ref: 'wiki/payment.md@a3f9c2', excerpt: 'Circuit Breaker vorhanden' } } : undefined }),
   useCreateFromTicket: () => ({ mutateAsync: create, isPending: false, error: null }),
   useCreateTicket: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
 }));
@@ -26,7 +26,7 @@ test('Ticket wählen zeigt Code-Hinweis und legt Feature an', async () => {
   );
   await userEvent.click(screen.getByRole('button', { name: /PROJ-347/ }));
   expect(screen.getByText(/Circuit Breaker vorhanden/)).toBeInTheDocument();
-  expect(screen.getByText('openwiki/payment.md@a3f9c2')).toBeInTheDocument();
+  expect(screen.getByText('wiki/payment.md@a3f9c2')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Feature anlegen & Werkstatt starten' }));
   expect(create).toHaveBeenCalledWith('PROJ-347');
   expect(await screen.findByText('Werkstatt offen')).toBeInTheDocument();
