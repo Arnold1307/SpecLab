@@ -25,7 +25,7 @@ class FeatureApiTest {
         mvc.perform(get("/api/tickets/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.ticket.title").value("Payment-Retry bei fehlgeschlagenen Transaktionen"))
-           .andExpect(jsonPath("$.hint.ref").value("openwiki/payment.md@a3f9c2"));
+           .andExpect(jsonPath("$.hint.ref").value("wiki/payment.md@a3f9c2"));
     }
 
     @Test
