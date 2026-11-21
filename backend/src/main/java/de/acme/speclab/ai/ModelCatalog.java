@@ -16,6 +16,8 @@ public class ModelCatalog {
         public ModelRef ref() { return new ModelRef(provider, model); }
     }
 
+    private static final java.util.Set<String> ALLOWED_PROVIDERS = java.util.Set.of("anthropic", "gateway");
+
     private volatile List<Entry> entries;
 
     public ModelCatalog(List<Entry> entries) {
@@ -29,12 +31,12 @@ public class ModelCatalog {
         if (candidates == null || candidates.isEmpty()) throw new IllegalArgumentException("Mindestens ein Modell ist erforderlich.");
         java.util.Set<ModelRef> seen = new java.util.HashSet<>();
         for (Entry entry : candidates) {
-            if (entry == null || !"anthropic".equals(entry.provider()) || entry.label() == null || entry.label().isBlank()
+            if (entry == null || !ALLOWED_PROVIDERS.contains(entry.provider()) || entry.label() == null || entry.label().isBlank()
                 || entry.capabilities() == null || entry.capabilities().isEmpty()
                 || !java.util.Set.of("text", "structured_output", "tool_use", "long_context").containsAll(entry.capabilities())
                 || !seen.add(entry.ref()) || entry.inputPricePerMillion() != null && entry.inputPricePerMillion().signum() < 0
                 || entry.outputPricePerMillion() != null && entry.outputPricePerMillion().signum() < 0)
-                throw new IllegalArgumentException("Ungueltiger Modellkatalog: aktuell ist nur Anthropic angebunden; Modelle muessen eindeutig sein.");
+                throw new IllegalArgumentException("Ungueltiger Modellkatalog: Anbieter muss anthropic oder gateway sein; Modelle muessen eindeutig sein.");
         }
         this.entries = List.copyOf(candidates);
     }
