@@ -1,0 +1,28 @@
+# Vorlage für die lokale Entwicklung (dev). Kopieren nach `env-dev` und ausfüllen:
+#   cp env-dev.example env-dev
+# `env-dev` steht in .gitignore und darf nie committet werden.
+# Produktion: env-prod.example ausfüllen und als Secret RUNTIME_ENV im GitHub-Environment `prod` hinterlegen.
+
+# Datenbank (Pflicht)
+SPECLAB_DB_USER=speclab
+SPECLAB_DB_PASSWORD=local-only-speclab
+SPECLAB_DB_NAME=speclab
+
+# KI über das company-mcp-Gateway (WS-03)
+SPECLAB_AI_PROVIDER=gateway
+SPECLAB_AI_GATEWAY_BASE_URL=http://host.docker.internal:8080/llm/v1
+SPECLAB_AI_GATEWAY_TOKEN=local-only-gateway-token
+SPECLAB_AI_GATEWAY_TENANT_ID=a1a1a1a1-0000-4000-8000-000000000001
+
+# Erster Start, solange noch kein Konto existiert
+SPECLAB_BOOTSTRAP_ADMIN_USERNAME=admin
+SPECLAB_BOOTSTRAP_ADMIN_PASSWORD=local-only-admin-password
+SPECLAB_BOOTSTRAP_ADMIN_PERSONA=admin
+
+# Ereignisse an company-mcp (optional; lokal leer lassen)
+COMPANY_MCP_EVENTS_URL=
+COMPANY_MCP_SERVICE_TOKEN=
+COMPANY_MCP_TENANT_ID=
+
+# ACTOR-Übergabe (optional; ohne Wert deaktiviert)
+ACTOR_HANDOFF_TOKEN=
