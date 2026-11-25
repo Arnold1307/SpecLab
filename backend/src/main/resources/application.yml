@@ -36,6 +36,13 @@ speclab:
     team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
     token: ${ACTOR_HANDOFF_TOKEN:}
     poll-interval: ${SPECLAB_HANDOFF_POLL_INTERVAL:PT5S}
+  # WS-06: Versand von spec.approved (sdlc-event/v1) an company-mcp POST /api/v1/events.
+  # Ohne Konfiguration wird der Versand uebersprungen und die fehlenden Variablen geloggt.
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
+    instance: ${SPECLAB_INSTANCE_ID:speclab-1}
   # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
   # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
   #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
