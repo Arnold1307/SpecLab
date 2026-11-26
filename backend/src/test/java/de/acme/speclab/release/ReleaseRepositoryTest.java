@@ -93,4 +93,30 @@ class ReleaseRepositoryTest {
         assertThat(released.getStatus()).isEqualTo(Release.Status.RELEASED);
         assertThat(released.getMergeCommitSha()).isNull();
     }
+
+    @Test void gate3StatusReturnsPendingBeforeApprovalAndApprovedAfterAcceptance() {
+        var item = newWorkItem("REL-GATE3-1");
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+        var release = new Release(item, spec);
+        release.setMergeCommitSha("abcdef1234567890abcdef1234567890abcdef12");
+        release = releases.save(release);
+
+        var pending = releaseService.gate3Status("REL-GATE3-1");
+        assertThat(pending.status()).isEqualTo("pending");
+        assertThat(pending.gate()).isEqualTo(3);
+        assertThat(pending.releaseId()).isEqualTo(release.getId());
+
+        stages.systemMove(item.getId(), Stage.ACCEPTED, null, "qa-approved");
+        em.flush();
+        em.clear();
+
+        assertThat(releaseService.gate3Status("REL-GATE3-1").status()).isEqualTo("approved");
+        assertThat(releaseService.gate3Status(release.getId().toString()).status()).isEqualTo("approved");
+        assertThat(releaseService.gate3Status("abcdef1234567890abcdef1234567890abcdef12").status()).isEqualTo("approved");
+    }
+
+    @Test void gate3StatusThrowsNotFoundForUnknownVersion() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> releaseService.gate3Status("v99.99.99-unknown"))
+                .isInstanceOf(de.acme.speclab.shared.NotFoundException.class);
+    }
 }

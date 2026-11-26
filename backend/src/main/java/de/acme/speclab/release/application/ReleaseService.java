@@ -82,6 +82,68 @@ public class ReleaseService implements de.acme.speclab.release.Releases {
         return releases.findByWorkItemId(workItemId);
     }
 
+    /**
+     * Gate-3-Freigabestatus für den Deploy-Workflow (WS-22 T3, AK-1).
+     * {@code status} ist {@code "approved"} genau dann, wenn das Release oder das zugehörige WorkItem
+     * die Gate-3-Abnahme ({@code ACCEPTED} / {@code RELEASED}) erreicht hat; sonst {@code "pending"}.
+     */
+    public record Gate3Status(
+            String version,
+            UUID releaseId,
+            String workItemKey,
+            int gate,
+            String status,
+            String releaseStatus,
+            String stage,
+            LocalDateTime releasedAt) {}
+
+    /**
+     * Löst {@code version} über Release-UUID, WorkItem-UUID, WorkItem-Key oder Merge-Commit-SHA auf.
+     *
+     * @throws NotFoundException wenn kein passendes Release existiert
+     */
+    @Transactional(readOnly = true)
+    public Gate3Status gate3Status(String version) {
+        if (version == null || version.isBlank()) {
+            throw new NotFoundException("Release-Version fehlt");
+        }
+        Release release = resolveRelease(version.trim())
+                .orElseThrow(() -> new NotFoundException("Release nicht gefunden: " + version));
+        WorkItem item = release.getWorkItem();
+        Stage stage = item != null ? item.getStage() : null;
+        boolean approved = release.getStatus() == Release.Status.RELEASED
+                || stage == Stage.ACCEPTED
+                || stage == Stage.RELEASED;
+        return new Gate3Status(
+                version.trim(),
+                release.getId(),
+                item != null ? item.getKey() : null,
+                3,
+                approved ? "approved" : "pending",
+                release.getStatus().name(),
+                stage != null ? stage.name() : null,
+                release.getReleasedAt());
+    }
+
+    private Optional<Release> resolveRelease(String version) {
+        try {
+            UUID id = UUID.fromString(version);
+            Optional<Release> byId = releases.findById(id);
+            if (byId.isPresent()) {
+                return byId;
+            }
+            return releases.findByWorkItemId(id);
+        } catch (IllegalArgumentException ignored) {
+            // kein UUID -> über WorkItem-Key oder Merge-Commit-SHA suchen
+        }
+        Optional<Release> byKey = workItems.findByKey(version)
+                .flatMap(item -> releases.findByWorkItemId(item.getId()));
+        if (byKey.isPresent()) {
+            return byKey;
+        }
+        return releases.findFirstByMergeCommitShaOrderByReleasedAtDesc(version);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<de.acme.speclab.release.ReleaseSummary> traceSummary(UUID workItemId) {
