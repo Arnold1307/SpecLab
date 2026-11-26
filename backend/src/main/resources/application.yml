@@ -13,7 +13,8 @@ spring:
     clean-disabled: true         # flyway.clean() ist gesperrt
   ai:
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY:missing}
+      # WS-03 T14: Direkte Anbieter-Schluessel liegen nur noch in company-mcp.
+      api-key: missing
       chat.options:
         model: claude-sonnet-5
         max-tokens: 4096
@@ -36,6 +37,13 @@ speclab:
     team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
     token: ${ACTOR_HANDOFF_TOKEN:}
     poll-interval: ${SPECLAB_HANDOFF_POLL_INTERVAL:PT5S}
+  # WS-06: Versand von spec.approved (sdlc-event/v1) an company-mcp POST /api/v1/events.
+  # Ohne Konfiguration wird der Versand uebersprungen und die fehlenden Variablen geloggt.
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
+    instance: ${SPECLAB_INSTANCE_ID:speclab-1}
   # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
   # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
   #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
@@ -43,10 +51,10 @@ speclab:
   #   SPECLAB_BOOTSTRAP_ADMIN_PERSONA   - Pflicht, wenn USERNAME gesetzt ist; ID einer vorhandenen Persona
   ai:
     provider: ${SPECLAB_AI_PROVIDER:anthropic}
-    api-key-present: ${ANTHROPIC_API_KEY:}
+    api-key-present: ""
     question-timeout: 30s
     spec-timeout: 120s
-    # gateway: company-mcp POST /llm/v1/chat/completions. Standard bleibt anthropic.
+    # gateway: company-mcp POST /llm/v1/chat/completions (Compose/Produktion setzen SPECLAB_AI_PROVIDER=gateway).
     gateway:
       base-url: ${SPECLAB_AI_GATEWAY_BASE_URL:}
       token: ${SPECLAB_AI_GATEWAY_TOKEN:}
