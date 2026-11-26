@@ -10,5 +10,6 @@ import java.util.UUID;
 @Repository
 public interface ReleaseRepository extends JpaRepository<Release, UUID> {
     Optional<Release> findByWorkItemId(UUID workItemId);
+    Optional<Release> findFirstByMergeCommitShaOrderByReleasedAtDesc(String mergeCommitSha);
     List<Release> findByStatusOrderByReleasedAtDesc(Release.Status status);
 }
