@@ -8,3 +8,7 @@ build/
 .idea/
 *.iml
 .superpowers/
+
+# Ausgefüllte Umgebungsdateien (Vorlagen: env-dev.example, env-prod.example)
+env-dev
+env-prod
