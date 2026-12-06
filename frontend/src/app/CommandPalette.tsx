@@ -17,27 +17,6 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const { admin } = usePersona();
 
-  useEffect(() => {
-    function onShortcut(e: globalThis.KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setOpen((value) => {
-          if (!value) {
-            previousActiveElement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            return true;
-          } else {
-            close();
-            return false;
-          }
-        });
-      }
-    }
-    window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
-
-  const items = filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query);
-
   function close() {
     setOpen(false);
     setQuery('');
@@ -48,6 +27,25 @@ export function CommandPalette() {
     }
     previousActiveElement.current = null;
   }
+
+  useEffect(() => {
+    function onShortcut(e: globalThis.KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (open) {
+          close();
+        } else {
+          previousActiveElement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setOpen(true);
+        }
+      }
+    }
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+    // close() only uses state setters and a ref, so capturing it per `open` value is safe.
+  }, [open]);
+
+  const items = filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query);
 
   function choose(item: CommandItem) {
     close();
