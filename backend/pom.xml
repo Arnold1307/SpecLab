@@ -6,17 +6,17 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.2</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
   <groupId>de.acme</groupId>
   <artifactId>speclab</artifactId>
   <version>0.1.1</version>
   <properties>
-    <java.version>21</java.version>
-    <spring-ai.version>2.0.2</spring-ai.version>
-    <spring-modulith.version>2.1.2</spring-modulith.version>
-    <springdoc.version>3.2.0</springdoc.version>
+    <java.version>25</java.version>
+    <spring-ai.version>2.1.0</spring-ai.version>
+    <spring-modulith.version>2.2.0</spring-modulith.version>
+    <springdoc.version>3.2.1</springdoc.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
   </properties>
@@ -72,7 +72,7 @@
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-junit-jupiter</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.0.0</version><scope>test</scope></dependency>
+    <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.1.0</version><scope>test</scope></dependency>
   </dependencies>
   <build>
     <plugins>
@@ -90,7 +90,7 @@
         </executions>
       </plugin>
       <plugin>
-        <!-- The build needs Java 21 and Maven 3.9+; without the rule an older Maven failed with a vague error. -->
+        <!-- The build needs Java 25 and Maven 3.9+; without the rule an older Maven failed with a vague error. -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
         <version>3.7.0</version>
@@ -100,7 +100,7 @@
             <goals><goal>enforce</goal></goals>
             <configuration>
               <rules>
-                <requireJavaVersion><version>[21,)</version></requireJavaVersion>
+                <requireJavaVersion><version>[25,)</version></requireJavaVersion>
                 <requireMavenVersion><version>[3.9.0,)</version></requireMavenVersion>
               </rules>
             </configuration>
