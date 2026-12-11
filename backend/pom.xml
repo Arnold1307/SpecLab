@@ -72,7 +72,6 @@
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-junit-jupiter</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.1.0</version><scope>test</scope></dependency>
   </dependencies>
   <build>
     <plugins>
@@ -123,4 +122,15 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <!-- sdlc-contracts is not in any public repository; CI installs it from Arnold1307/sdlc-contracts.
+           The Docker image build skips tests and sets -Dspeclab.skipContracts, so it never resolves it. -->
+      <id>contracts</id>
+      <activation><property><name>!speclab.skipContracts</name></property></activation>
+      <dependencies>
+        <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.1.0</version><scope>test</scope></dependency>
+      </dependencies>
+    </profile>
+  </profiles>
 </project>
