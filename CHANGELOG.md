@@ -9,6 +9,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Stabile Kriterien-IDs: Akzeptanzkriterien erhalten eine persistierte Identität (`scenario_key`, `criterion_number`, Migration `V26__scenario_criterion_identity.sql`). `CriterionIdResolver` vergibt `AK-1`, `AK-2`, … auch über veränderte Versionen (4. November).
 - Ticket-Plan-Snapshot im Export `factory-spec/v1` im Abschnitt `## Hintergrund` (4. November).
 
+### Removed
+- Optionaler Pontix-Validator für den Export (`PontixFactorySpecValidator`, `SPECLAB_PONTIX_VALIDATOR_*`). Pontix wurde aus dem SDLC-Portfolio entfernt (ADR-002, revidiert 12.12.2026); es gilt nur die lokale Strukturprüfung (12. Dezember).
+
 ### Changed
 - Abhängigkeiten: Die Dependabot-Gruppe npm-Patch/Minor (`30566166d9`) wurde gegen `main` geprüft und gemerged (`1286f23`). `main` behält seine neueren Versionen (u. a. `lucide-react` 1.73, `@playwright/test` 1.65.1, `@testing-library/user-event` 14.6.12, `axe-core` 4.14.1) und TypeScript 5.9.x; der Sprung auf TypeScript 7 ist nicht übernommen. Build, 238 Unit-Tests und Theme-Kontrast grün (27. November).
 - ACTOR-Handoff wird nur bei einem gültigen `sdlc-receipt/v1` mit passender `event_id` als angenommen gespeichert; explizite Ablehnungen bleiben sichtbar, ungültige Antworten werden wiederholt.
@@ -20,7 +23,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 
 ### Known limits
 - Ticket-Plan wird in den Importmodellen nicht übernommen.
-- Empfang und Import mit realen Zielsystemen (ACTOR, Pontix) sind nicht durchgängig geprüft.
+- Empfang und Import mit dem realen Zielsystem ACTOR sind nicht durchgängig geprüft.
 - Jira-, GitLab- und Wiki-Adapter arbeiten mit lokalen Daten.
 
 ## [Stand 2026-10-28]

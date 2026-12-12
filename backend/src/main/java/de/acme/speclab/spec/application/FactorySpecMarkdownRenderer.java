@@ -9,7 +9,7 @@ import java.util.HexFormat;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** Renders the shared Pontix factory-spec/v1 Markdown contract. */
+/** Renders the shared factory-spec/v1 Markdown contract (sdlc-contracts). */
 @Component
 public class FactorySpecMarkdownRenderer {
 
