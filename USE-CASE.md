@@ -30,9 +30,9 @@ SpecLab ist der Arbeitsplatz, an dem Requirements Engineers, POs und BAs eine Sp
 ## UC-5: Übergabepaket exportieren
 
 **Akteur:** PO oder RE.
-**Ablauf:** Freigegebene Spec als `factory-spec/v1` exportieren. Der Export trägt Ziel, Nicht-Ziele, nummerierte Akzeptanzkriterien (`AK-n`), Ticket-Plan-Snapshot, SHA-256-Prüfsumme und Audit-Einträge. Optional prüft Pontix den Export.
-**Ergebnis:** Markdown-Datei, die ACTOR, Pontix und der Prüfstand lesen.
-**Grenze:** Ein Export ohne erreichbaren Validator schlägt fehl, wenn die Pontix-Prüfung aktiv ist (fail closed).
+**Ablauf:** Freigegebene Spec als `factory-spec/v1` exportieren. Der Export trägt Ziel, Nicht-Ziele, nummerierte Akzeptanzkriterien (`AK-n`), Ticket-Plan-Snapshot, SHA-256-Prüfsumme und Audit-Einträge. Die lokale Strukturprüfung prüft den Export.
+**Ergebnis:** Markdown-Datei, die ACTOR und der Prüfstand lesen.
+**Grenze:** Ein Export, der die Strukturprüfung nicht besteht, wird abgelehnt.
 
 ## UC-6: Akzeptanz (Gate 2) und Release (Gate 3)
 

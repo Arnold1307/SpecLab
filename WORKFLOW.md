@@ -11,7 +11,7 @@ Feature / Work Item
 Entwurf (KI-Rückfragen, Qualitätsampel)
       │  Einreichen (Begründung bei offenen Befunden)
       ▼
-Review ──► Gate 1: Freigabe ──► Ticket-Plan ──► Export factory-spec/v1 ──► ACTOR / Pontix / Prüfstand
+Review ──► Gate 1: Freigabe ──► Ticket-Plan ──► Export factory-spec/v1 ──► ACTOR / Prüfstand
                                                       │
                                                       ▼
                                        Umsetzung und Merge Request
@@ -48,7 +48,6 @@ Eskalation nach Timeout und Benachrichtigungen laufen über das Workflow-Modul.
 
 ## Abweichungen
 
-- **Pontix-Validator nicht erreichbar:** Mit aktivierter Prüfung schlägt der Export fehl (fail closed). Ohne Aktivierung gilt die lokale Strukturprüfung.
 - **Jira nicht erreichbar:** Die lokalen Fallback-Adapter übernehmen; die Synchronisation läuft beim nächsten Versuch.
 
 ## Offen

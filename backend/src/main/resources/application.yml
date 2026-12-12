@@ -76,14 +76,6 @@ speclab:
     api-token: ${SPECLAB_JIRA_API_TOKEN:}
     project-key: ${SPECLAB_JIRA_PROJECT_KEY:}
     poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}
-  pontix:
-    factory-spec-validator:
-      # Optional remote source of truth. When enabled, exports fail closed if Pontix is unavailable.
-      enabled: ${SPECLAB_PONTIX_VALIDATOR_ENABLED:false}
-      base-url: ${SPECLAB_PONTIX_VALIDATOR_BASE_URL:}
-      username: ${SPECLAB_PONTIX_VALIDATOR_USERNAME:}
-      password: ${SPECLAB_PONTIX_VALIDATOR_PASSWORD:}
-      timeout: ${SPECLAB_PONTIX_VALIDATOR_TIMEOUT:5s}
 management:
   endpoints:
     web:
