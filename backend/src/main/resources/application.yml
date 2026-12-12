@@ -63,10 +63,11 @@ speclab:
       data-class: ${SPECLAB_AI_DATA_CLASS:vertraulich}
       timeout-seconds: ${SPECLAB_AI_GATEWAY_TIMEOUT_SECONDS:120}
     # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Anbieter muss zum Provider passen.
+    # Beim Provider gateway ist model der Gateway-Alias (docker-compose.yml setzt ihn).
     models:
-      - provider: anthropic
-        model: claude-sonnet-5
-        label: Claude Sonnet 5
+      - provider: ${SPECLAB_AI_PROVIDER:anthropic}
+        model: ${SPECLAB_AI_MODEL:claude-sonnet-5}
+        label: ${SPECLAB_AI_MODEL_LABEL:Claude Sonnet 5}
         capabilities: [text, structured_output, tool_use]
   jira:
     # Jira Cloud adapter (Phase D). Off by default; the local ticket adapter serves tickets until enabled.
