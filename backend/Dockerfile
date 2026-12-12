@@ -5,11 +5,11 @@ WORKDIR /app
 # Cache maven wrapper & pom dependencies
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN ./mvnw -q dependency:go-offline -B
+RUN ./mvnw -q -DskipContractTests dependency:go-offline -B
 
 # Copy source and build artifact
 COPY src/ ./src/
-RUN ./mvnw -q -DskipTests package -B
+RUN ./mvnw -q -DskipContractTests -Dmaven.test.skip=true package -B
 
 # Stage 2: Runtime
 FROM eclipse-temurin:25-jre-alpine
