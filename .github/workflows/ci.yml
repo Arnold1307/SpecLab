@@ -202,8 +202,12 @@ jobs:
       SPECLAB_DB_NAME: speclab_smoke
       SPECLAB_DB_USER: smoke
       SPECLAB_DB_PASSWORD: smoke-password
-      ANTHROPIC_API_KEY: ci-placeholder-not-real
-      SPECLAB_AI_PROVIDER: anthropic
+      # Compose runs the gateway provider (provider keys live only in company-mcp).
+      # The smoke test makes no AI calls, so placeholders are enough.
+      SPECLAB_AI_PROVIDER: gateway
+      SPECLAB_AI_GATEWAY_BASE_URL: http://gateway.invalid
+      SPECLAB_AI_GATEWAY_TOKEN: ci-placeholder-not-real
+      SPECLAB_AI_GATEWAY_TENANT_ID: 00000000-0000-0000-0000-000000000001
       SPECLAB_BOOTSTRAP_ADMIN_USERNAME: smoke-admin
       SPECLAB_BOOTSTRAP_ADMIN_PASSWORD: smoke-password-123
       SPECLAB_BOOTSTRAP_ADMIN_PERSONA: smoke-admin
