@@ -29,7 +29,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "management.opentelemetry.tracing.export.enabled=false",
-        "management.tracing.sampling.probability=1.0"
+        "management.tracing.sampling.probability=1.0",
+        // WS-25 T8: sdlcEvents ist ohne company-mcp-Konfiguration DOWN und ließe /actuator/health 503 liefern.
+        "speclab.events.url=http://127.0.0.1:9/api/v1/events",
+        "speclab.events.token=test-token-not-real",
+        "speclab.events.tenant-id=00000000-0000-4000-8000-000000000001"
 })
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TracingIntegrationTest.TraceProbeConfig.class})
