@@ -84,6 +84,16 @@ public class SpecEventOutbox {
         return missing.toString().strip();
     }
 
+    /** Anzahl der Einträge je Status (für die Health-Anzeige). */
+    public Map<String, Long> countByStatus() {
+        Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        db.sql("SELECT status, count(*) FROM spec_event_outbox GROUP BY status ORDER BY status")
+                .query((rs, n) -> Map.entry(rs.getString(1), rs.getLong(2)))
+                .list()
+                .forEach(e -> counts.put(e.getKey(), e.getValue()));
+        return counts;
+    }
+
     List<UUID> claimBatch() {
         return transactions.execute(status -> db.sql(
                         "WITH picked AS (SELECT event_id FROM spec_event_outbox WHERE "
