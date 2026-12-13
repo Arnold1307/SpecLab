@@ -2,6 +2,7 @@ package de.acme.speclab.release.api;
 
 import de.acme.speclab.release.application.DemoSimulationService;
 import de.acme.speclab.release.application.ReleaseService;
+import de.acme.speclab.shared.WorkItemAccess;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,20 +29,24 @@ import java.util.UUID;
 class ReleaseController {
     private final ReleaseService releases;
     private final DemoSimulationService demo;
+    private final WorkItemAccess access;
 
-    ReleaseController(ReleaseService releases, DemoSimulationService demo) {
+    ReleaseController(ReleaseService releases, DemoSimulationService demo, WorkItemAccess access) {
         this.releases = releases;
         this.demo = demo;
+        this.access = access;
     }
 
     @PostMapping("/start-demo")
     ResponseEntity<String> startDemo(@PathVariable UUID itemId) {
+        access.require(itemId, "PO", "PROJECT_ADMIN");
         demo.startDemoSimulation(itemId);
         return ResponseEntity.ok("Demo started");
     }
 
     @GetMapping("/demo-status")
     ResponseEntity<List<ReleaseView>> demoStatus(@PathVariable UUID itemId) {
+        access.read(itemId);
         var release = releases.findByWorkItem(itemId);
         if (release.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -51,6 +56,8 @@ class ReleaseController {
 
     @PostMapping("/release-to-prod")
     ResponseEntity<Void> releaseToProd(@PathVariable UUID itemId) {
+        // Freigabe in Produktion: nur Produktverantwortung oder Projekt-Admin, im eigenen Projekt.
+        access.require(itemId, "PO", "PROJECT_ADMIN");
         releases.releaseToProduction(itemId);
         return ResponseEntity.ok().build();
     }
