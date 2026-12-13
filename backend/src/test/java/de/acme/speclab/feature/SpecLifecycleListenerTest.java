@@ -32,7 +32,7 @@ class SpecLifecycleListenerTest {
         assertThat(items.get("PROJ-380").stage()).isEqualTo(DRAFT);
         assertThat(items.get("PROJ-380").stageHint()).isEqualTo("Änderungen angefordert");
         publisher.publishEvent(new SpecSubmitted(w.id(), spec));
-        publisher.publishEvent(new SpecApproved(w.id(), spec));
+        publisher.publishEvent(new SpecApproved(w.id(), spec, "tom"));
         // Q-3: Gate 1 setzt APPROVED, nicht IMPLEMENTATION.
         assertThat(items.get("PROJ-380").stage()).isEqualTo(APPROVED);
         // IMPLEMENTATION erst mit der Empfangsbestätigung "accepted".

@@ -111,12 +111,17 @@ public class SpecApprovedEventPublisher {
             LOG.warn("spec.approved not delivered: spec version {} not found", event.specVersionId());
             return "skipped";
         }
+        if (event.approvedBy() == null || event.approvedBy().isBlank()) {
+            // AK-2: ohne freigebende Person wird kein Ereignis gesendet, statt die Autorin einzutragen.
+            LOG.warn("spec.approved not delivered: approver unknown for spec version {}", event.specVersionId());
+            return "skipped";
+        }
         WorkItemView item = workItems.getById(version.getWorkItemId());
-        Map<String, Object> envelope = buildEnvelope(item, version, resolveTraceId());
+        Map<String, Object> envelope = buildEnvelope(item, version, event.approvedBy().strip(), resolveTraceId());
         return send(envelope);
     }
 
-    Map<String, Object> buildEnvelope(WorkItemView item, SpecVersion version, String traceId) {
+    Map<String, Object> buildEnvelope(WorkItemView item, SpecVersion version, String approvedBy, String traceId) {
         String specRefKey = item != null && item.key() != null && !item.key().isBlank()
                 ? item.key()
                 : version.getWorkItemId().toString();
@@ -131,9 +136,11 @@ public class SpecApprovedEventPublisher {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("work_item_id", version.getWorkItemId().toString());
         payload.put("spec_version_id", version.getId().toString());
-        payload.put("approved_by", version.getCreatedBy() == null || version.getCreatedBy().isBlank()
-                ? "speclab"
-                : version.getCreatedBy());
+        payload.put("approved_by", approvedBy);
+        // AK-2: Selbstfreigabe (Autorin = Freigebende) wird markiert; company-mcp kann daraus eine Lücke bilden.
+        if (approvedBy.equals(version.getCreatedBy())) {
+            payload.put("self_approved", true);
+        }
 
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("event_id", UUID.randomUUID().toString());

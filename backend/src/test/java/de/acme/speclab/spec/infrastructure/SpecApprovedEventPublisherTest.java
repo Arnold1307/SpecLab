@@ -62,7 +62,7 @@ class SpecApprovedEventPublisherTest {
                     repo, workItems, emptyTracer(), HttpClient.newHttpClient(), FIXED_CLOCK,
                     baseUrl, "mcp-secret", "a1a1a1a1-0000-4000-8000-000000000001", "speclab-test");
 
-            String result = publisher.onSpecApproved(new SpecApproved(workItemId, version.getId()));
+            String result = publisher.onSpecApproved(new SpecApproved(workItemId, version.getId(), "persona-b"));
 
             assertThat(result).isEqualTo("sent");
             assertThat(receivedPath.get()).isEqualTo("/api/v1/events");
@@ -100,7 +100,7 @@ class SpecApprovedEventPublisherTest {
                     HttpClient.newHttpClient(), FIXED_CLOCK,
                     "http://127.0.0.1:" + server.getAddress().getPort(), "", "tenant-id", "speclab-test");
 
-            String result = publisher.onSpecApproved(new SpecApproved(UUID.randomUUID(), UUID.randomUUID()));
+            String result = publisher.onSpecApproved(new SpecApproved(UUID.randomUUID(), UUID.randomUUID(), "persona-b"));
 
             assertThat(result).isEqualTo("skipped");
             assertThat(hits.get()).isZero();
@@ -131,7 +131,7 @@ class SpecApprovedEventPublisherTest {
                     repo, workItems, emptyTracer(), HttpClient.newHttpClient(), FIXED_CLOCK,
                     "http://127.0.0.1:" + server.getAddress().getPort(), "secret", "tenant-id", "speclab-test");
 
-            assertThat(publisher.onSpecApproved(new SpecApproved(workItemId, version.getId()))).isEqualTo("failed");
+            assertThat(publisher.onSpecApproved(new SpecApproved(workItemId, version.getId(), "persona-b"))).isEqualTo("failed");
         } finally {
             server.stop(0);
         }
@@ -145,6 +145,79 @@ class SpecApprovedEventPublisherTest {
                 .isEqualTo("http://mcp:8080/api/v1/events");
         assertThat(SpecApprovedEventPublisher.normalizeEndpoint("http://mcp:8080/api/v1/events/"))
                 .isEqualTo("http://mcp:8080/api/v1/events");
+    }
+
+    @Test
+    void approvedByIsTheApproverNotTheAuthor() throws Exception {
+        AtomicReference<String> receivedBody = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/events", exchange -> {
+            receivedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            UUID workItemId = UUID.randomUUID();
+            SpecVersion version = new SpecVersion(workItemId, 2);
+            version.recordAuthorIfAbsent("persona-a");
+            SpecVersionRepository repo = mock(SpecVersionRepository.class);
+            when(repo.findById(version.getId())).thenReturn(Optional.of(version));
+            WorkItems workItems = mock(WorkItems.class);
+            WorkItemView item = mock(WorkItemView.class);
+            when(item.key()).thenReturn("SPEC-7");
+            when(workItems.getById(workItemId)).thenReturn(item);
+
+            SpecApprovedEventPublisher publisher = new SpecApprovedEventPublisher(
+                    repo, workItems, emptyTracer(), HttpClient.newHttpClient(), FIXED_CLOCK,
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "mcp-secret",
+                    "a1a1a1a1-0000-4000-8000-000000000001", "speclab-test");
+
+            String result = publisher.onSpecApproved(new SpecApproved(workItemId, version.getId(), "persona-b"));
+
+            assertThat(result).isEqualTo("sent");
+            JsonNode payload = JSON.readTree(receivedBody.get()).get("payload");
+            assertThat(payload.get("approved_by").asText()).isEqualTo("persona-b");
+            assertThat(payload.has("self_approved")).isFalse();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void selfApprovalIsMarked() throws Exception {
+        AtomicReference<String> receivedBody = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/events", exchange -> {
+            receivedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            UUID workItemId = UUID.randomUUID();
+            SpecVersion version = new SpecVersion(workItemId, 2);
+            version.recordAuthorIfAbsent("persona-a");
+            SpecVersionRepository repo = mock(SpecVersionRepository.class);
+            when(repo.findById(version.getId())).thenReturn(Optional.of(version));
+            WorkItems workItems = mock(WorkItems.class);
+            WorkItemView item = mock(WorkItemView.class);
+            when(item.key()).thenReturn("SPEC-7");
+            when(workItems.getById(workItemId)).thenReturn(item);
+
+            SpecApprovedEventPublisher publisher = new SpecApprovedEventPublisher(
+                    repo, workItems, emptyTracer(), HttpClient.newHttpClient(), FIXED_CLOCK,
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "mcp-secret",
+                    "a1a1a1a1-0000-4000-8000-000000000001", "speclab-test");
+
+            publisher.onSpecApproved(new SpecApproved(workItemId, version.getId(), "persona-a"));
+
+            JsonNode payload = JSON.readTree(receivedBody.get()).get("payload");
+            assertThat(payload.get("approved_by").asText()).isEqualTo("persona-a");
+            assertThat(payload.get("self_approved").asBoolean()).isTrue();
+        } finally {
+            server.stop(0);
+        }
     }
 
     @SuppressWarnings("unchecked")

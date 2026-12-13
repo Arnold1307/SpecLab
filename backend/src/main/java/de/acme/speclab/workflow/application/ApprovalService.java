@@ -124,7 +124,7 @@ public class ApprovalService {
             events.publishEvent(new ChangesRequested(
                     instance.getWorkItemId(), specOpt.get().id(), personaId, comment.trim()));
         } else if (decision == Decision.APPROVED && gate.met() && specOpt.isPresent()) {
-            events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id()));
+            events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id(), personaId));
         }
 
         if (events != null) {
