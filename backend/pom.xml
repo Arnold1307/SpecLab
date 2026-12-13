@@ -129,7 +129,9 @@
       <id>contract-tests</id>
       <activation><property><name>!skipContractTests</name></property></activation>
       <dependencies>
-        <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.1.0</version><scope>test</scope></dependency>
+        <dependency><groupId>de.sdlc</groupId><artifactId>sdlc-contracts</artifactId><version>2.2.0</version><scope>test</scope></dependency>
+        <!-- WS-25 AK-3: Senderschematest. 2.x ist die Linie für Jackson 2 (wie im Vertragspaket). -->
+        <dependency><groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>2.0.8</version><scope>test</scope></dependency>
       </dependencies>
     </profile>
   </profiles>
