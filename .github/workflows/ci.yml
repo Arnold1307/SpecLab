@@ -77,12 +77,12 @@ jobs:
           java-version: '25'
           cache: maven
       # Testcontainers uses the Docker daemon of the runner.
-      # Source pin declares sdlc-contracts 2.1.0.
+      # Source pin declares sdlc-contracts 2.2.0.
       - name: Checkout shared contracts
         uses: actions/checkout@v7
         with:
           repository: Arnold1307/sdlc-contracts
-          ref: v2.1.0
+          ref: v2.2.0
           path: .contracts
           token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
       - name: Install shared contracts
@@ -107,7 +107,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Arnold1307/sdlc-contracts
-          ref: v2.1.0
+          ref: v2.2.0
           path: .contracts
           token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
       - name: Install shared contracts
