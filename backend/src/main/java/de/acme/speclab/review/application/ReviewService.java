@@ -92,7 +92,7 @@ public class ReviewService implements Reviews {
         }
         switch (policy.outcome(approvals.findBySpecVersionIdOrderByAtAsc(vid))) {
             case CHANGES_REQUESTED -> events.publishEvent(new ChangesRequested(spec.workItemId(), vid, who.id(), trimmedComment));
-            case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid));
+            case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid, who.id()));
             case PENDING -> { }
         }
         return review(vid);
