@@ -20,6 +20,17 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
   </properties>
+  <repositories>
+    <!-- Vendored Vertragspaket: de.sdlc:sdlc-contracts liegt in einem privaten Repo.
+         Damit bauen CI und frische Klone ohne Zugangsdaten.
+         Aktualisieren: .\scripts\vendor-contracts.ps1 -Version <version> -->
+    <repository>
+      <id>speclab-vendored</id>
+      <url>${project.baseUri}libs/maven-repo</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+  </repositories>
   <dependencyManagement>
     <dependencies>
       <!-- The OTLP OkHttp 5 sender needs Okio 3.16.4; the Anthropic OkHttp 4 client otherwise

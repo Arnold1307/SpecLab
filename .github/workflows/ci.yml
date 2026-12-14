@@ -77,16 +77,9 @@ jobs:
           java-version: '25'
           cache: maven
       # Testcontainers uses the Docker daemon of the runner.
-      # Source pin declares sdlc-contracts 2.2.0.
-      - name: Checkout shared contracts
-        uses: actions/checkout@v7
-        with:
-          repository: Arnold1307/sdlc-contracts
-          ref: v2.2.0
-          path: .contracts
-          token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
-      - name: Install shared contracts
-        run: ./backend/mvnw -B -f .contracts/java/pom.xml install -DskipTests
+      # Source pin declares sdlc-contracts 2.2.0 (vendored in backend/libs/maven-repo).
+      - name: Check vendored contracts artifact
+        run: bash .github/scripts/check-contracts-vendored.sh
       - run: ./backend/mvnw -B -f backend/pom.xml verify
 
   maven-security:
@@ -103,15 +96,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Checkout shared contracts
-        uses: actions/checkout@v7
-        with:
-          repository: Arnold1307/sdlc-contracts
-          ref: v2.2.0
-          path: .contracts
-          token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
-      - name: Install shared contracts
-        run: ./backend/mvnw -B -f .contracts/java/pom.xml install -DskipTests
+      - name: Check vendored contracts artifact
+        run: bash .github/scripts/check-contracts-vendored.sh
       - name: Resolve Maven dependency metadata
         run: ./backend/mvnw -B -f backend/pom.xml dependency:resolve
       - name: Scan Maven dependencies (high and critical fail)
