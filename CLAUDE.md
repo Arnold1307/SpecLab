@@ -13,7 +13,7 @@ Use the project agents in `.claude/agents/` for spec design, bounded backend and
 - **Backend**: Spring Boot 4.2.0 + Java 25, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Container**: Docker Compose (PostgreSQL, backend, Nginx frontend as the only public entry point on port 8081)
-- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify`, frontend lint/build/test, Playwright e2e against the built frontend (`vite preview`, API-mocked), Docker build checks
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify` + `maven-security` (with vendored `sdlc-contracts` in `backend/libs/maven-repo`, verified by `.github/scripts/check-contracts-vendored.sh`), frontend lint/build/test, Playwright e2e against the built frontend (`vite preview`, API-mocked), Docker build checks
 
 ## Build & Development Commands
 
