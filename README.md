@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 26.10.2026:** Modernisierung gemergt (25.10.). Neu: Begründungspflicht beim Einreichen trotz offener Qualitätsbefunde, erklärte Befunde, Versionsvergleich von Specs, Projektsuche mit Tastaturnavigation, gehärtete Login-Drosselung und Security-Smoke-Scans in der CI.
+**Stand 14.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Outbox (`spec_event_outbox`, V31) und `sdlcEvents`-Health-Indikator, verschärfter Projekt-Zugriffsschutz (`release-to-prod`, Demo-Start, Zeitachse) sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` für zugangsfreie Builds und grüne CI.
 
 ## Funktionen
 
@@ -17,7 +17,7 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 
 ## Technik
 
-Spring Boot 4.1.2 / Java 21, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx als einzigem öffentlichen Eingang · GitHub Actions
+Spring Boot 4.2.0 / Java 25, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx als einzigem öffentlichen Eingang · GitHub Actions
 
 ## Start
 
@@ -57,7 +57,7 @@ Jede `/api/**`-Route außer den Auth-Endpunkten verlangt eine Sitzung (Cookie), 
 cd frontend && npm run lint && npm test && npm run build
 ```
 
-Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`).
+Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert unter `backend/libs/maven-repo`, sodass lokale Builds und CI ohne Zugang zum privaten Quell-Repo laufen (`backend/libs/README.md`).
 
 ## Dokumentation
 

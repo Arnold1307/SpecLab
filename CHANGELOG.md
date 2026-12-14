@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ## [Unreleased]
 
 ### Added
+- Transaktionale Outbox `spec_event_outbox` (Migration `V31`), `approved_by` und `self_approved` in `spec.approved`, Health-Indikator `sdlcEvents`, `SenderSchemaContractTest` gegen `sdlc-contracts` 2.2.0 sowie das vendored Maven-Repo `backend/libs/maven-repo` für `de.sdlc:sdlc-contracts:2.2.0` samt `scripts/vendor-contracts.ps1` und `.github/scripts/check-contracts-vendored.sh` (Provenienz: `backend/libs/README.md`, 14. Dezember).
 - Konformitätsprüfungen gegen `de.sdlc:sdlc-contracts:1.0.0`: `FactorySpecContractTest` prüft den generierten Export gegen die kanonischen Schemas und Fixtures (8. November).
 - Stabile Kriterien-IDs: Akzeptanzkriterien erhalten eine persistierte Identität (`scenario_key`, `criterion_number`, Migration `V26__scenario_criterion_identity.sql`). `CriterionIdResolver` vergibt `AK-1`, `AK-2`, … auch über veränderte Versionen (4. November).
 - Ticket-Plan-Snapshot im Export `factory-spec/v1` im Abschnitt `## Hintergrund` (4. November).
@@ -13,6 +14,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Optionaler Pontix-Validator für den Export (`PontixFactorySpecValidator`, `SPECLAB_PONTIX_VALIDATOR_*`). Pontix wurde aus dem SDLC-Portfolio entfernt (ADR-002, revidiert 12.12.2026); es gilt nur die lokale Strukturprüfung (12. Dezember).
 
 ### Changed
+- CI (`backend`, `maven-security`) löst `de.sdlc:sdlc-contracts:2.2.0` über das vendored Repo (`backend/libs/maven-repo`) auf statt über einen privaten GitHub-Checkout (CI komplett grün); Zugriffsschutz für `release-to-prod`, Demo-Start und Zeitachse verschärft; Dependabot-Updates übernommen (`actions/setup-java` v6, Maven-/Frontend-Patch/Minor, `jsdom` 31, `@testing-library/jest-dom` 8; 13./14. Dezember).
 - Abhängigkeiten: Die Dependabot-Gruppe npm-Patch/Minor (`30566166d9`) wurde gegen `main` geprüft und gemerged (`1286f23`). `main` behält seine neueren Versionen (u. a. `lucide-react` 1.73, `@playwright/test` 1.65.1, `@testing-library/user-event` 14.6.12, `axe-core` 4.14.1) und TypeScript 5.9.x; der Sprung auf TypeScript 7 ist nicht übernommen. Build, 238 Unit-Tests und Theme-Kontrast grün (27. November).
 - ACTOR-Handoff wird nur bei einem gültigen `sdlc-receipt/v1` mit passender `event_id` als angenommen gespeichert; explizite Ablehnungen bleiben sichtbar, ungültige Antworten werden wiederholt.
 - Export `factory-spec/v1`: `checksum: sha256:` über den Körper nach dem schließenden Frontmatter. Die Checksum-Zeile selbst geht nicht in den Hash ein (4. November).
