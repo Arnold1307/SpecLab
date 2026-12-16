@@ -360,7 +360,7 @@ public class SpecService implements Specs {
 
     private static SpecSummary summaryOf(SpecVersion v) {
         return new SpecSummary(v.getId(), v.getWorkItemId(), v.getVersionNo(), v.getStatus().name(),
-                v.isChangesRequested(), v.isOutdated(), v.getMergeRequestRef(), v.getCreatedAt());
+                v.isChangesRequested(), v.isOutdated(), v.getMergeRequestRef(), v.getCreatedAt(), v.getCreatedBy());
     }
 
     SpecView view(SpecVersion v) {

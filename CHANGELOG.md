@@ -14,6 +14,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Optionaler Pontix-Validator für den Export (`PontixFactorySpecValidator`, `SPECLAB_PONTIX_VALIDATOR_*`). Pontix wurde aus dem SDLC-Portfolio entfernt (ADR-002, revidiert 12.12.2026); es gilt nur die lokale Strukturprüfung (12. Dezember).
 
 ### Changed
+- Gate 1 blockiert Selbstfreigaben: Autorinnen und Autoren können ihre eigene Spec-Version auch dann nicht freigeben, wenn sie zusätzlich die Rolle Reviewer oder PO haben.
 - CI (`backend`, `maven-security`) löst `de.sdlc:sdlc-contracts:2.2.0` über das vendored Repo (`backend/libs/maven-repo`) auf statt über einen privaten GitHub-Checkout (CI komplett grün); Zugriffsschutz für `release-to-prod`, Demo-Start und Zeitachse verschärft; Dependabot-Updates übernommen (`actions/setup-java` v6, Maven-/Frontend-Patch/Minor, `jsdom` 31, `@testing-library/jest-dom` 8; 13./14. Dezember).
 - Abhängigkeiten: Die Dependabot-Gruppe npm-Patch/Minor (`30566166d9`) wurde gegen `main` geprüft und gemerged (`1286f23`). `main` behält seine neueren Versionen (u. a. `lucide-react` 1.73, `@playwright/test` 1.65.1, `@testing-library/user-event` 14.6.12, `axe-core` 4.14.1) und TypeScript 5.9.x; der Sprung auf TypeScript 7 ist nicht übernommen. Build, 238 Unit-Tests und Theme-Kontrast grün (27. November).
 - ACTOR-Handoff wird nur bei einem gültigen `sdlc-receipt/v1` mit passender `event_id` als angenommen gespeichert; explizite Ablehnungen bleiben sichtbar, ungültige Antworten werden wiederholt.

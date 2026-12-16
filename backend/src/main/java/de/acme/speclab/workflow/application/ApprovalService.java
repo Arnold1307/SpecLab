@@ -113,12 +113,16 @@ public class ApprovalService {
             throw new DomainRuleViolation("Persona '" + personaId + "' has already decided on stage '"
                     + stage.getId() + "'");
         }
+        Optional<SpecSummary> specOpt = specs.latestFor(instance.getWorkItemId())
+                .filter(s -> "IN_REVIEW".equals(s.status()));
+        if (decision == Decision.APPROVED
+                && specOpt.filter(spec -> personaId.equals(spec.createdBy())).isPresent()) {
+            throw new DomainRuleViolation("Die Autorin oder der Autor darf die eigene Spec nicht freigeben.");
+        }
         Instant now = Instant.now();
         decisions.saveAndFlush(new ApprovalDecision(null, workflowInstanceId, personaId, decision, comment, now, now));
 
         ApprovalGateStatus gate = gateStatus(instance, stage);
-        Optional<SpecSummary> specOpt = specs.latestFor(instance.getWorkItemId())
-                .filter(s -> "IN_REVIEW".equals(s.status()));
 
         if (decision == Decision.REJECTED && specOpt.isPresent()) {
             events.publishEvent(new ChangesRequested(

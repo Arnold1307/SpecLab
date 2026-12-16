@@ -18,8 +18,19 @@ updates:
     groups:
       maven-patch-minor:
         update-types: [patch, minor]
+  - package-ecosystem: maven
+    directory: /data-init
+    schedule:
+      interval: monthly
+    groups:
+      maven-patch-minor:
+        update-types: [patch, minor]
   - package-ecosystem: docker
-    directory: /
+    directory: /backend
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /frontend
     schedule:
       interval: monthly
   - package-ecosystem: github-actions

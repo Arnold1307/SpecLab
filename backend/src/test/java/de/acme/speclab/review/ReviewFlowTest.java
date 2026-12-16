@@ -79,6 +79,17 @@ class ReviewFlowTest {
     }
 
     @Test
+    void authorCannotApproveOwnSpecEvenWithAnEligibleReviewerRole() throws Exception {
+        jdbc.sql("UPDATE spec_version SET created_by = 'paul' WHERE id = ?")
+                .param(UUID.fromString(vid)).update();
+
+        vote("paul", "APPROVED", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("Die Autorin oder der Autor darf die eigene Spec nicht freigeben."));
+    }
+
+    @Test
     void devCannotPassGate1EvenWithPoApproval() throws Exception {
         vote("tom", "APPROVED", null).andExpect(status().isConflict());
         vote("paul", "APPROVED", null).andExpect(status().isOk())
