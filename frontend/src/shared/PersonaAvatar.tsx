@@ -7,7 +7,7 @@ export function PersonaAvatar({
 }) {
   const dim = size === 'sm' ? 'size-6 text-xs' : 'size-8 text-sm';
   const name = persona.name ?? '?';
-  const color = persona.avatarColor ?? '#5B6778';
+  const color = persona.avatarColor ?? 'var(--muted-foreground)';
   return (
     <span
       title={name}
