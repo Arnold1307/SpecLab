@@ -58,7 +58,7 @@ class ComplianceTraceServiceTest {
         when(workItems.get("SPEC-101")).thenReturn(workItem);
 
         SpecSummary spec = new SpecSummary(
-                UUID.randomUUID(), workItemId, 1, "APPROVED", false, false, "!42", Instant.now()
+                UUID.randomUUID(), workItemId, 1, "APPROVED", false, false, "!42", Instant.now(), null
         );
         when(specs.versionsOf(workItemId)).thenReturn(List.of(spec));
         when(specs.provenanceOf(workItemId)).thenReturn(List.of(new de.acme.speclab.spec.SpecProvenance(
@@ -100,7 +100,7 @@ class ComplianceTraceServiceTest {
         when(workItems.get("SPEC-102")).thenReturn(workItem);
 
         SpecSummary spec = new SpecSummary(
-                UUID.randomUUID(), workItemId, 1, "IN_REVIEW", true, false, null, Instant.now()
+                UUID.randomUUID(), workItemId, 1, "IN_REVIEW", true, false, null, Instant.now(), null
         );
         when(specs.versionsOf(workItemId)).thenReturn(List.of(spec));
 

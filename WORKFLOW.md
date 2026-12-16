@@ -24,7 +24,7 @@ Gate 2: Abnahme ──► Gate 3: Release ──► Archiv ──► Spec-Retro 
 
 | Gate | Wer | Was wird geprüft | Ergebnis |
 |---|---|---|---|
-| 1 Freigabe | Reviewer, PO | Qualität, offene Befunde mit Begründung | Spec-Version freigegeben |
+| 1 Freigabe | Reviewer, PO (nicht die Autorin oder der Autor derselben Spec-Version) | Qualität, offene Befunde mit Begründung | Spec-Version freigegeben |
 | 2 Abnahme | PO | Umsetzung entspricht der Spec | Abgenommen |
 | 3 Release | Release-Verantwortlicher | Bereitstellung | Veröffentlicht, archiviert |
 

@@ -75,6 +75,9 @@ public class ReviewService implements Reviews {
     public ReviewView decide(UUID vid, String verdict, String comment, PersonaView who) {
         if (who.role() != Role.REVIEWER && who.role() != Role.PO) throw new DomainRuleViolation("Freigeben können nur Reviewer und PO.");
         SpecSummary spec = specs.summary(vid);
+        if (who.id().equals(spec.createdBy())) {
+            throw new DomainRuleViolation("Die Autorin oder der Autor darf die eigene Spec nicht freigeben.");
+        }
         if (!"IN_REVIEW".equals(spec.status()) || spec.changesRequested())
             throw new DomainRuleViolation("Diese Version ist nicht mehr in der Freigabe.");
         if (approvals.existsBySpecVersionIdAndPersonaId(vid, who.id()))
