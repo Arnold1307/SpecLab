@@ -51,6 +51,9 @@ class GoldenPathSeedRunner implements ApplicationRunner {
         ensureAccount("paul", "Paul", Role.PO, "#16a34a", EnumSet.of(ProjectRole.PO));
         // Q-1: Gate 1 braucht einen Reviewer (getrennt von RE/DEV) und einen PO.
         ensureAccount("rita", "Rita", Role.REVIEWER, "#7c3aed", EnumSet.of(ProjectRole.REVIEWER));
+        // Persona "1" is the golden-path RE/admin; provision it here too, because bootstrap is skipped
+        // once any account exists (e.g. after a previous partial seed run on the same database).
+        personas.provisionIfAbsent("1", "Golden Path RE", Role.RE, "#4f46e5");
         ensureMembership("1", EnumSet.of(ProjectRole.RE, ProjectRole.PROJECT_ADMIN));
         log.info("Golden-Path-Seed: Demo-Konten tom/paul/rita und Projektrollen bereit");
     }
