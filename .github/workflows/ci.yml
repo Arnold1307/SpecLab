@@ -27,6 +27,19 @@ permissions:
   contents: read
 
 jobs:
+  event-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vertrags-Fixtures und Payload-Schemas prüfen
+        run: |
+          python -m pip install jsonschema pytest
+          python -m pytest contracts/lodestar/test_event_contracts.py -q
+
   # Path filter without third-party actions: diff the changed files and expose flags.
   changes:
     runs-on: ubuntu-latest
