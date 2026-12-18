@@ -34,6 +34,15 @@ answers `401` without a session. The active persona is derived from the logged-i
 - `PATCH /api/admin/users/{id}` — enable or disable an account `{ "enabled": boolean }`
   (disabling ends its sessions; you cannot disable yourself or the last enabled admin, `409`)
 
+### Lodestar event import
+
+`POST /api/integrations/lodestar/events` accepts an `sdlc-event/v1` envelope with a Bearer API token. The token must have scope `idea:import`, be assigned to a project, and its creator must have the `PO` role in that project. Create one through **API-Tokens** by selecting the project and the Lodestar import scope.
+
+- `idea.accepted` creates a DRAFT work item and initial spec in one database transaction. Delivery is deduplicated by `event_id`; an `idea_ref` can be imported only once.
+- `idea.rejected` is recorded and acknowledged without creating a work item.
+- The response is `{ "receipt": { "event_id", "receiver", "status", "reason?", "received_at" } }`. Repeated deliveries return `duplicate`; invalid events and conflicting references return `rejected`.
+- Configure Lodestar's `LODESTAR_HANDOFF_URL` as the full path `/api/integrations/lodestar/events`. A running deployment still needs an appropriately scoped token and a reachable URL for end-to-end delivery.
+
 ## Core Endpoints
 
 Long-running AI calls (spec generation, workshop questions) answer as **Server-Sent Events** (`text/event-stream`): status events while working, then the result.

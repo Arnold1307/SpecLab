@@ -8,6 +8,7 @@ public interface WorkItems {
     /** Non-throwing lookup: a missing key is a normal answer for inbound sync, not an exception. */
     boolean exists(String key);
     WorkItemView getById(UUID id);
+    WorkItemView createFromIdea(String ideaRef, String title, String description, String createdBy, UUID projectId);
     List<WorkItemView> all();
     List<WorkItemView> findByProjectId(UUID projectId);
     List<TransitionView> transitions(UUID workItemId);
