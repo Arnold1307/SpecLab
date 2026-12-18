@@ -41,7 +41,8 @@ answers `401` without a session. The active persona is derived from the logged-i
 - `idea.accepted` creates a DRAFT work item and initial spec in one database transaction. Delivery is deduplicated by `event_id`; an `idea_ref` can be imported only once.
 - `idea.rejected` is recorded and acknowledged without creating a work item.
 - The response is `{ "receipt": { "event_id", "receiver", "status", "reason?", "received_at" } }`. Repeated deliveries return `duplicate`; invalid events and conflicting references return `rejected`.
-- Configure Lodestar's `LODESTAR_HANDOFF_URL` as the full path `/api/integrations/lodestar/events`. A running deployment still needs an appropriately scoped token and a reachable URL for end-to-end delivery.
+- Configure Lodestar's `LODESTAR_HANDOFF_ENABLED=true`, `LODESTAR_HANDOFF_URL` as the reachable full path `/api/integrations/lodestar/events`, and `LODESTAR_HANDOFF_TOKEN` from a secret store. The token must be project-bound and its creator must have the PO role in that project. Never put the token in source control or a committed Compose file.
+- The payload schemas are preliminary. Consumer CI validates pinned snapshots under `contracts/lodestar/`; update those snapshots and their documented source commit when the shared contract changes. This schema check does not exercise live delivery; an end-to-end deployment still needs a reachable URL and configured secret.
 
 ## Core Endpoints
 

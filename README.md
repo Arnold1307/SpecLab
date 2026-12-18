@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`.
+**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`. Die vorläufigen Lodestar-Payload-Schemas werden in SpecLab- und Lodestar-CI anhand versionierter Snapshots geprüft.
 
 ## Funktionen
 
@@ -51,6 +51,7 @@ Jede `/api/**`-Route außer den Auth-Endpunkten verlangt eine Sitzung (Cookie), 
   - `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` – Persona-ID; fehlt die Persona, wird sie mit Rolle `RE` angelegt
 - Weitere Konten legt ein Admin über `/api/admin/users` an ([`docs/06-api-reference.md`](docs/06-api-reference.md)).
 - Für Token der projektgebundenen Scopes `idea:import` und `spec:export` muss bei der Erstellung ein Projekt ausgewählt werden.
+- Für `idea:import` muss die erstellende Persona außerdem im gewählten Projekt die Rolle `PO` haben. Das Token nur im Secret-Store des Lodestar-Runtimes hinterlegen; nicht in Git oder Compose-Dateien.
 
 ## Tests
 
