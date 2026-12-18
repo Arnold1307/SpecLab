@@ -77,3 +77,14 @@ Der Factory-Spec-Export wird von der lokalen Strukturprüfung (`StructuralFactor
 - `CHANGELOG.md` – Änderungen je Version
 - `USE-CASE.md` – Anwendungsfälle
 - `WORKFLOW.md` – Ablauf, Gates und offene Punkte
+
+## Einstieg
+
+Für den schnellen Überblick und einen lokalen ersten Start: [INTRODUCTION.md](INTRODUCTION.md).
+Die [Architekturübersicht](docs/overview.svg) ergänzt die
+[Dokumentationsübersicht](docs/README.md).
+
+![SpecLab-Weboberfläche im lokalen Setup; die Aufnahme zeigt das gestartete Frontend und ist keine Zusicherung eines Live-Dienstes.](docs/screenshots/ui.png)
+
+*UI-Aufnahme aus dem lokalen Docker-Setup; Betriebsdetails und Zugangsdaten stehen
+in [docs/08-operations.md](docs/08-operations.md).*
