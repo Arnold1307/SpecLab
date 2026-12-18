@@ -23,7 +23,10 @@ den modularen Spring-Boot-Monolithen weiter. Business-Module kommunizieren
 den Zustand; Anthropic-/Gateway-Aufrufe und externe Integrationen liegen hinter
 Adaptern.
 
-![SpecLab im lokalen Docker-Setup: die Web-App lädt nach dem Start, Anmeldung über das konfigurierte Bootstrap-Admin-Konto.](docs/screenshots/ui.png)
+![Angemeldeter SpecLab-Arbeitsbereich mit synthetischem Demo-Ticket](docs/screenshots/ui.png)
+
+Lokales Demo-Konto, Beispieldaten und Startdetails:
+[docs/local-demo.md](docs/local-demo.md).
 
 [Architekturübersicht](docs/overview.svg) ·
 [Detailarchitektur](docs/02-architecture.md) ·
