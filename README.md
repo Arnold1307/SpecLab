@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`. Die vorläufigen Lodestar-Payload-Schemas werden in SpecLab- und Lodestar-CI anhand versionierter Snapshots geprüft.
+**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`. Der `sdlc-event/v1`-Umschlag und die vorläufigen Lodestar-Payload-Schemas werden in SpecLab- und Lodestar-CI anhand versionierter Snapshots geprüft.
 
 ## Funktionen
 
