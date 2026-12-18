@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 14.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Outbox (`spec_event_outbox`, V31) und `sdlcEvents`-Health-Indikator, verschärfter Projekt-Zugriffsschutz (`release-to-prod`, Demo-Start, Zeitachse) sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` für zugangsfreie Builds und grüne CI.
+**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`.
 
 ## Funktionen
 
@@ -12,6 +12,7 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 - Export `factory-spec/v1` schreibt `checksum: sha256:` über den Rumpf nach dem schließenden Frontmatter, UTF-8 und `\n`. Die Zeile selbst liegt im Frontmatter und geht nicht in den Hash ein. Ziel und Ticket-Plan ändern ihn, ein geänderter Titel nicht.
 - Projekt-Wissensbasis mit Vorschlägen (annehmen/ablehnen), Spec-Retro schlägt Wissenseinträge vor
 - Projekte mit Rollen (PO/BA/RE/DEV/QA/VIEWER), IdP-Gruppen-Mapping, API-Token-Scopes
+- Idempotenter Eingang für Lodestar-Events: `idea.accepted` erzeugt projektgebundenes Work Item plus Spec-Entwurf; `idea.rejected` wird quittiert, ohne ein Work Item anzulegen
 - Hash-verketteter Audit-Log mit Prüfung und Export, Aufbewahrungsjob, verschlüsselte Einstellungen
 - Board, Zeitachse, „Mein Tag“
 
@@ -49,6 +50,7 @@ Jede `/api/**`-Route außer den Auth-Endpunkten verlangt eine Sitzung (Cookie), 
   - `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` – Passwort, mindestens 10 Zeichen
   - `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` – Persona-ID; fehlt die Persona, wird sie mit Rolle `RE` angelegt
 - Weitere Konten legt ein Admin über `/api/admin/users` an ([`docs/06-api-reference.md`](docs/06-api-reference.md)).
+- Für Token der projektgebundenen Scopes `idea:import` und `spec:export` muss bei der Erstellung ein Projekt ausgewählt werden.
 
 ## Tests
 

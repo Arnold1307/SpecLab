@@ -51,6 +51,25 @@ public class WorkItemService implements WorkItems {
         return w.view();
     }
 
+    @Override
+    public WorkItemView createFromIdea(String ideaRef, String title, String description, String createdBy, UUID projectId) {
+        if (ideaRef == null || !ideaRef.matches("IDEA-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                || title == null || title.isBlank() || createdBy == null || createdBy.isBlank() || projectId == null) {
+            throw new DomainRuleViolation("Die importierte Idee enthält ungültige Work-Item-Daten.");
+        }
+        String normalizedRef = ideaRef.substring("IDEA-".length()).replace("-", "").toUpperCase(java.util.Locale.ROOT);
+        String key = "LD-" + normalizedRef.substring(0, 24);
+        if (repo.existsByKey(key)) {
+            throw new DomainRuleViolation("Zu " + ideaRef + " gibt es schon ein Feature.");
+        }
+        WorkItem w = repo.save(WorkItem.fromAcceptedIdea(key, title, description, changeName(title), createdBy, projectId));
+        transitions.save(new StageTransition(w.getId(), createdBy, null, w.getStage(), "Aus Lodestar importiert: " + ideaRef));
+        if (events != null) {
+            events.publishEvent(new WorkItemCreated(w.getId(), w.getKey(), w.getCategory(), createdBy));
+        }
+        return w.view();
+    }
+
     /** "Payment-Retry bei fehlgeschlagenen Transaktionen" → "payment-retry-bei-fehlgeschlagenen" */
     static String changeName(String title) {
         String ascii = Normalizer.normalize(title.toLowerCase()

@@ -154,6 +154,23 @@ public class SpecService implements Specs {
         return view(saved);
     }
 
+    public SpecView createFromAcceptedIdea(UUID workItemId, String ideaRef, String title, String problem,
+                                           String targetGroup, String metric, String baseline, String target,
+                                           String decisionReason, String authorPersonaId) {
+        String audience = targetGroup == null || targetGroup.isBlank() ? "" : "\n\nZielgruppe: " + targetGroup;
+        String outcome = "Erwartetes Ergebnis: " + metric + " (Ausgangswert: " + baseline + "; Ziel: " + target + ")";
+        String requirementText = problem + audience + "\n\n" + outcome;
+        SpecDraft draft = new SpecDraft(
+                problem + audience,
+                outcome + "\n\nGate-G0-Entscheidungsgrund: " + decisionReason,
+                List.of(new SpecDraft.RequirementDraft("core", title, requirementText, List.of(),
+                        List.of("Lodestar " + ideaRef))),
+                "",
+                List.of(),
+                List.of());
+        return applyDraft(workItemId, draft, authorPersonaId);
+    }
+
     // ---- Bearbeiten ----
     public SpecView addScenario(UUID vid, ScenarioInput in) {
         SpecVersion v = entity(vid);

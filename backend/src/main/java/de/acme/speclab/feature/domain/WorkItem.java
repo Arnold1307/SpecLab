@@ -50,6 +50,17 @@ public class WorkItem {
         return fromTicket(key, title, description, category, priority, changeName, createdBy, WorkItemView.DEFAULT_PROJECT_ID);
     }
 
+    public static WorkItem fromAcceptedIdea(String key, String title, String description,
+                                            String changeName, String createdBy, UUID projectId) {
+        WorkItem w = new WorkItem();
+        w.key = key; w.type = "FEATURE"; w.category = "FEATURE"; w.priority = "MEDIUM";
+        w.title = title; w.description = description; w.changeName = changeName;
+        w.stage = Stage.DRAFT; w.stageHint = "Lodestar-Idee prüfen"; w.ticketStatus = Stage.DRAFT.jiraStatus();
+        w.origin = "ACCEPTANCE"; w.createdBy = createdBy;
+        w.projectId = projectId;
+        return w;
+    }
+
     public void moveTo(Stage to) {
         this.stage = to; this.ticketStatus = to.jiraStatus(); this.updatedAt = Instant.now();
         if (to == Stage.APPROVAL) this.stageHint = "Wartet auf Freigabe";
