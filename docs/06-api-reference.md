@@ -42,7 +42,7 @@ answers `401` without a session. The active persona is derived from the logged-i
 - `idea.rejected` is recorded and acknowledged without creating a work item.
 - The response is `{ "receipt": { "event_id", "receiver", "status", "reason?", "received_at" } }`. Repeated deliveries return `duplicate`; invalid events and conflicting references return `rejected`.
 - Configure Lodestar's `LODESTAR_HANDOFF_ENABLED=true`, `LODESTAR_HANDOFF_URL` as the reachable full path `/api/integrations/lodestar/events`, and `LODESTAR_HANDOFF_TOKEN` from a secret store. The token must be project-bound and its creator must have the PO role in that project. Never put the token in source control or a committed Compose file.
-- The payload schemas are preliminary. Consumer CI validates pinned snapshots under `contracts/lodestar/`; update those snapshots and their documented source commit when the shared contract changes. This schema check does not exercise live delivery; an end-to-end deployment still needs a reachable URL and configured secret.
+- The payload schemas are preliminary. Consumer CI validates the complete `sdlc-event/v1` envelope and payloads against pinned snapshots under `contracts/lodestar/`; update those snapshots and their documented source commit when the shared contract changes. This schema check does not exercise live delivery; an end-to-end deployment still needs a reachable URL and configured secret.
 
 ## Core Endpoints
 
