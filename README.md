@@ -53,6 +53,26 @@ Jede `/api/**`-Route außer den Auth-Endpunkten verlangt eine Sitzung (Cookie), 
 - Für Token der projektgebundenen Scopes `idea:import` und `spec:export` muss bei der Erstellung ein Projekt ausgewählt werden.
 - Für `idea:import` muss die erstellende Persona außerdem im gewählten Projekt die Rolle `PO` haben. Das Token nur im Secret-Store des Lodestar-Runtimes hinterlegen; nicht in Git oder Compose-Dateien.
 
+### Lokaler Demo-Nutzer und Beispieldaten
+
+Der Golden-Path-Seed erstellt `tom` nur mit dem Spring-Profil `golden-path`;
+ohne Passwort-Override gilt `golden-path-demo`. Das Profil ist in der
+Standard-Compose-Konfiguration nicht aktiviert. Fuer einen lokalen Backend-Start:
+
+```bash
+cd backend
+SPRING_PROFILES_ACTIVE=golden-path ./mvnw spring-boot:run
+```
+
+In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` setzen
+und `.\mvnw.cmd spring-boot:run` ausfuehren. Der Seed stellt synthetische
+Benutzer und ein Standardprojekt bereit. Das Screenshot-Ticket wurde manuell
+im lokalen Stack angelegt, nicht mit dem Seed. Zum Nachstellen ueber
+**Neu anlegen** ein Ticket mit dem Titel `Demo: Passwortwechsel vereinfachen`
+erstellen. Details und Aufnahme:
+[docs/local-demo.md](docs/local-demo.md). Diese Zugangsdaten nicht ausserhalb
+der isolierten lokalen Demo verwenden.
+
 ## Tests
 
 ```bash
@@ -84,7 +104,7 @@ Für den schnellen Überblick und einen lokalen ersten Start: [INTRODUCTION.md](
 Die [Architekturübersicht](docs/overview.svg) ergänzt die
 [Dokumentationsübersicht](docs/README.md).
 
-![SpecLab-Weboberfläche im lokalen Setup; die Aufnahme zeigt das gestartete Frontend und ist keine Zusicherung eines Live-Dienstes.](docs/screenshots/ui.png)
+![Angemeldeter SpecLab-Arbeitsbereich mit synthetischem Demo-Ticket](docs/screenshots/ui.png)
 
-*UI-Aufnahme aus dem lokalen Docker-Setup; Betriebsdetails und Zugangsdaten stehen
-in [docs/08-operations.md](docs/08-operations.md).*
+*Die Aufnahme zeigt den angemeldeten lokalen Demo-Nutzer und ein synthetisches
+Ticket, keine Login-Seite.*

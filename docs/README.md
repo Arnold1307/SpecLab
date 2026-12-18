@@ -6,7 +6,7 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 
 - **[Contributor Introduction](../INTRODUCTION.md)** — onboarding and first-run guide
 - **[Architecture Overview](./overview.svg)** — high-level application and event flow
-- **[Local UI screenshot](./screenshots/ui.png)** — SpecLab frontend in the local setup
+- **[Authenticated local demo](./local-demo.md)** — test user, synthetic ticket, and signed-in UI screenshot
 - **[Overview](./01-overview.md)** — Project vision, goals, and high-level description
 - **[Architecture](./02-architecture.md)** — System design, module structure, and design patterns
 - **[Database Schema](./03-database-schema.md)** — Data models, relationships, and schema details
