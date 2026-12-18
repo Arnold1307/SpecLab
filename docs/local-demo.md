@@ -20,3 +20,7 @@ Der Screenshot zeigt den angemeldeten Arbeitsbereich und ein ausgewaehltes
 Demo-Ticket, keine Login-Seite. Fuer Docker-Profile, Datenbank und
 Bootstrap-Konfiguration siehe [Betrieb](08-operations.md) und
 [README-Anmeldung](../README.md#anmeldung).
+
+Der isolierte Screenshot-Stack ist inzwischen gestoppt; sein benanntes
+PostgreSQL-Volume mit dem lokalen Testkonto und Ticket bleibt erhalten.
+`docker compose down -v` wuerde diese Daten loeschen.
