@@ -4,6 +4,9 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 
 ## Contents
 
+- **[Contributor Introduction](../INTRODUCTION.md)** — onboarding and first-run guide
+- **[Architecture Overview](./overview.svg)** — high-level application and event flow
+- **[Local UI screenshot](./screenshots/ui.png)** — SpecLab frontend in the local setup
 - **[Overview](./01-overview.md)** — Project vision, goals, and high-level description
 - **[Architecture](./02-architecture.md)** — System design, module structure, and design patterns
 - **[Database Schema](./03-database-schema.md)** — Data models, relationships, and schema details
@@ -32,9 +35,9 @@ Welcome to SpecLab documentation. This folder contains comprehensive guides for 
 | Layer | Technology |
 |-------|-----------|
 | **Frontend** | React 19 + TypeScript + Vite + Tailwind CSS |
-| **Backend** | Spring Boot 4.1.2 + Java 21 + Spring Modulith 2.1.1 |
+| **Backend** | Spring Boot 4.2.0 + Java 25 + Spring Modulith |
 | **Database** | PostgreSQL 17 + Flyway migrations |
-| **AI** | Spring AI 2.0.2 + Anthropic Java Client 2.72.0 |
+| **AI** | Spring AI 2.1.0 + Anthropic or configured gateway |
 | **Security** | Spring Security + Spring Session JDBC |
 | **Testing** | JUnit 5, Testcontainers, Playwright, Vitest |
 | **Container** | Docker & Docker Compose, Nginx |

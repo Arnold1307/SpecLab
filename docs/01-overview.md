@@ -1,5 +1,11 @@
 # Overview
 
+Contributor entry points: [README](../README.md) ·
+[INTRODUCTION](../INTRODUCTION.md) ·
+[architecture diagram](overview.svg) ·
+[local UI screenshot](screenshots/ui.png) (Docker setup; see
+[operations](08-operations.md) for bootstrap configuration).
+
 ## Project Vision
 
 **SpecLab** is an AI-powered specification management platform that streamlines the process of creating, reviewing, and approving software specifications. It combines human expertise with AI assistance to produce high-quality specifications more efficiently.
