@@ -1,0 +1,19 @@
+speclab:
+  ai:
+    provider: anthropic
+    api-key-present: ${ANTHROPIC_API_KEY:}
+    models:
+      - provider: anthropic
+        model: claude-sonnet-5
+        label: Claude Sonnet 5
+        capabilities: [text, structured_output, tool_use]
+  events:
+    url: ""
+    token: ""
+    tenant-id: ""
+  handoff:
+    token: ""
+spring:
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:missing}

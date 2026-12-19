@@ -7,7 +7,9 @@ Umgebungsvariablen, Daten und Backups, Health-Probes, SSO (OIDC), API-Tokens, Mu
 
 | Betriebsart | Start | Datenbestand | KI |
 |---|---|---|---|
-| **Produktion** | `docker compose up -d --build` | nur Schema, keine Seed-Daten | Anthropic Claude (`ANTHROPIC_API_KEY` Pflicht) |
+| **Standalone** | `SPECLAB_SPRING_PROFILES=standalone docker compose up -d --build` | eigenes PostgreSQL; keine Schwester-Dienste | Anthropic Claude (`ANTHROPIC_API_KEY` erforderlich) |
+| **Integrated** | `SPECLAB_SPRING_PROFILES=integrated docker compose up -d --build` | eigenes PostgreSQL | company-mcp Gateway (Base-URL, Token und Tenant-ID erforderlich) |
+| **Produktion** | `SPECLAB_SPRING_PROFILES=prod docker compose up -d --build` | nur Schema, keine Seed-Daten | Anthropic Claude; alternativ `integrated,prod` für company-mcp |
 
 Eine Datenbank, die mit einer älteren Version mit Seed-Daten angelegt wurde, enthält
 Flyway-Versionen (`2`, `5`), die es nicht mehr gibt. Der Start bricht dann mit `Detected applied migration not resolved locally`
@@ -17,8 +19,11 @@ ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 
 | Variable | Pflicht | Wirkung |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | im Produktionsbetrieb ja | Fehlt oder ist leer (oder `missing`), bricht der Backend-Start mit einer Fehlermeldung ab. |
-| `SPECLAB_AI_PROVIDER` | nein (Standard `anthropic`) | Einziger erlaubter Wert ist `anthropic`. Jeder andere Wert bricht den Start ab. |
+| `ANTHROPIC_API_KEY` | bei `standalone` und `prod` ohne `integrated` ja | Fehlt oder ist leer (oder `missing`), bricht der Backend-Start mit einer Fehlermeldung ab. |
+| `SPECLAB_SPRING_PROFILES` | nein (Standard `standalone`) | `standalone`, `integrated`, `prod` oder `integrated,prod`; `golden-path` bleibt eine separate Demo. |
+| `SPECLAB_AI_GATEWAY_BASE_URL` | bei `integrated` ja | company-mcp Gateway-Basis, typischerweise `http://host.docker.internal:8080/llm/v1`. |
+| `SPECLAB_AI_GATEWAY_TOKEN` | bei `integrated` ja | Service-Token für das company-mcp Gateway. |
+| `SPECLAB_AI_GATEWAY_TENANT_ID` | bei `integrated` ja | UUID des Gateway-Mandanten. |
 | `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` | beim ersten Start empfohlen | Legt ein Admin-Konto an, solange kein Konto existiert. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
@@ -32,6 +37,7 @@ Beispiel für den ersten Produktionsstart:
 
 ```bash
 cp .env.example .env    # Werte prüfen und anpassen — die .env ist git-ignoriert
+SPECLAB_SPRING_PROFILES=prod \
 ANTHROPIC_API_KEY=sk-ant-... \
 SPECLAB_DB_USER=speclab-owner \
 SPECLAB_DB_PASSWORD='sicheres-passwort' \
