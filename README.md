@@ -108,3 +108,9 @@ Die [Architekturübersicht](docs/overview.svg) ergänzt die
 
 *Die Aufnahme zeigt den angemeldeten lokalen Demo-Nutzer und ein synthetisches
 Ticket, keine Login-Seite.*
+
+## Engineering-Leitfaden und Agenten
+
+- [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
+- [Agent-Anweisungen](AGENTS.md)
+- [Skills](.agents/skills/) und [Agents](.agents/agents/)
