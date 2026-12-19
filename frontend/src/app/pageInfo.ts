@@ -31,6 +31,18 @@ const ENTRIES: Entry[] = [
     },
   },
   {
+    pattern: /^\/login$/,
+    info: {
+      title: 'Anmelden',
+      purpose: 'Melde dich bei SpecLab an, um Features, Specs und Projektwissen zu bearbeiten.',
+      steps: [
+        'Melde dich mit deinem Organisationskonto oder mit dem lokalen Konto an.',
+        'Öffne nach der Anmeldung das Feature, an dem du arbeiten möchtest.',
+      ],
+      notes: ['Lokale Konten sind für Notfall-Administratoren oder lokale Entwicklungsumgebungen gedacht.'],
+    },
+  },
+  {
     pattern: /^\/(neu\/feature|items\/new)$/,
     info: {
       title: 'Neues Feature',
@@ -44,7 +56,12 @@ const ENTRIES: Entry[] = [
   },
   {
     pattern: /^\/neu\/incident$/,
-    info: { ...COMING_SOON, title: 'Neues Incident' },
+    info: {
+      ...COMING_SOON,
+      title: 'Neues Incident',
+      purpose: 'Dieser Bereich ist für die Erfassung eines Incidents vorgesehen.',
+      steps: ['Die Erfassung ist noch nicht verfügbar. Kehre zum Board zurück, um bestehende Features zu bearbeiten.'],
+    },
   },
   {
     pattern: /^\/board$/,
@@ -98,6 +115,40 @@ const ENTRIES: Entry[] = [
     },
   },
   {
+    pattern: /^\/wissen$/,
+    info: {
+      title: 'Wissensbasis',
+      purpose: 'Hier findest du gesammelte Projektentscheidungen und wiederverwendbares Wissen für die Arbeit an Features.',
+      steps: [
+        'Wähle ein Projekt und suche nach einem Thema oder Begriff.',
+        'Prüfe die Quelle und den Kontext, bevor du Wissen in eine Spec übernimmst.',
+      ],
+    },
+  },
+  {
+    pattern: /^\/suche$/,
+    info: {
+      title: 'Suche',
+      purpose: 'Suche nach Features und Projektwissen, ohne die aktuelle Ansicht manuell durchsuchen zu müssen.',
+      steps: [
+        'Gib einen Begriff oder ein Ticket ein.',
+        'Öffne einen Treffer und prüfe den angezeigten Projekt- und Versionskontext.',
+      ],
+    },
+  },
+  {
+    pattern: /^\/admin\/settings$/,
+    info: {
+      title: 'Administration & Verbindungen',
+      purpose: 'Hier verwaltest du administrative Einstellungen und Verbindungen zu externen Diensten.',
+      steps: [
+        'Prüfe zuerst den aktuellen Verbindungsstatus.',
+        'Ändere Einstellungen nur, wenn du für die jeweilige Integration zuständig bist.',
+      ],
+      notes: ['Zugangsdaten werden serverseitig geschützt; teile sie nicht in Specs oder Kommentaren.'],
+    },
+  },
+  {
     pattern: /^\/projects$/,
     info: {
       title: 'Projekte',
@@ -133,6 +184,18 @@ const ENTRIES: Entry[] = [
         'Die Antwort mit ihren Quellverweisen lesen und prüfen.',
       ],
       notes: ['Historischer Code-Kontext wird nur bei belegtem Versionsstand verwendet. Antworten und Quellen fachlich prüfen.'],
+    },
+  },
+  {
+    pattern: /^\/items\/[^/]+\/retro\/?$/,
+    info: {
+      title: 'Rückblick',
+      purpose: 'Der Rückblick fasst Erfahrungen aus dem Feature zusammen und hilft, wiederverwendbares Projektwissen festzuhalten.',
+      steps: [
+        'Prüfe den vorgeschlagenen Rückblick und die zugrunde liegenden Ereignisse.',
+        'Übernimm nur passende Erkenntnisse in die Wissensbasis.',
+      ],
+      notes: ['Vorschläge sind Hilfestellungen; prüfe sie vor einer Übernahme.'],
     },
   },
   {
@@ -267,9 +330,9 @@ const ENTRIES: Entry[] = [
 ];
 
 const FALLBACK: PageInfo = {
-  title: 'Seite',
-  purpose: 'Für diese Seite ist noch keine Beschreibung hinterlegt.',
-  steps: [],
+  title: 'Seite nicht gefunden',
+  purpose: 'Diese Adresse gehört zu keiner verfügbaren SpecLab-Seite.',
+  steps: ['Nutze die Navigation, um zum Board oder zu einem anderen verfügbaren Bereich zurückzukehren.'],
 };
 
 /** Liefert die Beschreibung zu einem Pfad. Unbekannte Pfade bekommen einen neutralen Text. */
