@@ -40,6 +40,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0f1422;
   --foreground: #e6e9f2;
   --card: #171d2e;
@@ -104,6 +105,29 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@layer base {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), textarea, select) {
+    min-height: 2.75rem;
+    border-color: var(--input);
+    border-radius: var(--radius);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), textarea, select)::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  :where(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--primary);
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
 body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
