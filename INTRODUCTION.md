@@ -59,3 +59,9 @@ Starte mit [README.md](README.md), lies danach
 [docs/02-architecture.md](docs/02-architecture.md). Für Regeln vor Änderungen
 ist [CLAUDE.md](CLAUDE.md) verbindlich; weitere Einstiegspunkte im
 [Dokumentationsindex](docs/README.md).
+
+## Engineering-Leitfaden und Agenten
+
+- [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
+- [Agent-Anweisungen](AGENTS.md)
+- [Skills](.agents/skills/) und [Agents](.agents/agents/)
