@@ -1,5 +1,7 @@
 # SpecLab: lokale Demo
 
+Spezifikations-, Architektur- und Entwicklungsregeln: [Engineering-Leitfaden](engineering-guide.md).
+
 Der Golden-Path-Seed erstellt den Demo-Nutzer `tom` nur mit dem Spring-Profil
 `golden-path`; ohne Passwort-Override gilt `golden-path-demo`. Die Standard-
 Compose-Konfiguration aktiviert dieses Profil nicht. Fuer einen lokalen Backend-
