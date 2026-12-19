@@ -50,7 +50,6 @@ export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) 
           </p>
         )}
         <JiraStatusBadge />
-        <PageInfoButton />
         <ThemeToggle />
         <span className="hidden text-sm text-muted-foreground xl:inline">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}
@@ -58,6 +57,7 @@ export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) 
         <Button variant="ghost" size="sm" onClick={signOut}>
           <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Abmelden</span>
         </Button>
+        <PageInfoButton />
       </div>
     </header>
   );
