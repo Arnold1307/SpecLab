@@ -27,11 +27,17 @@ Docker Desktop muss laufen.
 ```bash
 cp .env.example .env                       # einmalig: DB-Zugangsdaten; Compose bricht ohne sie ab
 docker compose up -d db
-cd backend && ANTHROPIC_API_KEY=sk-... ./mvnw spring-boot:run   # http://localhost:8080
+cd backend && SPRING_PROFILES_ACTIVE=standalone ANTHROPIC_API_KEY=sk-... ./mvnw spring-boot:run   # http://localhost:8080
 cd frontend && npm install && npm run dev                        # http://localhost:5173
 ```
 
-Das Backend verlangt im Produktivmodus einen gültigen `ANTHROPIC_API_KEY` und startet sonst nicht.
+Das Profil `standalone` nutzt den direkt konfigurierten Anthropic-Provider; ein
+gültiger `ANTHROPIC_API_KEY` ist für den Backend-Start erforderlich. Die
+Container-Compose-Datei startet standardmäßig PostgreSQL, Backend und Frontend
+mit diesem Profil. `integrated` verwendet stattdessen den company-mcp-Gateway
+und benötigt `SPECLAB_AI_GATEWAY_BASE_URL`, `SPECLAB_AI_GATEWAY_TOKEN` und
+`SPECLAB_AI_GATEWAY_TENANT_ID`. Das separate `golden-path`-Profil bleibt eine
+synthetische Demo und wird nicht automatisch aktiviert.
 
 ### Alles in Containern
 

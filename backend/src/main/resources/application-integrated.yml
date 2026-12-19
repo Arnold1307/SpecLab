@@ -1,0 +1,16 @@
+speclab:
+  ai:
+    provider: gateway
+    gateway:
+      base-url: ${SPECLAB_AI_GATEWAY_BASE_URL}
+      token: ${SPECLAB_AI_GATEWAY_TOKEN}
+      tenant-id: ${SPECLAB_AI_GATEWAY_TENANT_ID}
+    models:
+      - provider: gateway
+        model: ${SPECLAB_AI_GATEWAY_ALIAS:gruendlich}
+        label: Gateway ${SPECLAB_AI_GATEWAY_ALIAS:gruendlich}
+        capabilities: [text, structured_output, tool_use]
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
