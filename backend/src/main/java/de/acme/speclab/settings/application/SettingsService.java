@@ -1,5 +1,6 @@
 package de.acme.speclab.settings.application;
 
+import de.acme.speclab.shared.SecretCipher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 

@@ -45,6 +45,7 @@ export function Sidebar({ approvals, onNavigate }: { approvals: number; onNaviga
       <NavItem to="/archiv" label="Archiv" icon={Archive} onNavigate={onNavigate} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} onNavigate={onNavigate} />
       {admin && <NavItem to="/admin/users" label="Konten" icon={Users} onNavigate={onNavigate} />}
+      {admin && <NavItem to="/admin/webhooks" label="Webhooks" icon={Rocket} onNavigate={onNavigate} />}
       {admin && <NavItem to="/admin/settings" label="Einstellungen" icon={Settings2} onNavigate={onNavigate} />}
       {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} onNavigate={onNavigate} />}
     </nav>

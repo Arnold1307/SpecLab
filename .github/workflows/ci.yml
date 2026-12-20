@@ -203,7 +203,9 @@ jobs:
       SPECLAB_DB_USER: smoke
       SPECLAB_DB_PASSWORD: smoke-password
       # Compose runs the gateway provider (provider keys live only in company-mcp).
+      # The gateway provider requires the integrated profile; standalone rejects it at startup.
       # The smoke test makes no AI calls, so placeholders are enough.
+      SPECLAB_SPRING_PROFILES: integrated
       SPECLAB_AI_PROVIDER: gateway
       SPECLAB_AI_GATEWAY_BASE_URL: http://gateway.invalid
       SPECLAB_AI_GATEWAY_TOKEN: ci-placeholder-not-real

@@ -246,6 +246,9 @@ Jira Cloud um. Die lokalen Tickets sind dann nicht mehr sichtbar.
 | Variable | Pflicht bei Jira | Wirkung |
 |---|---|---|
 | `SPECLAB_JIRA_ENABLED` | ja | `true` aktiviert die Jira-Anbindung |
+| `SPECLAB_WEBHOOKS_ALLOW_HTTP` | nein (Standard `false`) | Erlaubt `http://`-Ziele für Webhooks. Nur für lokale Tests. |
+| `SPECLAB_WEBHOOKS_ALLOW_PRIVATE_TARGETS` | nein (Standard `false`) | Erlaubt interne Ziel-Adressen für Webhooks. Nur für lokale Tests. |
+| `SPECLAB_WEBHOOKS_TIMEOUT` / `SPECLAB_WEBHOOKS_POLL_INTERVAL` | nein (Standard `PT5S`) | Zeitlimit je Versand und Abfrageintervall des Relays. |
 | `SPECLAB_JIRA_BASE_URL` | ja | z. B. `https://<site>.atlassian.net` |
 | `SPECLAB_JIRA_EMAIL` | ja | Konto, unter dem der Token läuft |
 | `SPECLAB_JIRA_API_TOKEN` | ja | API-Token; nur über die Umgebung, nie im Repository |
