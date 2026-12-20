@@ -21,6 +21,7 @@ export const COMMAND_ITEMS: CommandItem[] = [
   { label: 'Versionen', to: '/versionen', keywords: 'release changelog' },
   { label: 'Audit-Log', to: '/audit', keywords: 'protokoll nachweis' },
   { label: 'Benutzer verwalten', to: '/admin/users', adminOnly: true, keywords: 'konten accounts' },
+  { label: 'Webhooks', to: '/admin/webhooks', adminOnly: true, keywords: 'webhook ereignis integration signatur' },
   { label: 'Einstellungen', to: '/admin/settings', adminOnly: true, keywords: 'settings ki jira' },
 ];
 

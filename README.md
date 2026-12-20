@@ -61,9 +61,19 @@ Jede `/api/**`-Route außer den Auth-Endpunkten verlangt eine Sitzung (Cookie), 
 
 ### Lokaler Demo-Nutzer und Beispieldaten
 
-Der Golden-Path-Seed erstellt `tom` nur mit dem Spring-Profil `golden-path`;
-ohne Passwort-Override gilt `golden-path-demo`. Das Profil ist in der
-Standard-Compose-Konfiguration nicht aktiviert. Fuer einen lokalen Backend-Start:
+Der Golden-Path-Seed erstellt die synthetischen Demo-Konten nur mit dem
+Spring-Profil `golden-path`; ohne Passwort-Override gilt `golden-path-demo`.
+Das Profil ist in der Standard-Compose-Konfiguration nicht aktiviert und darf
+nicht mit `prod` laufen.
+
+| Benutzer | Persona | Rolle | Hinweis |
+|---|---|---|---|
+| `tom` | Tom | DEV | Standard-Demo-Nutzer |
+| `paul` | Paul | PO | Freigaben als Product Owner |
+| `rita` | Rita | REVIEWER | Gate-1-Reviewer |
+| `admin` | Admin | RE, Admin | Zugriff auf Konten, Webhooks, Einstellungen, Audit-Log |
+
+Fuer einen lokalen Backend-Start (ohne API-Schluessel, mit eigener Datenbank):
 
 ```bash
 cd backend
@@ -71,13 +81,21 @@ SPRING_PROFILES_ACTIVE=golden-path ./mvnw spring-boot:run
 ```
 
 In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` setzen
-und `.\mvnw.cmd spring-boot:run` ausfuehren. Der Seed stellt synthetische
-Benutzer und ein Standardprojekt bereit. Das Screenshot-Ticket wurde manuell
-im lokalen Stack angelegt, nicht mit dem Seed. Zum Nachstellen ueber
-**Neu anlegen** ein Ticket mit dem Titel `Demo: Passwortwechsel vereinfachen`
-erstellen. Details und Aufnahme:
-[docs/local-demo.md](docs/local-demo.md). Diese Zugangsdaten nicht ausserhalb
-der isolierten lokalen Demo verwenden.
+und `.\mvnw.cmd spring-boot:run` ausfuehren. Auf einer frischen Datenbank die
+Demo-Tickets und Work Items anlegen:
+
+```bash
+bash scripts/demo-data.sh      # Standard: http://localhost:8080, Benutzer tom
+```
+
+Das Skript legt fuenf Tickets an und erzeugt daraus zwei Work Items. Es ist
+nicht idempotent: ein zweiter Lauf erzeugt weitere Tickets. Danach das Frontend
+mit `npm run dev` starten (http://localhost:5173).
+
+Die Screenshots aller Seiten (angemeldet als Demo-Nutzer und Admin) liegen unter
+[docs/screenshots/app/](docs/screenshots/app/README.md). Das Screenshot-Ticket
+aus [docs/local-demo.md](docs/local-demo.md) bleibt ein manueller Schritt.
+Diese Zugangsdaten nicht ausserhalb der isolierten lokalen Demo verwenden.
 
 ## Tests
 

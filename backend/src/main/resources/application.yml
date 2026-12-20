@@ -37,6 +37,13 @@ speclab:
     team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
     token: ${ACTOR_HANDOFF_TOKEN:}
     poll-interval: ${SPECLAB_HANDOFF_POLL_INTERVAL:PT5S}
+  # Ausgehende Webhooks (Stufe 4+). Ziele müssen https sein und dürfen nicht intern auflösen;
+  # allow-http / allow-private-targets nur für lokale Tests, nie in Produktion.
+  webhooks:
+    allow-http: ${SPECLAB_WEBHOOKS_ALLOW_HTTP:false}
+    allow-private-targets: ${SPECLAB_WEBHOOKS_ALLOW_PRIVATE_TARGETS:false}
+    timeout: ${SPECLAB_WEBHOOKS_TIMEOUT:PT5S}
+    poll-interval: ${SPECLAB_WEBHOOKS_POLL_INTERVAL:PT5S}
   # WS-06: Versand von spec.approved (sdlc-event/v1) an company-mcp POST /api/v1/events.
   # Ohne Konfiguration wird der Versand uebersprungen und die fehlenden Variablen geloggt.
   events:

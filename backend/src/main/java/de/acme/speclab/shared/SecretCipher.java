@@ -1,4 +1,4 @@
-package de.acme.speclab.settings.application;
+package de.acme.speclab.shared;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -13,7 +13,7 @@ import java.util.Base64;
  * AES-GCM for stored secrets. The master key comes from SPECLAB_SECRET_KEY (32 random bytes, base64). Each write
  * uses a fresh 12-byte IV; the stored form is base64(iv || ciphertext). Without a master key, writing is refused.
  */
-class SecretCipher {
+public class SecretCipher {
 
     private static final String ALGORITHM = "AES/GCM/NoPadding";
     private static final int IV_BYTES = 12;
@@ -22,15 +22,15 @@ class SecretCipher {
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
 
-    SecretCipher(String base64Key) {
+    public SecretCipher(String base64Key) {
         this.key = parse(base64Key);
     }
 
-    boolean isAvailable() {
+    public boolean isAvailable() {
         return key != null;
     }
 
-    String encrypt(String plaintext) {
+    public String encrypt(String plaintext) {
         requireKey();
         try {
             byte[] iv = new byte[IV_BYTES];
@@ -44,7 +44,7 @@ class SecretCipher {
         }
     }
 
-    String decrypt(String stored) {
+    public String decrypt(String stored) {
         requireKey();
         try {
             ByteBuffer buffer = ByteBuffer.wrap(Base64.getDecoder().decode(stored));

@@ -50,6 +50,7 @@ export const router = createBrowserRouter([
       { path: '/archiv', lazy: comingSoon('Archiv') },
       { path: '/trends', lazy: comingSoon('Trends') },
       { path: '/admin/users', lazy: page(() => import('@/pages/AdminUsersPage')) },
+      { path: '/admin/webhooks', lazy: page(() => import('@/pages/WebhooksPage')) },
       { path: '/admin/settings', lazy: page(() => import('@/features/settings/AdminSettingsPage')) },
       { path: '/audit', lazy: page(() => import('@/pages/AuditLogPage')) },
     ],

@@ -127,7 +127,7 @@ Blueprint: `docs/superpowers/specs/2026-10-18-speclab-ki-sdlc-workflow-design.md
   - Publish specs to wiki
   - Link to design docs
   - Keep in sync
-- [ ] Webhook support
+- [x] Webhook support — signierte ausgehende Webhooks (Modul `webhook`, V33): Abos per Admin-API `/api/admin/webhooks`, Zustellung mit Wiederholung und Backoff, Zustellprotokoll pro Abo. Ziele nur https und ohne interne Adressen. Admin-Oberfläche unter `/admin/webhooks` (E2E-Test `webhooks.spec.ts`). Offen: Secret-Rotation, Wiederholung einzelner Zustellungen.
   - Event-driven integrations
   - CI/CD pipeline triggers
   - Third-party notifications
