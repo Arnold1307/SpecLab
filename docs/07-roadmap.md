@@ -70,7 +70,7 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 **Follow-ups**
 - [x] Playwright E2E suite in CI — the `e2e` job builds the frontend, serves it via `vite preview` on 8081 and runs the API-mocked suite (7 tests incl. axe); no backend needed
 - [x] DB credentials via environment instead of fixed values in `docker-compose.yml` — `SPECLAB_DB_USER`/`SPECLAB_DB_PASSWORD` are required (compose fails fast), template in `.env.example`; backend `application.yml` reads the same variables
-- [ ] k6 load test in CI (runbook exists in `docs/LOAD_TEST.md`, not wired into the pipeline)
+- [x] k6 load test in CI — manual workflow `load-test.yml` (`workflow_dispatch`, PostgreSQL service, backend, `grafana/k6`); verified locally: 25 VUs, 4 min, 0 % failed, p95 ≈ 9 ms
 
 ---
 

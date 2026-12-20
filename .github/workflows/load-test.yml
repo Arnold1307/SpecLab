@@ -1,0 +1,67 @@
+name: Load test
+
+# Manual only: a run takes about 4 minutes and needs a live backend, so it does not gate pull requests.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: speclab_load
+          POSTGRES_USER: load
+          POSTGRES_PASSWORD: load-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U load -d speclab_load"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SPECLAB_DB_NAME: speclab_load
+      SPECLAB_DB_USER: load
+      SPECLAB_DB_PASSWORD: load-password
+      SPRING_PROFILES_ACTIVE: integrated
+      # Placeholder gateway, as in the docker smoke job: the fresh database has no open tickets,
+      # so the script never reaches the AI workshop steps. The run measures the non-AI flows.
+      SPECLAB_AI_PROVIDER: gateway
+      SPECLAB_AI_GATEWAY_BASE_URL: http://gateway.invalid
+      SPECLAB_AI_GATEWAY_TOKEN: ci-placeholder-not-real
+      SPECLAB_AI_GATEWAY_TENANT_ID: 00000000-0000-0000-0000-000000000001
+      SPECLAB_BOOTSTRAP_ADMIN_USERNAME: load-admin
+      SPECLAB_BOOTSTRAP_ADMIN_PASSWORD: load-password-123
+      SPECLAB_BOOTSTRAP_ADMIN_PERSONA: load-admin
+      LOAD_USERNAME: load-admin
+      LOAD_PASSWORD: load-password-123
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Start backend
+        run: nohup ./backend/mvnw -B -f backend/pom.xml spring-boot:run > backend.log 2>&1 &
+      - name: Wait for backend readiness
+        run: |
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:8080/actuator/health/readiness && exit 0
+            sleep 2
+          done
+          cat backend.log
+          exit 1
+      - name: Run k6 load test
+        run: >-
+          docker run --rm --network host
+          -v "$PWD/backend:/scripts:ro"
+          -e LOAD_USERNAME -e LOAD_PASSWORD
+          grafana/k6:latest run /scripts/load-test.js
+      - name: Show backend log on failure
+        if: failure()
+        run: tail -n 300 backend.log
