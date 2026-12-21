@@ -291,9 +291,10 @@ Current:
 - Persona taken from the session only; admin role for account management
 - API key and bootstrap admin via environment variables
 - Parameterized JPA queries
+- Optional OIDC login (oauth2Login), active when a client registration is configured (see docs/08-operations.md)
 
 Target:
-- OAuth2/OIDC integration
+- OIDC login in production operation (verify configuration against the company IdP)
 - DB credentials and other secrets via a secrets store
 - API key rotation
 - Encrypted secrets management
