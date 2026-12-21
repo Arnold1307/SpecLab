@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import BoardPage from './BoardPage';
@@ -71,4 +71,24 @@ test('zeigt in einem leeren Projekt einen Einstieg statt nur leerer Spalten', ()
   expect(screen.getByText(/Noch keine Tickets/)).toBeInTheDocument();
   expect(screen.getByText(/Neu anlegen/)).toBeInTheDocument();
   board.override = undefined;
+});
+
+test('filtert Karten per Suche und zeigt die Trefferzahl', async () => {
+  board.override = undefined;
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  await userEvent.type(screen.getByTestId('board-search'), 'nichts-passt');
+  expect(screen.queryByRole('link', { name: /PROJ-365/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/0 von 1 Tickets/)).toBeInTheDocument();
+  await userEvent.clear(screen.getByTestId('board-search'));
+  await userEvent.type(screen.getByTestId('board-search'), 'benach');
+  expect(screen.getByRole('link', { name: /PROJ-365/ })).toBeInTheDocument();
+});
+
+test('Listenansicht zeigt Tickets als Liste mit Links', async () => {
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: 'Liste' }));
+  const list = screen.getByTestId('board-list');
+  expect(list).toBeInTheDocument();
+  expect(within(list).getByRole('link', { name: 'Benachrichtigung' })).toHaveAttribute('href', '/items/PROJ-365');
+  expect(screen.queryByRole('region', { name: /Freigabe \(JIRA/ })).not.toBeInTheDocument();
 });

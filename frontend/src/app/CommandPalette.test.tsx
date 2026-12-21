@@ -110,3 +110,27 @@ describe('filterCommands', () => {
     expect(filterCommands(COMMAND_ITEMS, 'finden').map((i) => i.to)).toEqual(['/suche']);
   });
 });
+
+describe('Einzeltaste C', () => {
+  it('öffnet das neue Feature, außer wenn gerade ein Feld Text erhält', () => {
+    renderPalette();
+    fireEvent.keyDown(window, { key: 'c' });
+    expect(screen.getByTestId('where')).toHaveTextContent('/neu/feature');
+  });
+
+  it('reagiert nicht, solange in einem Eingabefeld getippt wird', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <CommandPalette />
+        <input aria-label="Text" />
+        <Routes>
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const input = screen.getByLabelText('Text');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'c' });
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
+  });
+});
