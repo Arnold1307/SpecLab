@@ -6,6 +6,7 @@ import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.StageTransitionRepository;
 import de.acme.speclab.feature.infrastructure.TriageItemRepository;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.integration.TicketDraft;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
 import de.acme.speclab.persona.PersonaView;
@@ -59,6 +60,12 @@ public class WorkItemService implements WorkItems {
             events.publishEvent(new WorkItemCreated(w.getId(), w.getKey(), w.getCategory(), who.id()));
         }
         return w.view();
+    }
+
+    @Override
+    public WorkItemView create(String title, String type, String priority, String description, PersonaView who, UUID projectId) {
+        TicketView t = tickets.create(new TicketDraft(title, type, priority, description));
+        return createFromTicket(t.key(), who, projectId);
     }
 
     @Override
