@@ -1,6 +1,6 @@
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { NavLink } from 'react-router';
-import { Home, Inbox, Repeat, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2, Search } from 'lucide-react';
+import { Home, Inbox, Map as MapIcon, Repeat, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2, Search } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePersona } from '@/app/personaContext';
 
@@ -36,6 +36,7 @@ export function Sidebar({ approvals, onNavigate }: { approvals: number; onNaviga
       <NavItem to="/posteingang" label="Posteingang" icon={Inbox} onNavigate={onNavigate} />
       <NavItem to="/board" label="Board" icon={KanbanSquare} onNavigate={onNavigate} />
       <NavItem to="/zyklen" label="Zyklen" icon={Repeat} onNavigate={onNavigate} />
+      <NavItem to="/roadmap" label="Roadmap" icon={MapIcon} onNavigate={onNavigate} />
       <NavItem to="/freigaben" label="Freigaben" icon={CheckCircle2} count={approvals} onNavigate={onNavigate} />
       <NavItem to="/abnahmen" label="Abnahmen" icon={FlaskConical} onNavigate={onNavigate} />
       <p className="px-3 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Wissen</p>
