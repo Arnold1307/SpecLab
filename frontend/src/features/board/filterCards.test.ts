@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterCards } from './filterCards';
+import { filterCards, sortCards } from './filterCards';
 
 const cards = [
   { key: 'PROJ-1', title: 'Login mit SSO', stageHint: 'Wartet auf Freigabe' },
@@ -16,5 +16,19 @@ describe('filterCards', () => {
   it('findet Treffer im Schlüssel und im Phasenhinweis', () => {
     expect(filterCards(cards, 'proj-2').map((c) => c.key)).toEqual(['PROJ-2']);
     expect(filterCards(cards, 'freigabe').map((c) => c.key)).toEqual(['PROJ-1']);
+  });
+});
+
+describe('sortCards', () => {
+  const sorted = [
+    { key: 'PROJ-10', title: 'Zebra' },
+    { key: 'PROJ-2', title: 'Anker' },
+  ];
+  it('sortiert nach Schlüssel numerisch', () => {
+    expect(sortCards(sorted, 'schluessel').map((c) => c.key)).toEqual(['PROJ-2', 'PROJ-10']);
+  });
+  it('sortiert nach Titel und verändert das Original nicht', () => {
+    expect(sortCards(sorted, 'titel').map((c) => c.title)).toEqual(['Anker', 'Zebra']);
+    expect(sorted[0].key).toBe('PROJ-10');
   });
 });
