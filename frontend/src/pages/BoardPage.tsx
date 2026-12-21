@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
   DndContext,
   KeyboardSensor,
@@ -17,6 +18,8 @@ import { useActiveProjectId, useActiveProjectRoles, useProjectOptional } from '@
 import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
 import { canMoveCards, moveRule, type MoveRule } from '@/features/board/planMove';
+import { filterCards } from '@/features/board/filterCards';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorNote } from '@/shared/ErrorNote';
@@ -72,6 +75,22 @@ function Column({
 
 export default function BoardPage() {
   const [filter, setFilter] = useState('ALL');
+  // Suche und Ansicht stehen in der URL, damit ein gefilterter Blick teilbar und nach Reload erhalten bleibt.
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const listView = params.get('ansicht') === 'liste';
+  function updateParams(next: { q?: string; liste?: boolean }) {
+    const copy = new URLSearchParams(params);
+    if (next.q !== undefined) {
+      if (next.q) copy.set('q', next.q);
+      else copy.delete('q');
+    }
+    if (next.liste !== undefined) {
+      if (next.liste) copy.set('ansicht', 'liste');
+      else copy.delete('ansicht');
+    }
+    setParams(copy, { replace: true });
+  }
   const projectId = useActiveProjectId();
   const activeProjectName = useProjectOptional()?.activeProject?.name;
   const { data, error, refetch } = useBoard(filter, projectId);
@@ -119,6 +138,9 @@ export default function BoardPage() {
 
   if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-40 w-full" />;
+  const columns = data.columns.map((c) => ({ ...c, visibleCards: filterCards(c.cards, query) }));
+  const visibleTotal = columns.reduce((sum, c) => sum + c.visibleCards.length, 0);
+  const totalCards = data.columns.reduce((sum, c) => sum + c.cards.length, 0);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -138,7 +160,32 @@ export default function BoardPage() {
             {l}
           </Button>
         ))}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            aria-label="Tickets filtern"
+            placeholder="Filtern: Schlüssel, Titel, Phase…"
+            value={query}
+            onChange={(e) => updateParams({ q: e.target.value })}
+            className="h-8 w-64"
+            data-testid="board-search"
+          />
+          <Button size="sm" variant={listView ? 'outline' : 'default'} aria-pressed={!listView} onClick={() => updateParams({ liste: false })}>
+            Board
+          </Button>
+          <Button size="sm" variant={listView ? 'default' : 'outline'} aria-pressed={listView} onClick={() => updateParams({ liste: true })}>
+            Liste
+          </Button>
+        </div>
       </div>
+      {query.trim() && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {visibleTotal} von {totalCards} Tickets passen zu „{query.trim()}“.{' '}
+          <button type="button" className="underline" onClick={() => updateParams({ q: '' })}>
+            Filter löschen
+          </button>
+        </p>
+      )}
       {readOnly && <p className="rounded-lg bg-muted p-2 text-sm">In diesem Projekt siehst du das Board nur lesend (deine Rolle hier darf keine Karten verschieben).</p>}
       {!readOnly && !dragging && (
         <p className="text-sm text-muted-foreground">
@@ -154,6 +201,33 @@ export default function BoardPage() {
           </p>
         </div>
       )}
+      {listView ? (
+        <div className="space-y-4" data-testid="board-list">
+          {columns.map((c) => (
+            <section key={c.stage} aria-label={`${c.label} (Liste)`} className="rounded-xl border border-border bg-card">
+              <h2 className="flex items-center justify-between border-b border-border px-4 py-2 font-semibold">
+                {c.label}
+                <span className="text-xs font-normal text-muted-foreground">{c.visibleCards.length}</span>
+              </h2>
+              {c.visibleCards.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-muted-foreground">Keine Tickets in dieser Phase.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {c.visibleCards.map((card) => (
+                    <li key={card.key} className="flex items-center gap-3 px-4 py-2 text-sm">
+                      <span className="w-24 shrink-0 font-mono text-xs text-muted-foreground">{card.key}</span>
+                      <Link to={`/items/${card.key}`} className="flex-1 font-medium hover:underline">
+                        {card.title}
+                      </Link>
+                      <span className="hidden text-xs text-muted-foreground md:inline">{card.stageHint}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
       <DndContext
         sensors={sensors}
         onDragStart={onDragStart}
@@ -169,15 +243,16 @@ export default function BoardPage() {
         }}
       >
         <div className="flex gap-3 overflow-x-auto pb-2">
-          {data.columns.map((c) => (
+          {columns.map((c) => (
             <Column key={c.stage} stage={c.stage} label={c.label} jiraStatus={c.jiraStatus} hint={readOnly ? null : hintFor(c.stage)}>
-              {c.cards.map((card) => (
+              {c.visibleCards.map((card) => (
                 <BoardCard key={card.key} card={card} stage={c.stage} draggable={!readOnly} />
               ))}
             </Column>
           ))}
         </div>
       </DndContext>
+      )}
       <ReasonDialog
         open={!!pending}
         onCancel={() => setPending(null)}
