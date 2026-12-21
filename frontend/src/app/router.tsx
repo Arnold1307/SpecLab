@@ -23,6 +23,7 @@ export const router = createBrowserRouter([
       { path: '/items/new', lazy: page(() => import('@/pages/NewFeaturePage')) },
       { path: '/neu/incident', lazy: comingSoon('Neues Incident') },
       { path: '/board', lazy: page(() => import('@/pages/BoardPage')) },
+      { path: '/posteingang', lazy: page(() => import('@/pages/TriagePage')) },
       { path: '/workflows/board', lazy: page(() => import('@/pages/WorkflowBoardPage')) },
       {
         path: '/items/:key',
