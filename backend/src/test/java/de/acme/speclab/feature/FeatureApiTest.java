@@ -59,6 +59,6 @@ class FeatureApiTest {
         mvc.perform(patch("/api/work-items/PROJ-380/stage").with(AsPersona.as("paul"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"stage\":\"DEV_TEST\"}"))
            .andExpect(status().isConflict())
-           .andExpect(jsonPath("$.detail").value("Das Board ist für die Rolle PO nur lesbar."));
+           .andExpect(jsonPath("$.detail").value("Das Board ist für deine Rolle in diesem Projekt nur lesbar."));
     }
 }
