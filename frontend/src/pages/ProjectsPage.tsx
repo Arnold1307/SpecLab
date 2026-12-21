@@ -9,6 +9,7 @@ import { useProject } from '@/app/projectContext';
 import {
   listProjects,
   createProject,
+  getProject,
   getProjectMembers,
   addProjectMemberByContact,
   removeProjectMember,
@@ -23,9 +24,12 @@ import type {
   ProjectRole,
 } from '@/api/types';
 import { ErrorNote } from '@/shared/ErrorNote';
+import { usePersona } from '@/app/personaContext';
+
 
 export default function ProjectsPage() {
   const { refreshProjects } = useProject();
+  const { admin: orgAdmin } = usePersona();
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +45,7 @@ export default function ProjectsPage() {
   const [selectedProject, setSelectedProject] = useState<ProjectView | null>(null);
   const [members, setMembers] = useState<ProjectMembershipView[]>([]);
   const [mappings, setMappings] = useState<ProjectGroupMappingView[]>([]);
+  const [myRoles, setMyRoles] = useState<ProjectRole[]>([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
@@ -83,9 +88,14 @@ export default function ProjectsPage() {
     setMappings([]);
     setLoadingDetails(true);
     try {
+      // Eigene Rollen im Projekt stehen nur in der Detailansicht. Mappings sind nur für Administratoren lesbar.
+      const detail = await getProject(project.id);
+      const roles = detail.myRoles ?? [];
+      setMyRoles(roles);
+      const mayAdminister = !!orgAdmin || roles.includes('PROJECT_ADMIN');
       const [membersResult, mappingsResult] = await Promise.allSettled([
         getProjectMembers(project.id),
-        getProjectMappings(project.id),
+        mayAdminister ? getProjectMappings(project.id) : Promise.resolve([] as ProjectGroupMappingView[]),
       ]);
       if (membersResult.status === 'fulfilled') setMembers(membersResult.value);
       if (mappingsResult.status === 'fulfilled') setMappings(mappingsResult.value);
@@ -185,6 +195,8 @@ export default function ProjectsPage() {
     );
   }
 
+  const canAdminister = !!orgAdmin || myRoles.includes('PROJECT_ADMIN');
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {selectedProject ? (
@@ -241,6 +253,7 @@ export default function ProjectsPage() {
                   <h2>Projekt-Mitglieder</h2>
                 </div>
 
+                {canAdminister && (
                 <form onSubmit={handleAddMember} className="space-y-2 rounded border bg-muted/30 p-3">
                   <div className="text-xs font-semibold uppercase text-muted-foreground">
                     Mitglied hinzufügen
@@ -296,6 +309,7 @@ export default function ProjectsPage() {
                     ))}
                   </div>
                 </form>
+                )}
 
                 <div className="divide-y divide-border rounded border">
                   {members.length === 0 ? (
@@ -325,6 +339,7 @@ export default function ProjectsPage() {
                             </span>
                           </div>
                         </div>
+                        {canAdminister && (
                         <Button
                           aria-label={`Mitglied ${m.personaId} entfernen`}
                           variant="ghost"
@@ -334,6 +349,7 @@ export default function ProjectsPage() {
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        )}
                       </div>
                     ))
                   )}
@@ -347,6 +363,7 @@ export default function ProjectsPage() {
                   <h2>SSO / IdP Gruppen-Mappings</h2>
                 </div>
 
+                {canAdminister && (
                 <form onSubmit={handleAddMapping} className="space-y-2 rounded border bg-muted/30 p-3">
                   <div className="text-xs font-semibold uppercase text-muted-foreground">
                     IdP-Gruppe zuweisen
@@ -376,9 +393,14 @@ export default function ProjectsPage() {
                     ))}
                   </div>
                 </form>
+                )}
 
                 <div className="divide-y divide-border rounded border">
-                  {mappings.length === 0 ? (
+                  {!canAdminister ? (
+                    <div className="p-4 text-center text-xs text-muted-foreground">
+                      Nur Projektadministratoren sehen und ändern die IdP-Gruppen-Zuordnung.
+                    </div>
+                  ) : mappings.length === 0 ? (
                     <div className="p-4 text-center text-xs text-muted-foreground">
                       Keine Gruppen-Mappings konfiguriert.
                     </div>
@@ -401,6 +423,7 @@ export default function ProjectsPage() {
                             ))}
                           </div>
                         </div>
+                        {canAdminister && (
                         <Button
                           aria-label={`Mapping ${g.idpGroup} entfernen`}
                           variant="ghost"
@@ -410,6 +433,7 @@ export default function ProjectsPage() {
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        )}
                       </div>
                     ))
                   )}

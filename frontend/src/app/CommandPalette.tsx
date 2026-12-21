@@ -4,6 +4,12 @@ import { usePersona } from '@/app/personaContext';
 import { COMMAND_ITEMS, filterCommands, type CommandItem } from '@/app/commandItems';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { readRecentItems } from '@/app/recentItems';
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
 
 /**
  * Keyboard navigation to any page: Strg/Cmd+K toggles it, arrow keys move, Enter opens, Escape closes.
@@ -40,12 +46,29 @@ export function CommandPalette() {
         }
       }
     }
+    function onSingleKey(e: globalThis.KeyboardEvent) {
+      // Einzeltaste "c" legt ein neues Feature an, wie in Linear. Nur außerhalb von Eingabefeldern und ohne Modifier.
+      if (e.key !== 'c' || e.ctrlKey || e.metaKey || e.altKey || open || isTypingTarget(e.target)) return;
+      e.preventDefault();
+      navigate('/neu/feature');
+    }
     window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
+    window.addEventListener('keydown', onSingleKey);
+    return () => {
+      window.removeEventListener('keydown', onShortcut);
+      window.removeEventListener('keydown', onSingleKey);
+    };
     // close() only uses state setters and a ref, so capturing it per `open` value is safe.
-  }, [open]);
+  }, [open, navigate]);
 
-  const items = filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query);
+  // Zuletzt geöffnete Tickets stehen vor den Seiten, solange nichts gesucht wird.
+  const recent: CommandItem[] = open
+    ? readRecentItems().map((r) => ({ label: `${r.key} · ${r.title}`, to: `/items/${r.key}`, keywords: r.key }))
+    : [];
+  const items = [
+    ...filterCommands(recent, query),
+    ...filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query),
+  ];
 
   function choose(item: CommandItem) {
     close();
@@ -98,6 +121,9 @@ export function CommandPalette() {
           ))}
         </ul>
         {items.length === 0 && <p className="text-sm text-muted-foreground">Kein Befehl passt zu „{query}“.</p>}
+        <p className="border-t border-border pt-2 text-xs text-muted-foreground">
+          <kbd className="rounded border px-1">C</kbd> neues Feature · <kbd className="rounded border px-1">Strg</kbd>+<kbd className="rounded border px-1">K</kbd> Befehle
+        </p>
       </DialogContent>
     </Dialog>
   );

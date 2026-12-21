@@ -2,7 +2,9 @@ package de.acme.speclab.acceptance.api;
 
 import de.acme.speclab.acceptance.application.AcceptanceService;
 import de.acme.speclab.persona.CurrentPersona;
+import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.Role;
+import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.Specs;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,25 +24,40 @@ class AcceptanceController {
     private final AcceptanceService acceptances;
     private final Specs specs;
     private final CurrentPersona persona;
+    private final WorkItemAccess access;
 
-    AcceptanceController(AcceptanceService acceptances, Specs specs, CurrentPersona persona) {
+    AcceptanceController(AcceptanceService acceptances, Specs specs, CurrentPersona persona, WorkItemAccess access) {
         this.acceptances = acceptances;
         this.specs = specs;
         this.persona = persona;
+        this.access = access;
     }
 
     @PostMapping("/accept")
     List<AcceptanceView> accept(@PathVariable UUID specId, @RequestBody AcceptanceRequest request) {
-        specs.summary(specId);
-        acceptances.accept(specId, request.role(), persona.get().id(), request.comment());
+        Role role = gateRole(specId, request.role());
+        acceptances.accept(specId, role, persona.get().id(), request.comment());
         return acceptances.acceptancesFor(specId);
     }
 
     @PostMapping("/request-retest")
     List<AcceptanceView> requestRetest(@PathVariable UUID specId, @RequestBody RetestRequest request) {
-        specs.summary(specId);
-        acceptances.requestRetest(specId, request.role(), persona.get().id(), request.reason());
+        Role role = gateRole(specId, request.role());
+        acceptances.requestRetest(specId, role, persona.get().id(), request.reason());
         return acceptances.acceptancesFor(specId);
+    }
+
+    /**
+     * Die Abnahme-Rolle kommt aus dem Request, wird aber nur gewährt, wenn die angemeldete Person sie
+     * im Projekt dieses Items tatsächlich hat. Nur QA und RE zählen für Gate 2.
+     */
+    private Role gateRole(UUID specId, Role requested) {
+        if (requested != Role.QA && requested != Role.RE) {
+            throw new DomainRuleViolation("Abnahme ist nur für QA oder RE möglich.");
+        }
+        var spec = specs.summary(specId);
+        access.require(spec.workItemId(), requested.name());
+        return requested;
     }
 
     @GetMapping

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useActiveProjectId } from '@/app/projectContext';
 import { CheckCircle2, MessagesSquare, FlaskConical, Wrench, Eye } from 'lucide-react';
 import { useMyDay } from '@/api/hooks';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,7 +15,8 @@ function greeting() {
 }
 
 export default function MyDayPage() {
-  const { data, isLoading, error, refetch } = useMyDay();
+  const myDayProjectId = useActiveProjectId();
+  const { data, isLoading, error, refetch } = useMyDay(myDayProjectId);
   // Without this branch a failed request would leave the skeleton on screen forever.
   if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <Skeleton className="h-40 w-full" />;

@@ -21,7 +21,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @Transactional(readOnly = true)
@@ -57,16 +59,27 @@ public class InboxService {
     }
 
     public List<InboxItem> getInboxFor(PersonaView persona) {
+        Set<Role> global = persona.role() == null ? Set.of() : Set.of(persona.role());
+        return getInboxFor(persona, items.all(), projectId -> global);
+    }
+
+    /**
+     * Posteingang für die übergebenen Items. Die Rollen gelten pro Projekt: rolesIn liefert die Projektrollen
+     * der Person im Projekt des jeweiligen Items.
+     */
+    public List<InboxItem> getInboxFor(PersonaView persona, List<WorkItemView> candidates,
+                                       Function<UUID, Set<Role>> rolesIn) {
         var result = new ArrayList<InboxItem>();
 
-        for (WorkItemView item : items.all()) {
+        for (WorkItemView item : candidates) {
+            Set<Role> roles = rolesIn.apply(item.projectId());
             var latestOpt = specs.latestFor(item.id());
             if (latestOpt.isEmpty()) continue;
             SpecSummary latestSpec = latestOpt.get();
 
             // Gate 1: RE + DEV müssen freigeben (Stage APPROVAL)
             if (item.stage() == Stage.APPROVAL &&
-                (persona.role() == Role.RE || persona.role() == Role.DEV)) {
+                (roles.contains(Role.RE) || roles.contains(Role.DEV))) {
                 boolean votedGate1 = gate1Approvals.hasPersonaApproved(latestSpec.id(), persona.id());
                 boolean votedReview = reviews.approvalsFor(latestSpec.id()).stream()
                         .anyMatch(a -> a.personaId().equals(persona.id()) && "APPROVED".equals(a.verdict()));
@@ -85,7 +98,7 @@ public class InboxService {
 
             // Gate 2: QA + RE müssen akzeptieren (Stage IN_ACCEPTANCE oder STAGING)
             if ((item.stage() == Stage.IN_ACCEPTANCE || item.stage() == Stage.STAGING) &&
-                (persona.role() == Role.QA || persona.role() == Role.RE)) {
+                (roles.contains(Role.QA) || roles.contains(Role.RE))) {
                 boolean accepted = acceptances.hasPersonaAccepted(latestSpec.id(), persona.id());
                 if (!accepted) {
                     result.add(new InboxItem(
@@ -102,7 +115,7 @@ public class InboxService {
 
             // Release: RE oder PO gibt nach Production frei (Stage ACCEPTED)
             if (item.stage() == Stage.ACCEPTED &&
-                (persona.role() == Role.RE || persona.role() == Role.PO)) {
+                (roles.contains(Role.RE) || roles.contains(Role.PO))) {
                 result.add(new InboxItem(
                     item.id(),
                     item.key(),

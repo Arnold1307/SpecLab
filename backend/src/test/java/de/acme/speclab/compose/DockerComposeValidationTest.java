@@ -55,8 +55,9 @@ class DockerComposeValidationTest {
     }
 
     @Test
-    void frontendIsTheOnlyApplicationIngress() {
-        assertThat(asStrings(service("frontend").get("ports"))).containsExactly("8081:80");
+    void frontendIsTheOnlyApplicationIngressAndStaysOnLoopback() {
+        // Nur Loopback: die Demo-Zugangsdaten (golden-path) sind öffentlich bekannt und dürfen nicht im LAN erreichbar sein.
+        assertThat(asStrings(service("frontend").get("ports"))).containsExactly("127.0.0.1:8081:80");
     }
 
     @Test

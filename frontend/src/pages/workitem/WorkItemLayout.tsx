@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { rememberItem } from '@/app/recentItems';
 import { useWorkItem } from '@/api/hooks';
 import type { WorkItemView } from '@/api/types';
 import { StagePath } from '@/shared/StagePath';
@@ -20,14 +22,29 @@ export default function WorkItemLayout() {
   const { key = '' } = useParams();
   const { admin, auditor } = usePersona();
   const { data: item, error } = useWorkItem(key);
+  const itemKey = item?.key;
+  const itemTitle = item?.title;
+  useEffect(() => {
+    if (itemKey && itemTitle) rememberItem({ key: itemKey, title: itemTitle });
+  }, [itemKey, itemTitle]);
   if (error) return <ErrorNote error={error as never} />;
   if (!item) return null;
 
   return (
     <div className="space-y-4">
       <header className="space-y-2">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-sm text-muted-foreground">{item.key} · JIRA: {item.ticketStatus}</span>
+        <div className="space-y-1">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-mono">{item.key}</span>
+            {item.ticketStatus && (
+              <span
+                className="rounded border border-border px-1.5 py-0.5 text-xs"
+                title="Status des Tickets im Jira-System"
+              >
+                Jira: {item.ticketStatus}
+              </span>
+            )}
+          </p>
           <h1 className="text-2xl font-semibold">{item.title}</h1>
         </div>
         <StagePath stage={item.stage} />
