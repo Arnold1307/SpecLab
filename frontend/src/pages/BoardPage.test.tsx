@@ -64,3 +64,11 @@ test('zeigt bei einem Fehler eine Meldung mit Wiederholen statt einer leeren Sei
   expect(refetch).toHaveBeenCalledTimes(1);
   board.override = undefined;
 });
+
+test('zeigt in einem leeren Projekt einen Einstieg statt nur leerer Spalten', () => {
+  board.override = { data: { counts: { all: 0, features: 0, incidents: 0 }, lastSync: new Date().toISOString(), columns: [] } };
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.getByText(/Noch keine Tickets/)).toBeInTheDocument();
+  expect(screen.getByText(/Neu anlegen/)).toBeInTheDocument();
+  board.override = undefined;
+});

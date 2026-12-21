@@ -1,28 +1,69 @@
 import { useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
 import { toast } from 'sonner';
 import { useBoard, useMoveCard } from '@/api/hooks';
 import type { ApiError } from '@/api/problem';
 import type { Stage } from '@/api/types';
-import { usePersona } from '@/app/personaContext';
+import { useActiveProjectId, useActiveProjectRoles, useProjectOptional } from '@/app/projectContext';
 import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
-import { planMove } from '@/features/board/planMove';
+import { canMoveCards, moveRule, type MoveRule } from '@/features/board/planMove';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorNote } from '@/shared/ErrorNote';
 
-function Column({ stage, label, jiraStatus, children }: { stage: string; label: string; jiraStatus: string; children: React.ReactNode }) {
+type DropHint = { allowed: true } | { allowed: false; reason: string };
+
+function Column({
+  stage,
+  label,
+  jiraStatus,
+  hint,
+  children,
+}: {
+  stage: string;
+  label: string;
+  jiraStatus: string;
+  /** Zieh-Hinweis für diese Spalte; null, solange nichts gezogen wird. */
+  hint: DropHint | null;
+  children: React.ReactNode;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: stage });
+  const reason = hint && 'reason' in hint ? hint.reason : null;
+  const invalid = reason !== null;
+  const valid = hint !== null && !invalid;
   return (
     <section
       ref={setNodeRef}
       aria-label={`${label} (JIRA: ${jiraStatus})`}
-      className={`flex min-w-52 flex-1 flex-col gap-2 rounded-xl p-2 ${isOver ? 'bg-secondary' : 'bg-muted'}`}
+      data-drop={hint ? (hint.allowed ? 'valid' : 'invalid') : undefined}
+      className={`flex min-w-52 flex-1 flex-col gap-2 rounded-xl border-2 p-2 transition-colors ${
+        isOver && valid
+          ? 'border-primary bg-secondary'
+          : isOver && invalid
+            ? 'border-danger/60 bg-danger/5'
+            : valid
+              ? 'border-dashed border-primary/50 bg-muted'
+              : 'border-transparent bg-muted'
+      } ${invalid && !isOver ? 'opacity-50' : ''}`}
     >
       <header className="px-1">
         <h2 className="font-semibold">{label}</h2>
         <p className="text-xs text-muted-foreground">JIRA: {jiraStatus}</p>
+        {isOver && reason && (
+          <p role="status" className="mt-1 text-xs font-medium text-danger">
+            {reason}
+          </p>
+        )}
       </header>
       {children}
     </section>
@@ -31,11 +72,15 @@ function Column({ stage, label, jiraStatus, children }: { stage: string; label: 
 
 export default function BoardPage() {
   const [filter, setFilter] = useState('ALL');
-  const { data, error, refetch } = useBoard(filter);
+  const projectId = useActiveProjectId();
+  const activeProjectName = useProjectOptional()?.activeProject?.name;
+  const { data, error, refetch } = useBoard(filter, projectId);
   const move = useMoveCard();
-  const { persona } = usePersona();
-  const readOnly = persona?.role === 'PO';
+  // Schreibrecht kommt aus den Projektrollen im aktiven Projekt, nicht aus der globalen Rolle.
+  const mayMove = canMoveCards(useActiveProjectRoles());
+  const readOnly = !mayMove;
   const [pending, setPending] = useState<{ key: string; to: Stage } | null>(null);
+  const [dragging, setDragging] = useState<{ key: string; from: Stage } | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
 
   async function doMove(key: string, to: Stage, reason?: string) {
@@ -47,14 +92,29 @@ export default function BoardPage() {
     }
   }
 
+  function hintFor(stage: string): DropHint | null {
+    if (!dragging) return null;
+    const rule: MoveRule = moveRule(dragging.from, stage as Stage, mayMove);
+    return 'reason' in rule ? { allowed: false, reason: rule.reason } : { allowed: true };
+  }
+
+  function onDragStart(e: DragStartEvent) {
+    setDragging({ key: String(e.active.id), from: e.active.data.current?.stage as Stage });
+  }
+
   function onDragEnd(e: DragEndEvent) {
+    setDragging(null);
     if (!e.over) return;
     const from = e.active.data.current?.stage as Stage;
     const to = e.over.id as Stage;
-    const dir = planMove(from, to);
-    if (dir === 'none') return;
-    if (dir === 'backward') setPending({ key: String(e.active.id), to });
-    else doMove(String(e.active.id), to);
+    const rule = moveRule(from, to, mayMove);
+    if ('reason' in rule) {
+      toast.error(rule.reason);
+      return;
+    }
+    if (rule.direction === 'none') return;
+    if (rule.needsReason) setPending({ key: String(e.active.id), to });
+    else void doMove(String(e.active.id), to);
   }
 
   if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
@@ -79,11 +139,26 @@ export default function BoardPage() {
           </Button>
         ))}
       </div>
-      {readOnly && <p className="rounded-lg bg-muted p-2 text-sm">Als PO siehst du das Board nur lesend.</p>}
+      {readOnly && <p className="rounded-lg bg-muted p-2 text-sm">In diesem Projekt siehst du das Board nur lesend (deine Rolle hier darf keine Karten verschieben).</p>}
+      {!readOnly && !dragging && (
+        <p className="text-sm text-muted-foreground">
+          Karten einfach ziehen. Nur zulässige Spalten werden hervorgehoben; Schritte zurück brauchen einen Grund.
+        </p>
+      )}
       <p className="sr-only">Karten lassen sich mit der Leertaste aufnehmen, mit den Pfeiltasten verschieben und mit der Leertaste ablegen.</p>
+      {data.counts.all === 0 && (
+        <div className="rounded-lg border border-dashed border-border bg-card p-4 text-sm">
+          <p className="font-medium">Noch keine Tickets in {activeProjectName ?? 'diesem Projekt'}.</p>
+          <p className="mt-1 text-muted-foreground">
+            Lege mit „Neu anlegen“ das erste Feature an. Es erscheint dann in der Phase „Entwurf“.
+          </p>
+        </div>
+      )}
       <DndContext
         sensors={sensors}
+        onDragStart={onDragStart}
         onDragEnd={onDragEnd}
+        onDragCancel={() => setDragging(null)}
         accessibility={{
           announcements: {
             onDragStart: ({ active }) => `${active.id} aufgenommen.`,
@@ -95,7 +170,7 @@ export default function BoardPage() {
       >
         <div className="flex gap-3 overflow-x-auto pb-2">
           {data.columns.map((c) => (
-            <Column key={c.stage} stage={c.stage} label={c.label} jiraStatus={c.jiraStatus}>
+            <Column key={c.stage} stage={c.stage} label={c.label} jiraStatus={c.jiraStatus} hint={readOnly ? null : hintFor(c.stage)}>
               {c.cards.map((card) => (
                 <BoardCard key={card.key} card={card} stage={c.stage} draggable={!readOnly} />
               ))}
@@ -107,7 +182,7 @@ export default function BoardPage() {
         open={!!pending}
         onCancel={() => setPending(null)}
         onConfirm={(reason) => {
-          if (pending) doMove(pending.key, pending.to, reason);
+          if (pending) void doMove(pending.key, pending.to, reason);
           setPending(null);
         }}
       />

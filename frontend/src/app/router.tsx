@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppLayoutWithCounts } from './AppLayoutWithCounts';
+import { RouteErrorPage } from './RouteErrorPage';
 
 // Each page is its own chunk: the first paint only loads the shell and the page that is visited.
 // The Vite build warned about a single 960 kB bundle before this split.
@@ -15,6 +16,7 @@ function comingSoon(title: string) {
 export const router = createBrowserRouter([
   {
     element: <AppLayoutWithCounts />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/', lazy: page(() => import('@/pages/MyDayPage')) },
       { path: '/neu/feature', lazy: page(() => import('@/pages/NewFeaturePage')) },
@@ -47,7 +49,7 @@ export const router = createBrowserRouter([
       { path: '/ask-code', lazy: page(() => import('@/pages/AskCodePage')) },
       { path: '/versionen', lazy: page(() => import('@/pages/VersionsPage')) },
       { path: '/versions', lazy: page(() => import('@/pages/VersionsPage')) },
-      { path: '/archiv', lazy: comingSoon('Archiv') },
+      { path: '/archiv', lazy: page(() => import('@/pages/ArchivePage')) },
       { path: '/trends', lazy: comingSoon('Trends') },
       { path: '/admin/users', lazy: page(() => import('@/pages/AdminUsersPage')) },
       { path: '/admin/webhooks', lazy: page(() => import('@/pages/WebhooksPage')) },
