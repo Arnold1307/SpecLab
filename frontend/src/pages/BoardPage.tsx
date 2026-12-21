@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   DndContext,
@@ -18,7 +18,7 @@ import { useActiveProjectId, useActiveProjectRoles, useProjectOptional } from '@
 import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
 import { canMoveCards, moveRule, type MoveRule } from '@/features/board/planMove';
-import { filterCards } from '@/features/board/filterCards';
+import { filterCards, sortCards, type CardSort } from '@/features/board/filterCards';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -79,7 +79,21 @@ export default function BoardPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const listView = params.get('ansicht') === 'liste';
-  function updateParams(next: { q?: string; liste?: boolean }) {
+  const sort: CardSort | null = params.get('sortierung') === 'titel' ? 'titel' : params.get('sortierung') === 'schluessel' ? 'schluessel' : null;
+  const searchRef = useRef<HTMLInputElement>(null);
+  // "/" springt ins Suchfeld, wenn gerade kein Feld Text erhält (wie in Linear).
+  useEffect(() => {
+    function onSlash(e: KeyboardEvent) {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, []);
+  function updateParams(next: { q?: string; liste?: boolean; sortierung?: CardSort | null }) {
     const copy = new URLSearchParams(params);
     if (next.q !== undefined) {
       if (next.q) copy.set('q', next.q);
@@ -88,6 +102,10 @@ export default function BoardPage() {
     if (next.liste !== undefined) {
       if (next.liste) copy.set('ansicht', 'liste');
       else copy.delete('ansicht');
+    }
+    if (next.sortierung !== undefined) {
+      if (next.sortierung) copy.set('sortierung', next.sortierung);
+      else copy.delete('sortierung');
     }
     setParams(copy, { replace: true });
   }
@@ -162,6 +180,7 @@ export default function BoardPage() {
         ))}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Input
+            ref={searchRef}
             type="search"
             aria-label="Tickets filtern"
             placeholder="Filtern: Schlüssel, Titel, Phase…"
@@ -170,6 +189,18 @@ export default function BoardPage() {
             className="h-8 w-64"
             data-testid="board-search"
           />
+          {listView && (
+            <select
+              aria-label="Sortierung"
+              className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+              value={sort ?? 'phase'}
+              onChange={(e) => updateParams({ sortierung: e.target.value === 'phase' ? null : (e.target.value as CardSort) })}
+            >
+              <option value="phase">Nach Phase</option>
+              <option value="schluessel">Nach Schlüssel</option>
+              <option value="titel">Nach Titel</option>
+            </select>
+          )}
           <Button size="sm" variant={listView ? 'outline' : 'default'} aria-pressed={!listView} onClick={() => updateParams({ liste: false })}>
             Board
           </Button>
@@ -213,7 +244,7 @@ export default function BoardPage() {
                 <p className="px-4 py-3 text-sm text-muted-foreground">Keine Tickets in dieser Phase.</p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {c.visibleCards.map((card) => (
+                  {(sort ? sortCards(c.visibleCards, sort) : c.visibleCards).map((card) => (
                     <li key={card.key} className="flex items-center gap-3 px-4 py-2 text-sm">
                       <span className="w-24 shrink-0 font-mono text-xs text-muted-foreground">{card.key}</span>
                       <Link to={`/items/${card.key}`} className="flex-1 font-medium hover:underline">

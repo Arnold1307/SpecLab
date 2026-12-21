@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import BoardPage from './BoardPage';
@@ -91,4 +91,14 @@ test('Listenansicht zeigt Tickets als Liste mit Links', async () => {
   expect(list).toBeInTheDocument();
   expect(within(list).getByRole('link', { name: 'Benachrichtigung' })).toHaveAttribute('href', '/items/PROJ-365');
   expect(screen.queryByRole('region', { name: /Freigabe \(JIRA/ })).not.toBeInTheDocument();
+});
+
+test('sortiert die Liste nach Schlüssel und "/" springt ins Suchfeld', async () => {
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: 'Liste' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sortierung' }), 'schluessel');
+  expect(screen.getByRole('combobox', { name: 'Sortierung' })).toHaveValue('schluessel');
+  await userEvent.click(document.body);
+  fireEvent.keyDown(document.body, { key: '/' });
+  expect(screen.getByTestId('board-search')).toHaveFocus();
 });
