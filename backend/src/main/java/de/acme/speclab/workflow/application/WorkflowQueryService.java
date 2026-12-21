@@ -248,7 +248,8 @@ public class WorkflowQueryService {
     }
 
     @Transactional
-    public List<PendingApprovalView> getPendingApprovals(String personaId) {
+    /** workItemIds: Features, die die Person im betrachteten Projekt sehen darf. */
+    public List<PendingApprovalView> getPendingApprovals(String personaId, java.util.Set<UUID> workItemIds) {
         Persona persona = personaId != null && !personaId.isBlank()
                 ? personas.findById(personaId).orElse(null)
                 : null;
@@ -258,6 +259,7 @@ public class WorkflowQueryService {
         List<PendingApprovalView> pending = new ArrayList<>();
 
         for (WorkflowInstance instance : all) {
+            if (!workItemIds.contains(instance.getWorkItemId())) continue;
             boolean paused = decisions.existsByWorkflowInstanceIdAndDecisionAndDecidedAtGreaterThanEqual(
                     instance.getId(), Decision.REJECTED, instance.getStageEnteredAt());
             if (paused) {
@@ -321,7 +323,7 @@ public class WorkflowQueryService {
     }
 
     @Transactional
-    public WorkflowBoardView getBoard(String filter, String personaId) {
+    public WorkflowBoardView getBoard(String filter, String personaId, java.util.Set<UUID> workItemIds) {
         Persona persona = personaId != null && !personaId.isBlank()
                 ? personas.findById(personaId).orElse(null)
                 : null;
@@ -331,6 +333,7 @@ public class WorkflowQueryService {
         List<BoardCardView> allCards = new ArrayList<>();
 
         for (WorkflowInstance instance : all) {
+            if (!workItemIds.contains(instance.getWorkItemId())) continue;
             boolean paused = decisions.existsByWorkflowInstanceIdAndDecisionAndDecidedAtGreaterThanEqual(
                     instance.getId(), Decision.REJECTED, instance.getStageEnteredAt());
 

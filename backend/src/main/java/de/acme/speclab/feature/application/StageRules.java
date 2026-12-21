@@ -1,15 +1,15 @@
 package de.acme.speclab.feature.application;
 
 import de.acme.speclab.shared.DomainRuleViolation;
-import de.acme.speclab.shared.Role;
 import de.acme.speclab.shared.Stage;
 import org.springframework.stereotype.Component;
 import static de.acme.speclab.shared.Stage.*;
 
 @Component
 public class StageRules {
-    public void checkManualMove(Stage from, Stage to, Role role, String reason) {
-        if (role == Role.PO) throw new DomainRuleViolation("Das Board ist für die Rolle PO nur lesbar.");
+    /** mayMove: die Person hat im Projekt eine Rolle, die Karten verschieben darf (siehe WorkItemAccessService). */
+    public void checkManualMove(Stage from, Stage to, boolean mayMove, String reason) {
+        if (!mayMove) throw new DomainRuleViolation("Das Board ist für deine Rolle in diesem Projekt nur lesbar.");
         if (from == to) throw new DomainRuleViolation("Die Karte ist bereits in dieser Spalte.");
         if (to == APPROVAL) throw new DomainRuleViolation("In die Freigabe kommt eine Karte nur über „Zur Freigabe einreichen“.");
         if (to == DRAFT) throw new DomainRuleViolation("Zurück in den Entwurf geht es nur über „Änderungen anfordern“ in der Freigabe.");
