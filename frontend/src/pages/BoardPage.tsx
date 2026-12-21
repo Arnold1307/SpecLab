@@ -19,6 +19,8 @@ import { BoardCard } from '@/features/board/BoardCard';
 import { ReasonDialog } from '@/features/board/ReasonDialog';
 import { canMoveCards, moveRule, type MoveRule } from '@/features/board/planMove';
 import { filterCards, sortCards, type CardSort } from '@/features/board/filterCards';
+import { ColumnNamesForm } from '@/features/board/ColumnNamesForm';
+import { useStageLabels } from '@/api/stageLabelApi';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -116,6 +118,11 @@ export default function BoardPage() {
   // Schreibrecht kommt aus den Projektrollen im aktiven Projekt, nicht aus der globalen Rolle.
   const mayMove = canMoveCards(useActiveProjectRoles());
   const readOnly = !mayMove;
+  const roles = useActiveProjectRoles();
+  // Spaltennamen ändern: PO, RE oder Projektadmin.
+  const mayRename = roles.some((r) => ['PO', 'RE', 'PROJECT_ADMIN'].includes(r));
+  const [naming, setNaming] = useState(false);
+  const labels = useStageLabels(projectId);
   const [pending, setPending] = useState<{ key: string; to: Stage } | null>(null);
   const [dragging, setDragging] = useState<{ key: string; from: Stage } | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
@@ -179,6 +186,11 @@ export default function BoardPage() {
           </Button>
         ))}
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {mayRename && projectId && (
+            <Button size="sm" variant="outline" aria-pressed={naming} onClick={() => setNaming((v) => !v)}>
+              Spalten benennen
+            </Button>
+          )}
           <Input
             ref={searchRef}
             type="search"
@@ -216,6 +228,9 @@ export default function BoardPage() {
             Filter löschen
           </button>
         </p>
+      )}
+      {naming && projectId && labels.data && (
+        <ColumnNamesForm projectId={projectId} columns={labels.data} onDone={() => setNaming(false)} />
       )}
       {readOnly && <p className="rounded-lg bg-muted p-2 text-sm">In diesem Projekt siehst du das Board nur lesend (deine Rolle hier darf keine Karten verschieben).</p>}
       {!readOnly && !dragging && (
