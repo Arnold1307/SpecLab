@@ -4,6 +4,7 @@ import { usePersona } from '@/app/personaContext';
 import { COMMAND_ITEMS, filterCommands, type CommandItem } from '@/app/commandItems';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { readRecentItems } from '@/app/recentItems';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -60,7 +61,14 @@ export function CommandPalette() {
     // close() only uses state setters and a ref, so capturing it per `open` value is safe.
   }, [open, navigate]);
 
-  const items = filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query);
+  // Zuletzt geöffnete Tickets stehen vor den Seiten, solange nichts gesucht wird.
+  const recent: CommandItem[] = open
+    ? readRecentItems().map((r) => ({ label: `${r.key} · ${r.title}`, to: `/items/${r.key}`, keywords: r.key }))
+    : [];
+  const items = [
+    ...filterCommands(recent, query),
+    ...filterCommands(COMMAND_ITEMS.filter((item) => !item.adminOnly || admin), query),
+  ];
 
   function choose(item: CommandItem) {
     close();
