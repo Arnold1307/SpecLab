@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { rememberItem } from '@/app/recentItems';
 import { useWorkItem } from '@/api/hooks';
 import type { WorkItemView } from '@/api/types';
 import { StagePath } from '@/shared/StagePath';
@@ -20,6 +22,11 @@ export default function WorkItemLayout() {
   const { key = '' } = useParams();
   const { admin, auditor } = usePersona();
   const { data: item, error } = useWorkItem(key);
+  const itemKey = item?.key;
+  const itemTitle = item?.title;
+  useEffect(() => {
+    if (itemKey && itemTitle) rememberItem({ key: itemKey, title: itemTitle });
+  }, [itemKey, itemTitle]);
   if (error) return <ErrorNote error={error as never} />;
   if (!item) return null;
 

@@ -134,3 +134,14 @@ describe('Einzeltaste C', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/');
   });
 });
+
+describe('Zuletzt geöffnet', () => {
+  it('zeigt zuletzt geöffnete Tickets vor den Seiten', () => {
+    window.localStorage.setItem('speclab.recentItems', JSON.stringify([{ key: 'PROJ-9', title: 'Exportfehler' }]));
+    renderPalette();
+    act(() => openWithShortcut());
+    const list = screen.getByRole('listbox', { name: 'Befehle' });
+    expect(within(list).getAllByRole('option')[0]).toHaveTextContent('PROJ-9 · Exportfehler');
+    window.localStorage.clear();
+  });
+});
