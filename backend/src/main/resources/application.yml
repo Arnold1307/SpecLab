@@ -104,6 +104,11 @@ management:
     tags:
       application: ${spring.application.name}
   tracing:
+    # Trace-Export nur mit Collector: standardmäßig aus, sonst meldet der Exporter alle paar Sekunden Verbindungsfehler.
+    # Aktivieren mit SPECLAB_OTLP_TRACES_ENABLED=true und OTEL_EXPORTER_OTLP_ENDPOINT.
+    export:
+      otlp:
+        enabled: ${SPECLAB_OTLP_TRACES_ENABLED:false}
     sampling:
       probability: ${SDLC_TRACE_SAMPLING:1.0}
     baggage:

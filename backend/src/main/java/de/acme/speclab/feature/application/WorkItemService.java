@@ -4,6 +4,7 @@ import de.acme.speclab.feature.*;
 import de.acme.speclab.feature.domain.StageTransition;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.StageTransitionRepository;
+import de.acme.speclab.feature.infrastructure.TriageItemRepository;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
@@ -18,6 +19,7 @@ import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -28,9 +30,17 @@ public class WorkItemService implements WorkItems {
     private final StageTransitionRepository transitions;
     private final TicketSystem tickets;
     private final ApplicationEventPublisher events;
+    private final TriageItemRepository triage;
 
-    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets, ApplicationEventPublisher events) {
-        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events;
+    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets,
+                           ApplicationEventPublisher events, TriageItemRepository triage) {
+        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events; this.triage = triage;
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Set<UUID> triageOpenIds() {
+        return triage.findByState("OPEN").stream().map(de.acme.speclab.feature.domain.TriageItem::getWorkItemId)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     public WorkItemView createFromTicket(String ticketKey, PersonaView who) {

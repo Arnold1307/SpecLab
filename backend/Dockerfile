@@ -19,8 +19,10 @@ WORKDIR /app
 RUN addgroup -g 10001 -S appgroup && \
     adduser -u 10001 -S appuser -G appgroup
 
-# Install wget for Actuator healthcheck
-RUN apk add --no-cache wget
+# Alle OS-Pakete auf den aktuellen Stand bringen (behebt Trivy-Funde in busybox/ssl_client und openssl),
+# danach wget für den Actuator-Healthcheck installieren
+RUN apk upgrade --no-cache && \
+    apk add --no-cache wget
 
 COPY --from=build --chown=appuser:appgroup /app/target/speclab-0.1.1.jar app.jar
 

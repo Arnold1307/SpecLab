@@ -1,4 +1,4 @@
-import { formatTimeInStage } from './formatTimeInStage';
+import { formatTimeInStage, secondsSince } from './formatTimeInStage';
 import { Link } from 'react-router';
 import { AlertCircle, CheckCircle2, Clock, UserCheck } from 'lucide-react';
 import type { BoardCardView } from '@/api/workflowTypes';
@@ -11,18 +11,17 @@ export type WorkflowBoardCardProps = {
 
 export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardProps) {
   const isGated = card.requiredApprovals > 0;
+  const gateMet = isGated && card.approvedCount >= card.requiredApprovals;
 
   return (
     <article
-      data-testid={`board-card-${card.ticketKey}`}
+      data-testid={`board-card-${card.key}`}
       className="group relative flex flex-col justify-between rounded-lg border border-border bg-card p-3.5 shadow-xs transition-all hover:border-primary/50 hover:shadow-sm"
     >
       <div>
         {/* Top meta row */}
         <div className="flex items-center justify-between gap-1 text-xs">
-          <span className="font-mono font-semibold text-primary">
-            {card.ticketKey}
-          </span>
+          <span className="font-mono font-semibold text-primary">{card.key}</span>
           <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground uppercase">
             {card.priority}
           </span>
@@ -30,7 +29,7 @@ export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardPro
 
         {/* Title */}
         <h3 className="mt-1.5 font-medium text-sm text-foreground line-clamp-2">
-          <Link to={`/items/${card.ticketKey}`} className="hover:underline">
+          <Link to={`/items/${card.key}`} className="hover:underline">
             {card.title}
           </Link>
         </h3>
@@ -45,21 +44,15 @@ export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardPro
               Pausiert
             </span>
           )}
-          {card.isOverdue && (
-            <span className="inline-flex items-center gap-1 rounded bg-warning-bg px-1.5 py-0.5 text-[11px] font-medium text-warning">
-              <Clock className="size-3" aria-hidden />
-              Überfällig
-            </span>
-          )}
-          {card.gateMet && (
+          {gateMet && (
             <span className="inline-flex items-center gap-1 rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-medium text-success">
               <CheckCircle2 className="size-3" aria-hidden />
               Gate erfüllt
             </span>
           )}
-          {isGated && !card.gateMet && !card.paused && (
+          {isGated && !gateMet && !card.paused && (
             <span className="text-muted-foreground text-[11px]">
-              {card.currentApprovals}/{card.requiredApprovals} Freigaben
+              {card.approvedCount}/{card.requiredApprovals} Freigaben
             </span>
           )}
         </div>
@@ -68,7 +61,7 @@ export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardPro
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1">
             <Clock className="size-3" aria-hidden />
-            {formatTimeInStage(card.timeInStageSeconds)}
+            {formatTimeInStage(secondsSince(card.stageEnteredAt))}
           </span>
 
           {isGated && onOpenApproval && (
@@ -80,7 +73,7 @@ export function WorkflowBoardCard({ card, onOpenApproval }: WorkflowBoardCardPro
               className="h-6 gap-1 px-2 text-[11px]"
             >
               <UserCheck className="size-3" aria-hidden />
-              Entscheiden
+              {card.awaitingUser ? 'Du bist dran' : 'Entscheiden'}
             </Button>
           )}
         </div>

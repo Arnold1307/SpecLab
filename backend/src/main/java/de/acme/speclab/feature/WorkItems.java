@@ -1,6 +1,7 @@
 package de.acme.speclab.feature;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public interface WorkItems {
@@ -13,4 +14,6 @@ public interface WorkItems {
     List<WorkItemView> findByProjectId(UUID projectId);
     List<TransitionView> transitions(UUID workItemId);
     void updateStageHint(UUID workItemId, String hint);
+    /** Tickets, die gerade im Posteingang (Triage) liegen. Das Team-Board blendet sie aus. */
+    Set<UUID> triageOpenIds();
 }

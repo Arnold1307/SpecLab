@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from './client';
+import { getScoped } from './scopedQueries';
 import type * as T from './types';
 
 // ---- Übersicht ----
-export const useMyDay = () => useQuery({ queryKey: ['my-day'], queryFn: () => unwrap<T.MyDayView>(api.GET('/api/my-day')) });
-export const useBoard = (filter: string) =>
-  useQuery({ queryKey: ['board', filter], queryFn: () => unwrap<T.BoardView>(api.GET('/api/board', { params: { query: { filter } } })) });
+// Projektbezogene Abfragen: die Projekt-ID steht im Schlüssel, damit ein Projektwechsel nicht alte Daten zeigt.
+export const useMyDay = (projectId?: string) =>
+  useQuery({ queryKey: ['my-day', 'project', projectId ?? 'all'],
+    queryFn: () => getScoped<T.MyDayView>('/api/my-day', { projectId }) });
+export const useBoard = (filter: string, projectId?: string) =>
+  useQuery({ queryKey: ['board', 'project', projectId ?? 'all', filter],
+    queryFn: () => getScoped<T.BoardView>('/api/board', { filter, projectId }) });
 export const useTimeline = (key: string) =>
   useQuery({ queryKey: ['timeline', key], queryFn: () => unwrap<T.TimelineEntry[]>(api.GET('/api/work-items/{key}/timeline', { params: { path: { key } } })) });
 
@@ -16,6 +21,9 @@ export const useOpenTickets = (f: TicketFilter) =>
 export const useTicket = (key: string | undefined) =>
   useQuery({ queryKey: ['ticket', key], enabled: !!key,
     queryFn: () => unwrap<T.TicketDetail>(api.GET('/api/tickets/{key}', { params: { path: { key: key! } } })) });
+export const useWorkItems = (projectId?: string) =>
+  useQuery({ queryKey: ['work-items', 'project', projectId ?? 'all'],
+    queryFn: () => getScoped<T.WorkItemView[]>('/api/work-items', { projectId }) });
 export const useWorkItem = (key: string | undefined) =>
   useQuery({ queryKey: ['work-item', key], enabled: !!key,
     queryFn: () => unwrap<T.WorkItemView>(api.GET('/api/work-items/{key}', { params: { path: { key: key! } } })) });

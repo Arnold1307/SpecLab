@@ -38,8 +38,7 @@ public class BoardService {
         this.responsibility = responsibility;
     }
 
-    public BoardView board(String filter) {
-        List<WorkItemView> all = items.all();
+    public BoardView board(String filter, List<WorkItemView> all) {
         List<WorkItemView> shown = all.stream().filter(w -> switch (filter == null ? "ALL" : filter) {
             case "FEATURES" -> w.type().equals("FEATURE");
             case "INCIDENTS" -> w.type().equals("INCIDENT");

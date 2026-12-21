@@ -14,6 +14,8 @@ vi.mock('@/app/personaContext', () => ({
 
 vi.mock('@/app/projectContext', () => ({
   useProjectOptional: () => ({ activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' } }),
+  useActiveProjectId: () => 'proj-1',
+  useActiveProjectRoles: () => ['DEV'],
 }));
 
 vi.mock('@/features/ai/ModelSelector', () => ({ ModelSelector: () => null }));
