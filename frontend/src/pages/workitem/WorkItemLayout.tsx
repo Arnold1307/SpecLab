@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SubIssuesPanel } from '@/features/subissues/SubIssuesPanel';
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { rememberItem } from '@/app/recentItems';
 import { useWorkItem } from '@/api/hooks';
@@ -49,6 +50,7 @@ export default function WorkItemLayout() {
         </div>
         <StagePath stage={item.stage} />
       </header>
+      <SubIssuesPanel itemKey={item.key} />
       <nav aria-label="Bereiche des Features" className="flex gap-1 border-b border-border">
         {TABS.filter(t => t.to !== 'compliance' || admin || auditor).map((t) => (
           <NavLink
