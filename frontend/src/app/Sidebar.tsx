@@ -1,3 +1,4 @@
+import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { NavLink } from 'react-router';
 import { Home, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2, Search } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -48,6 +49,9 @@ export function Sidebar({ approvals, onNavigate }: { approvals: number; onNaviga
       {admin && <NavItem to="/admin/webhooks" label="Webhooks" icon={Rocket} onNavigate={onNavigate} />}
       {admin && <NavItem to="/admin/settings" label="Einstellungen" icon={Settings2} onNavigate={onNavigate} />}
       {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} onNavigate={onNavigate} />}
+      <div className="mt-auto border-t border-border pt-3">
+        <ProjectSwitcher />
+      </div>
     </nav>
   );
 }

@@ -9,6 +9,7 @@ import { TemplateSelector } from '@/features/workflow/TemplateSelector';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorNote } from '@/shared/ErrorNote';
+import { useActiveProjectId } from '@/app/projectContext';
 
 export default function WorkflowBoardPage() {
   const [filter, setFilter] = useState<'ALL' | 'AWAITING_ME' | 'BLOCKED'>('ALL');
@@ -16,7 +17,8 @@ export default function WorkflowBoardPage() {
   const [selectedCardForApproval, setSelectedCardForApproval] = useState<BoardCardView | null>(null);
 
   const qc = useQueryClient();
-  const { data, isLoading, isFetching, error, refetch } = useWorkflowBoard(filter);
+  const projectId = useActiveProjectId();
+  const { data, isLoading, isFetching, error, refetch } = useWorkflowBoard(filter, projectId);
 
   const handleOpenApproval = (card: BoardCardView) => {
     setSelectedCardForApproval(card);
@@ -163,14 +165,14 @@ export default function WorkflowBoardPage() {
       >
         {columns.map((col) => (
           <section
-            key={col.stageId}
-            aria-label={`Phase: ${col.stageName}`}
-            data-testid={`column-${col.stageId}`}
+            key={col.stage}
+            aria-label={`Phase: ${col.label}`}
+            data-testid={`column-${col.stage}`}
             className="flex min-w-[280px] w-72 shrink-0 flex-col gap-2 rounded-xl border border-border/80 bg-muted/40 p-3"
           >
             {/* Column Header */}
             <header className="flex items-center justify-between px-1 pb-1 border-b border-border/60">
-              <h2 className="font-semibold text-sm truncate">{col.stageName}</h2>
+              <h2 className="font-semibold text-sm truncate">{col.label}</h2>
               <span className="rounded-full bg-background px-2 py-0.5 text-xs font-semibold text-muted-foreground border border-border">
                 {col.cards.length}
               </span>
@@ -180,7 +182,7 @@ export default function WorkflowBoardPage() {
             <div className="flex flex-col gap-2.5 min-h-[120px]">
               {col.cards.map((card) => (
                 <WorkflowBoardCard
-                  key={card.instanceId || card.ticketKey}
+                  key={card.workflowInstanceId}
                   card={card}
                   onOpenApproval={handleOpenApproval}
                 />
@@ -206,7 +208,7 @@ export default function WorkflowBoardPage() {
       {selectedCardForApproval && (
         <ApprovalModal
           open={Boolean(selectedCardForApproval)}
-          featureId={selectedCardForApproval.ticketKey}
+          featureId={selectedCardForApproval.key}
           featureTitle={selectedCardForApproval.title}
           currentStageName={selectedCardForApproval.currentStage}
           onClose={() => setSelectedCardForApproval(null)}

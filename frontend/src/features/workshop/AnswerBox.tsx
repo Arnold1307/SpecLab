@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
 const MAX = 2000;
 
+/**
+ * Eingabe unten im Chat (Composer): Antwortvorschläge als Chips, KI-Empfehlung,
+ * freies Textfeld. Enter sendet, Shift+Enter macht eine neue Zeile.
+ */
 export function AnswerBox({
   choices,
   disabled,
@@ -18,17 +23,35 @@ export function AnswerBox({
 }) {
   const [text, setText] = useState('');
   const tooLong = text.length > MAX;
+  const canSend = !disabled && text.trim().length > 0 && !tooLong;
+
+  function send() {
+    if (!canSend) return;
+    onAnswer(text.trim());
+    setText('');
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // Während IME-Eingabe (z. B. Japanisch) nicht senden.
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  }
+
   return (
-    <div className="space-y-3">
-      <div role="group" aria-label="Antwortvorschläge" className="flex flex-wrap gap-2">
-        {choices.map((c) => (
-          <Button key={c} variant="outline" disabled={disabled} onClick={() => onAnswer(c)}>
-            {c}
-          </Button>
-        ))}
-      </div>
+    <div className="space-y-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
+      {(choices.length > 0 || recommendation) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {choices.map((c) => (
+            <Button key={c} variant="outline" size="sm" className="rounded-full" disabled={disabled} onClick={() => onAnswer(c)}>
+              {c}
+            </Button>
+          ))}
+        </div>
+      )}
       {recommendation && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted p-2 text-sm">
           <span>
             <span className="font-semibold">KI-Empfehlung:</span> {recommendation}
           </span>
@@ -37,32 +60,29 @@ export function AnswerBox({
           </Button>
         </div>
       )}
-      <div>
-        <Label htmlFor="own">Eigene Antwort</Label>
-        <Textarea
-          id="own"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={disabled}
-          aria-invalid={tooLong}
-          aria-describedby="own-count"
-          rows={2}
-        />
-        <div className="mt-1 flex items-center justify-between">
-          <span id="own-count" className={`text-xs ${tooLong ? 'text-danger' : 'text-muted-foreground'}`}>
-            {text.length} / {MAX}
-          </span>
-          <Button
-            size="sm"
-            disabled={disabled || !text.trim() || tooLong}
-            onClick={() => {
-              onAnswer(text.trim());
-              setText('');
-            }}
-          >
-            Antwort senden
-          </Button>
-        </div>
+      <Label htmlFor="own" className="sr-only">
+        Eigene Antwort
+      </Label>
+      <Textarea
+        id="own"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+        disabled={disabled}
+        aria-invalid={tooLong}
+        aria-describedby="own-count"
+        placeholder="Antwort schreiben … (Enter sendet, Shift+Enter neue Zeile)"
+        rows={2}
+        className="min-h-12 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span id="own-count" className={`text-xs ${tooLong ? 'text-danger' : 'text-muted-foreground'}`}>
+          {text.length} / {MAX}
+        </span>
+        <Button size="sm" className="rounded-full" disabled={!canSend} onClick={send}>
+          <ArrowUp className="mr-1 size-4" aria-hidden />
+          Antwort senden
+        </Button>
       </div>
     </div>
   );

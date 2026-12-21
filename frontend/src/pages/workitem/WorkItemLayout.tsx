@@ -26,8 +26,18 @@ export default function WorkItemLayout() {
   return (
     <div className="space-y-4">
       <header className="space-y-2">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-sm text-muted-foreground">{item.key} · JIRA: {item.ticketStatus}</span>
+        <div className="space-y-1">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-mono">{item.key}</span>
+            {item.ticketStatus && (
+              <span
+                className="rounded border border-border px-1.5 py-0.5 text-xs"
+                title="Status des Tickets im Jira-System"
+              >
+                Jira: {item.ticketStatus}
+              </span>
+            )}
+          </p>
           <h1 className="text-2xl font-semibold">{item.title}</h1>
         </div>
         <StagePath stage={item.stage} />

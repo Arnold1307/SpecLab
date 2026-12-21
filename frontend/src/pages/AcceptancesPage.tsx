@@ -1,4 +1,5 @@
 import { ErrorNote } from '@/shared/ErrorNote';
+import { useActiveProjectId } from '@/app/projectContext';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -170,7 +171,8 @@ function FeatureAcceptanceDetail({
 }
 
 export default function AcceptancesPage() {
-  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError, refetch: refetchBoard } = useBoard('ALL');
+  const boardProjectId = useActiveProjectId();
+  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError, refetch: refetchBoard } = useBoard('ALL', boardProjectId);
   const { data: inbox = [] } = useInbox();
   const [selectedKey, setSelectedKey] = useState<string>('');
 
