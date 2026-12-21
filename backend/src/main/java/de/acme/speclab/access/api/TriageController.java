@@ -51,7 +51,7 @@ class TriageController {
     @GetMapping
     List<TriageCard> open(@RequestParam(required = false) UUID projectId) {
         Set<UUID> open = items.triageOpenIds();
-        return access.visibleItems(projectId).stream()
+        return access.visibleIncludingTriage(projectId).stream()
                 .filter(w -> open.contains(w.id()))
                 .sorted(java.util.Comparator.comparing(WorkItemView::createdAt).reversed())
                 .map(TriageController::card)

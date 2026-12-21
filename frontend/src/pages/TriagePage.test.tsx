@@ -76,3 +76,20 @@ test('leerer Posteingang zeigt einen Einstieg', () => {
   renderPage();
   expect(screen.getByText('Der Posteingang ist leer')).toBeInTheDocument();
 });
+
+test('J wählt das nächste Ticket, 1 nimmt das gewählte an', async () => {
+  state.data = [card, { ...card, key: 'PROJ-9', title: 'Zweites' }];
+  renderPage();
+  await userEvent.keyboard('j');
+  expect(screen.getByTestId('triage-card-PROJ-9')).toHaveAttribute('data-selected', 'true');
+  await userEvent.keyboard('1');
+  expect(state.accept).toHaveBeenCalledWith('PROJ-9');
+});
+
+test('3 öffnet das Duplikat-Formular, Escape schließt es', async () => {
+  renderPage();
+  await userEvent.keyboard('3');
+  expect(screen.getByLabelText(/Schlüssel des Originals/)).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByLabelText(/Schlüssel des Originals/)).not.toBeInTheDocument();
+});

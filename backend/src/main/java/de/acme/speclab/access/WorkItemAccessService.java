@@ -81,6 +81,13 @@ public class WorkItemAccessService implements WorkItemAccess {
      * in denen sie Mitglied ist. Ein API-Token sieht nur sein Projekt.
      */
     public List<WorkItemView> visibleItems(UUID projectId) {
+        // Tickets im Posteingang gehören noch nicht ins Team: Board, Mein Tag, Posteingang und Workflow-Board lassen sie aus.
+        Set<UUID> triaged = items.triageOpenIds();
+        return visibleIncludingTriage(projectId).stream().filter(w -> !triaged.contains(w.id())).toList();
+    }
+
+    /** Wie visibleItems, aber mit den Tickets im Posteingang. Nur der Posteingang selbst braucht sie. */
+    public List<WorkItemView> visibleIncludingTriage(UUID projectId) {
         Authentication auth = authentication();
         if (auth.getPrincipal() instanceof PersonaPrincipal principal && principal.apiToken()) {
             return items.findByProjectId(principal.tokenProjectId()).stream()
