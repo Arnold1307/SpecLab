@@ -1,15 +1,14 @@
 # Stage 1: Build & Dependencies
-FROM eclipse-temurin:25-jdk-alpine AS build
+FROM maven:3.9-eclipse-temurin-25-alpine AS build
 WORKDIR /app
 
-# Cache maven wrapper & pom dependencies
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN ./mvnw -q -DskipContractTests dependency:go-offline -B
+# Cache pom dependencies without downloading Maven Wrapper from Maven Central (avoids HTTP 429)
+COPY pom.xml ./
+RUN mvn -q -DskipContractTests dependency:go-offline -B
 
 # Copy source and build artifact
 COPY src/ ./src/
-RUN ./mvnw -q -DskipContractTests -Dmaven.test.skip=true package -B
+RUN mvn -q -DskipContractTests -Dmaven.test.skip=true package -B
 
 # Stage 2: Runtime
 FROM eclipse-temurin:25-jre-alpine
