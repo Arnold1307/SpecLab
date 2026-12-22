@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 
 ## [Unreleased]
 
+### Security
+- Session- und XSRF-Cookie tragen `Secure` (Schalter `SPECLAB_SECURE_COOKIES`, Standard an; lokales http ohne TLS nur mit `false`).
+- Kein Standardpasswort mehr für die Datenbank: ohne `SPECLAB_DB_PASSWORD` startet die Anwendung nicht.
+
 ### Added
 - Posteingang (Triage) mit Annehmen, Ablehnen (Grund Pflicht) und Duplikat-Markierung; Tastatur J/K sowie 1/2/3 auf der Seite. Offene Tickets erscheinen nicht auf Board, Mein Tag und Workflow-Board. Migration `V34`, API `/api/triage`, Commits `fc34806`, `0857bef`, `99bff8c`.
 - Zyklen (Iterationen) mit Planung, Start, Abschluss und Übernahme offener Tickets in den nächsten geplanten Zyklus. Fortschritt: fertig zählt voll, in Umsetzung 25 %. Migration `V35`, API `/api/cycles`, Commits `efcb9ed`, `ec6ff17`.
