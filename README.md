@@ -77,10 +77,10 @@ Fuer einen lokalen Backend-Start (ohne API-Schluessel, mit eigener Datenbank):
 
 ```bash
 cd backend
-SPRING_PROFILES_ACTIVE=golden-path ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=golden-path SPECLAB_DEMO_SEED=true ./mvnw spring-boot:run
 ```
 
-In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` setzen
+In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` und `$env:SPECLAB_DEMO_SEED = 'true'` setzen
 und `.\mvnw.cmd spring-boot:run` ausfuehren. Auf einer frischen Datenbank die
 Demo-Tickets und Work Items anlegen:
 

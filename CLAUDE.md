@@ -211,7 +211,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ## Configuration
 
-- **Environment**: compose requires `SPECLAB_DB_USER` and `SPECLAB_DB_PASSWORD` (from `.env`, template in `.env.example`); `application.yml` reads the same variables with `speclab` defaults that only apply outside Compose
+- **Environment**: compose requires `SPECLAB_DB_USER` and `SPECLAB_DB_PASSWORD` (from `.env`, template in `.env.example`); `application.yml` reads the same variables; the user and database name default to `speclab`, the password has no default (startup fails without `SPECLAB_DB_PASSWORD`)
 - **Backend config**: `backend/src/main/resources/application.yml`
 - **Profiles**: no profile is used. Schema only, Claude required, `flyway.clean` disabled
 - **Built-in workflow templates**: `backend/src/main/resources/workflows/*.json`

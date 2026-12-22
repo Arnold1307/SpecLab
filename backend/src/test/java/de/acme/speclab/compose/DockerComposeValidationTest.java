@@ -102,7 +102,8 @@ class DockerComposeValidationTest {
         String yml = Files.readString(ROOT.resolve("backend/src/main/resources/application.yml"));
         assertThat(yml)
             .contains("username: ${SPECLAB_DB_USER:speclab}")
-            .contains("password: ${SPECLAB_DB_PASSWORD:speclab}");
+            .contains("password: ${SPECLAB_DB_PASSWORD}")
+            .doesNotContain("SPECLAB_DB_PASSWORD:speclab");
     }
 
     @Test

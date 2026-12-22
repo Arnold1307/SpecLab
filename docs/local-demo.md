@@ -4,10 +4,12 @@ Spezifikations-, Architektur- und Entwicklungsregeln: [Engineering-Leitfaden](en
 
 Der Golden-Path-Seed erstellt den Demo-Nutzer `tom` nur mit dem Spring-Profil
 `golden-path`; ohne Passwort-Override gilt `golden-path-demo`. Die Standard-
-Compose-Konfiguration aktiviert dieses Profil nicht. Fuer einen lokalen Backend-
-Start setze `SPRING_PROFILES_ACTIVE=golden-path` und starte `./mvnw
+Compose-Konfiguration aktiviert dieses Profil nicht. Der Seed laeuft nur, wenn
+zusaetzlich `SPECLAB_DEMO_SEED=true` gesetzt ist (Standard: aus), damit Demo-Konten
+im Live-Betrieb nicht entstehen. Fuer einen lokalen Backend-
+Start setze `SPRING_PROFILES_ACTIVE=golden-path` und `SPECLAB_DEMO_SEED=true` und starte `./mvnw
 spring-boot:run` aus `backend/` (PowerShell: `$env:SPRING_PROFILES_ACTIVE =
-'golden-path'; .\mvnw.cmd spring-boot:run`). Das Konto gehoert zur Rolle `Dev`;
+'golden-path'; $env:SPECLAB_DEMO_SEED = 'true'; .\mvnw.cmd spring-boot:run`). Das Konto gehoert zur Rolle `Dev`;
 nutze es nur mit einer isolierten lokalen Demo-Datenbank.
 
 Das Screenshot-Ticket `Demo: Passwortwechsel vereinfachen` wurde manuell in der
