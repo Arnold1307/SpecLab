@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`. Der `sdlc-event/v1`-Umschlag und die vorläufigen Lodestar-Payload-Schemas werden in SpecLab- und Lodestar-CI anhand versionierter Snapshots geprüft.
+**Stand 22.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
 
 ## Funktionen
 
@@ -18,7 +18,7 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 
 ## Technik
 
-Spring Boot 4.2.0 / Java 25, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx als einzigem öffentlichen Eingang · GitHub Actions
+Spring Boot 4.2.1 / Java 25, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx (und optional Caddy Auto-TLS in `compose.prod.yml`) · GitHub Actions
 
 ## Start
 
@@ -104,7 +104,7 @@ Diese Zugangsdaten nicht ausserhalb der isolierten lokalen Demo verwenden.
 cd frontend && npm run lint && npm test && npm run build
 ```
 
-Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert unter `backend/libs/maven-repo`, sodass lokale Builds und CI ohne Zugang zum privaten Quell-Repo laufen (`backend/libs/README.md`).
+Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert unter `backend/libs/maven-repo`, sodass lokale Builds und CI auch offline reproduzierbar laufen (`backend/libs/README.md`).
 
 ## Dokumentation
 
