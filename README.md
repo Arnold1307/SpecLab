@@ -45,7 +45,7 @@ synthetische Demo und wird nicht automatisch aktiviert.
 ANTHROPIC_API_KEY=sk-... docker compose up -d --build   # http://localhost:8081
 ```
 
-Betriebsarten, Umgebungsvariablen, Backups und Health-Probes: [`docs/08-operations.md`](docs/08-operations.md).
+Betriebsarten, Umgebungsvariablen, Backups und Health-Probes: [`docs/08-operations.md`](docs/08-operations.md). Produktions-Deployment mit automatischem HTTPS (Caddy): [`docs/production-deploy.md`](docs/production-deploy.md).
 
 ## Anmeldung
 
