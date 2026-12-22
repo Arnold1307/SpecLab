@@ -45,6 +45,7 @@ async function fixtures(page: Page, roles: string[]) {
     else if (path === '/api/projects') body = [];
     else if (path === `/api/projects/${PROJECT}`) body = { id: PROJECT, key: 'SPEC', name: 'Spec', myRoles: roles };
     else if (path === '/api/my-day') body = { tasks: [] };
+    else if (path.startsWith('/api/sub-issues/')) body = { parent: null, children: [], total: 0, done: 0 };
     else if (path === '/api/integrations/jira/status') body = { enabled: false };
     else if (path === '/api/work-items/PROJ-347') body = item;
     else if (path === '/api/work-items/PROJ-347/spec') body = approvedSpec;

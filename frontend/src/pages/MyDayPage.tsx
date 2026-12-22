@@ -1,13 +1,13 @@
 import { Link } from 'react-router';
 import { useActiveProjectId } from '@/app/projectContext';
-import { CheckCircle2, MessagesSquare, FlaskConical, Wrench, Eye } from 'lucide-react';
+import { CheckCircle2, Inbox, MessagesSquare, FlaskConical, Wrench, Eye } from 'lucide-react';
 import { useMyDay } from '@/api/hooks';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/shared/EmptyState';
 import { ErrorNote } from '@/shared/ErrorNote';
 
-const ICON = { APPROVE: CheckCircle2, CONTINUE_WORKSHOP: MessagesSquare, ACCEPT: FlaskConical, IMPLEMENT: Wrench, WATCH: Eye } as const;
+const ICON = { TRIAGE: Inbox, APPROVE: CheckCircle2, CONTINUE_WORKSHOP: MessagesSquare, ACCEPT: FlaskConical, IMPLEMENT: Wrench, WATCH: Eye } as const;
 
 function greeting() {
   const h = new Date().getHours();

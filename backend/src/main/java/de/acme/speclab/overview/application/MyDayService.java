@@ -30,8 +30,13 @@ public class MyDayService {
     }
 
     /** all: Features des Projekts; roles: Rollen der Person in genau diesem Projekt. */
-    public MyDayView forPersona(PersonaView p, List<WorkItemView> all, java.util.Set<Role> roles) {
+    public MyDayView forPersona(PersonaView p, List<WorkItemView> all, java.util.Set<Role> roles, List<WorkItemView> triage) {
         List<MyTask> tasks = new ArrayList<>();
+        if (roles.contains(Role.RE) || roles.contains(Role.PO)) {
+            for (WorkItemView w : triage) {
+                tasks.add(new MyTask("TRIAGE", w.key(), w.title(), "Im Posteingang · annehmen, ablehnen oder zusammenführen", "/posteingang"));
+            }
+        }
         for (WorkItemView w : all) {
             switch (w.stage()) {
                 case DRAFT -> {
@@ -75,6 +80,6 @@ public class MyDayService {
     }
 
     private static int order(String kind) {
-        return List.of("APPROVE", "CONTINUE_WORKSHOP", "ACCEPT", "IMPLEMENT", "WATCH").indexOf(kind);
+        return List.of("TRIAGE", "APPROVE", "CONTINUE_WORKSHOP", "ACCEPT", "IMPLEMENT", "WATCH").indexOf(kind);
     }
 }
