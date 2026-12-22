@@ -33,6 +33,9 @@ server:
         same-site: lax
         secure: ${SPECLAB_SECURE_COOKIES:true}   # nur über HTTPS; false nur für lokales http ohne TLS
 speclab:
+  demo:
+    # Demo-Konten (Golden Path) nur mit Profil golden-path UND true. Standard aus.
+    seed: ${SPECLAB_DEMO_SEED:false}
   handoff:
     actor-url: ${SPECLAB_HANDOFF_ACTOR_URL:http://localhost:8082}
     team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
