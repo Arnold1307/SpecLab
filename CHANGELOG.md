@@ -7,8 +7,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ### Security
 - Session- und XSRF-Cookie tragen `Secure` (Schalter `SPECLAB_SECURE_COOKIES`, Standard an; lokales http ohne TLS nur mit `false`).
 - Kein Standardpasswort mehr für die Datenbank: ohne `SPECLAB_DB_PASSWORD` startet die Anwendung nicht.
+- Demo-Konten (`golden-path-demo`) werden nur noch bei explizitem `SPECLAB_DEMO_SEED=true` angelegt (Standard aus, Commit `59aeb6d`).
+- `Strict-Transport-Security` (HSTS) in `frontend/nginx.conf` ergänzt (`642673e`) und `SECURITY.md` mit privatem GitHub-Meldeweg angelegt (`c21c47b`).
 
 ### Added
+- Produktions-Overlay `compose.prod.yml`, `Caddyfile.prod` (automatisches Let's-Encrypt-TLS + HSTS + Edge-Block für `/actuator/*` und Swagger), `scripts/backup.sh` und Runbook `docs/production-deploy.md` (`32f2c59`).
+- MIT-`LICENSE` ergänzt (`92933f1`); PR #37 (`21e80bf`) in `main` gemergt.
 - Posteingang (Triage) mit Annehmen, Ablehnen (Grund Pflicht) und Duplikat-Markierung; Tastatur J/K sowie 1/2/3 auf der Seite. Offene Tickets erscheinen nicht auf Board, Mein Tag und Workflow-Board. Migration `V34`, API `/api/triage`, Commits `fc34806`, `0857bef`, `99bff8c`.
 - Zyklen (Iterationen) mit Planung, Start, Abschluss und Übernahme offener Tickets in den nächsten geplanten Zyklus. Fortschritt: fertig zählt voll, in Umsetzung 25 %. Migration `V35`, API `/api/cycles`, Commits `efcb9ed`, `ec6ff17`.
 - Teilaufgaben (Sub-Issues) im selben Projekt, Panel auf der Ticket-Seite. Teilaufgaben nur im selben Projekt; die Zyklus-Zuordnung wird geprüft (409 bei Konflikt). Migration `V36`, API `/api/sub-issues`, Commits `f665509`, `8c14781`.
