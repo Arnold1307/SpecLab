@@ -5,6 +5,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ## [Unreleased]
 
 ### Added
+- Posteingang (Triage) mit Annehmen, Ablehnen (Grund Pflicht) und Duplikat-Markierung; Tastatur J/K sowie 1/2/3 auf der Seite. Offene Tickets erscheinen nicht auf Board, Mein Tag und Workflow-Board. Migration `V34`, API `/api/triage`, Commits `fc34806`, `0857bef`, `99bff8c`.
+- Zyklen (Iterationen) mit Planung, Start, Abschluss und Übernahme offener Tickets in den nächsten geplanten Zyklus. Fortschritt: fertig zählt voll, in Umsetzung 25 %. Migration `V35`, API `/api/cycles`, Commits `efcb9ed`, `ec6ff17`.
+- Teilaufgaben (Sub-Issues) im selben Projekt, Panel auf der Ticket-Seite. Teilaufgaben nur im selben Projekt; die Zyklus-Zuordnung wird geprüft (409 bei Konflikt). Migration `V36`, API `/api/sub-issues`, Commits `f665509`, `8c14781`.
+- Roadmap-Zeitleiste mit Zyklen-Bändern und Meilensteinen, Fortschritt je Meilenstein (nur fertige Tickets). Migration `V37`, API `/api/roadmap`, Commits `af457ef`, `95ec9fb`.
+- Eigene Spaltennamen je Projekt für das Board (Rollen RE, PO, Projektadmin). Standardnamen bleiben, wenn kein Name gesetzt ist. Migration `V38`, API `/api/stage-labels`, Commits `6c6de3e`, `6bc85bd`.
+- Mein Tag zeigt Posteingangs-Tickets für RE und PO als Aufgabe (Typ `TRIAGE`) mit Link auf den Posteingang. Commit `bd30956`.
+- Frontend: Board-Suche (`?q=`), Listenansicht (`?ansicht=liste`), Sortierung, Taste `/` für die Suche, Taste `C` für ein neues Feature, zuletzt geöffnete Einträge in der Befehlspalette (Commits `572097c`, `e1b1389`, `141ffdf`).
 - Transaktionale Outbox `spec_event_outbox` (Migration `V31`), `approved_by` und `self_approved` in `spec.approved`, Health-Indikator `sdlcEvents`, `SenderSchemaContractTest` gegen `sdlc-contracts` 2.2.0 sowie das vendored Maven-Repo `backend/libs/maven-repo` für `de.sdlc:sdlc-contracts:2.2.0` samt `scripts/vendor-contracts.ps1` und `.github/scripts/check-contracts-vendored.sh` (Provenienz: `backend/libs/README.md`, 14. Dezember).
 - Konformitätsprüfungen gegen `de.sdlc:sdlc-contracts:1.0.0`: `FactorySpecContractTest` prüft den generierten Export gegen die kanonischen Schemas und Fixtures (8. November).
 - Stabile Kriterien-IDs: Akzeptanzkriterien erhalten eine persistierte Identität (`scenario_key`, `criterion_number`, Migration `V26__scenario_criterion_identity.sql`). `CriterionIdResolver` vergibt `AK-1`, `AK-2`, … auch über veränderte Versionen (4. November).

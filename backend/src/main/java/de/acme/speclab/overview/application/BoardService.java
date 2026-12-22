@@ -39,12 +39,17 @@ public class BoardService {
     }
 
     public BoardView board(String filter, List<WorkItemView> all) {
+        return board(filter, all, LABELS);
+    }
+
+    /** Board mit den Spaltennamen des Projekts. */
+    public BoardView board(String filter, List<WorkItemView> all, Map<Stage, String> labels) {
         List<WorkItemView> shown = all.stream().filter(w -> switch (filter == null ? "ALL" : filter) {
             case "FEATURES" -> w.type().equals("FEATURE");
             case "INCIDENTS" -> w.type().equals("INCIDENT");
             default -> true;
         }).toList();
-        List<ColumnView> columns = Arrays.stream(BOARD_STAGES).map(s -> new ColumnView(s.name(), LABELS.get(s), s.jiraStatus(),
+        List<ColumnView> columns = Arrays.stream(BOARD_STAGES).map(s -> new ColumnView(s.name(), labels.getOrDefault(s, LABELS.get(s)), s.jiraStatus(),
                 shown.stream().filter(w -> w.stage() == s).sorted(Comparator.comparing(WorkItemView::key)).map(this::card).toList())).toList();
         int incidents = (int) all.stream().filter(w -> w.type().equals("INCIDENT")).count();
         return new BoardView(columns, new Counts(all.size(), all.size() - incidents, incidents), Instant.now().minusSeconds(120));

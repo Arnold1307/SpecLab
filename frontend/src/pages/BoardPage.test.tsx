@@ -4,8 +4,11 @@ import { MemoryRouter } from 'react-router';
 import BoardPage from './BoardPage';
 
 let role = 'RE';
+let roles: string[] = [];
 const board = vi.hoisted(() => ({ override: undefined as Record<string, unknown> | undefined }));
+vi.mock('@/api/stageLabelApi', () => ({ useStageLabels: () => ({ data: undefined }), useRenameStageLabel: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ persona: { id: 'x', name: 'X', role, avatarColor: '#000' } }) }));
+vi.mock('@/app/projectContext', () => ({ useActiveProjectId: () => 'p-1', useActiveProjectRoles: () => roles, useProjectOptional: () => undefined }));
 vi.mock('@/api/hooks', () => ({
   useMoveCard: () => ({ mutateAsync: vi.fn() }),
   useBoard: () => board.override ?? ({
@@ -101,4 +104,12 @@ test('sortiert die Liste nach Schlüssel und "/" springt ins Suchfeld', async ()
   await userEvent.click(document.body);
   fireEvent.keyDown(document.body, { key: '/' });
   expect(screen.getByTestId('board-search')).toHaveFocus();
+});
+
+test('PO darf Spalten benennen, der Schalter erscheint', async () => {
+  board.override = undefined;
+  roles = ['PO'];
+  render(<MemoryRouter><BoardPage /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Spalten benennen' })).toBeInTheDocument();
+  roles = [];
 });

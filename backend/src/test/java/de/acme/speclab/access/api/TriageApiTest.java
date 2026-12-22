@@ -75,6 +75,18 @@ class TriageApiTest {
     }
 
     @Test
+    void mein_tag_zeigt_offene_posteingangstickets_nur_fuer_re_und_po() throws Exception {
+        String key = createIntake();
+        String default_ = "00000000-0000-0000-0000-000000000001";
+        mvc.perform(get("/api/my-day?projectId=" + default_).with(AsPersona.as("lena")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tasks[?(@.key=='" + key + "')].kind").value("TRIAGE"))
+                .andExpect(jsonPath("$.tasks[?(@.key=='" + key + "')].link").value("/posteingang"));
+        mvc.perform(get("/api/my-day?projectId=" + default_).with(AsPersona.as("tom")))
+                .andExpect(jsonPath("$.tasks[?(@.key=='" + key + "')]").isEmpty());
+    }
+
+    @Test
     void entscheidung_ist_nur_einmal_moeglich() throws Exception {
         String key = createIntake();
         mvc.perform(post("/api/triage/" + key + "/accept").with(AsPersona.as("lena"))).andExpect(status().isOk());

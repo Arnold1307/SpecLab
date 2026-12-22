@@ -142,7 +142,7 @@ The backend uses **Spring Modulith** for module-driven architecture. Each module
 - **Flyway migrations** — two locations:
   - `db/migration/` — schema only, runs everywhere: `V1__schema.sql`, `V3__stufe2.sql`, `V4__create_workflow_tables.sql`, `V6__identity.sql` (accounts + Spring Session tables)
   - Test fixtures are not part of the application: `backend/src/test/resources/db/fixtures/` (`V2__seed.sql`, `V5__workflow_seed.sql`, `V29__reviewer_seed.sql`), added to the Flyway locations of the test suite in `backend/pom.xml`
-  - Version numbers are shared across all locations — the next migration is `V34__...` (latest in `db/migration`: `V33__webhooks.sql`; `V29` exists only as a test fixture, so production has no V29)
+  - Version numbers are shared across all locations — the next migration is `V39__...` (latest in `db/migration`: `V38__stage_labels.sql`; `V29` exists only as a test fixture, so production has no V29)
 - **Spring Data JPA** — ORM with `@Entity` models in `domain/` packages
 
 ## AI Integration
@@ -196,7 +196,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ### Modifying database schema
 
-1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V34`)
+1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V39`)
 2. Migrations run automatically on application start
 3. Tests auto-apply migrations via Testcontainers
 
