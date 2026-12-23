@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,22 +10,23 @@ import {
 } from '@/components/ui/dialog';
 import { getPageInfo } from './pageInfo';
 
-/** Zeigt auf jeder Seite ein „i“, das die Seite erklärt (Zweck, Ablauf, Hinweise). */
-export function PageInfoButton() {
+/** Zeigt auf jeder Seite eine Hilfe zu Zweck, Ablauf und wichtigen Hinweisen. */
+export function PageInfoButton({ pathname }: { pathname?: string } = {}) {
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-  const info = getPageInfo(pathname);
+  const location = useLocation();
+  const info = getPageInfo(pathname ?? location.pathname);
 
   return (
     <>
       <Button
         variant="ghost"
-        size="icon-sm"
-        aria-label="Info zu dieser Seite"
-        title="Info zu dieser Seite"
+        size="icon"
+        className="size-11 text-lg font-bold"
+        aria-label="Hilfe zu dieser Seite"
+        title="Hilfe zu dieser Seite"
         onClick={() => setOpen(true)}
       >
-        <Info className="size-4" aria-hidden />
+        <span aria-hidden="true">?</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">

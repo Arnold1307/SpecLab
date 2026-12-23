@@ -356,7 +356,7 @@ function ProjectKnowledge() {
                   <Label htmlFor="kb-kind">Art</Label>
                   <select disabled
                     id="kb-kind"
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     value="TEXT"
                   >
                     <option value="TEXT">Text</option>
@@ -529,7 +529,7 @@ function ProjectKnowledge() {
                   <Label htmlFor="prop-kind">Art</Label>
                   <select
                     id="prop-kind"
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     value={propKind}
                     onChange={(e) => setPropKind(e.target.value as KnowledgeKind)}
                   >

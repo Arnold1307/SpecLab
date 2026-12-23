@@ -285,6 +285,14 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 - **Current state**: Only local implementations (`LocalTicketAdapter`, `LocalRepoAdapter`, `LocalWikiAdapter`) backed by `local_*` tables; a live Jira Cloud adapter switchable by profile is planned (Stufe 3 Phase D)
 - **Dependencies**: Feature (interfaces with external systems)
 
+#### `webhook`
+- **Responsibility**: Outgoing webhooks for domain events (Stufe 4+, Enterprise)
+- **Subscriptions**: `WebhookSubscriptions` (admin API `/api/admin/webhooks`); the secret is generated server-side, encrypted with `SecretCipher` (`SPECLAB_SECRET_KEY`), and shown once at creation
+- **Enqueue**: `WebhookEventListener` listens to the shared events (`WorkItemCreated`, `StageChanged`, `SpecSubmitted`, `SpecApproved`, `SpecReleased`, `ChangesRequested`, `DecisionsChanged`); rows go into `webhook_delivery` in the publisher's transaction
+- **Delivery**: `WebhookRelay` (scheduled, `FOR UPDATE SKIP LOCKED`) sends `POST` with `X-Speclab-Event`, `X-Speclab-Delivery`, `X-Speclab-Signature: t=<unix>,v1=<HMAC-SHA256 of "t.body">`; 2xx delivered, 4xx (except 429) rejected, 429/5xx/connection errors retried with backoff (30 s doubling, max 1 h, 6 attempts)
+- **Security**: https only, no internal addresses (checked on creation and before each send), redirects not followed, timeout 5 s
+- **Dependencies**: Shared (events, `SecretCipher`)
+
 #### `overview`
 - **Responsibility**: Dashboard and aggregate views
 - **Views**:

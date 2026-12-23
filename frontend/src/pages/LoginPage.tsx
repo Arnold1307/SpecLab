@@ -8,6 +8,7 @@ import { usePersona } from '@/app/personaContext';
 import { getSsoStatus } from '@/api/ssoApi';
 import type { SsoProviderView } from '@/api/types';
 import { LogIn } from 'lucide-react';
+import { PageInfoButton } from '@/app/PageInfoButton';
 
 type LoginError = { title: string; detail: string };
 
@@ -66,7 +67,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main id="main" className="flex min-h-screen items-center justify-center bg-background p-6">
+    <main id="main" className="relative flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="fixed top-3 right-3 z-10">
+        <PageInfoButton pathname="/login" />
+      </div>
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-6 shadow-sm">
         <h1 id="login-title" className="text-xl font-semibold">◆ SpecLab – Anmelden</h1>
 
