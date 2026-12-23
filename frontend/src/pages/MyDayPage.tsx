@@ -40,7 +40,15 @@ export default function MyDayPage() {
 
       <section aria-labelledby="todo">
         <h2 id="todo" className="mb-2 text-lg font-semibold">Deine nächsten Schritte</h2>
-        {tasks.length === 0 ? <EmptyState title="Alles erledigt" text="Lege ein neues Feature an oder schau aufs Board." /> : (
+        {tasks.length === 0 ? (
+          <div className="space-y-3">
+            <EmptyState title="Alles erledigt" text="Lege ein neues Feature an oder schau aufs Board." />
+            <div className="flex flex-wrap justify-center gap-4 text-sm">
+              <Link className="underline underline-offset-4" to="/neu/feature">Feature anlegen</Link>
+              <Link className="underline underline-offset-4" to="/board">Board öffnen</Link>
+            </div>
+          </div>
+        ) : (
           <ul className="space-y-2">
             {tasks.map((t) => {
               const Icon = ICON[t.kind as keyof typeof ICON] ?? Eye;

@@ -42,3 +42,10 @@ test('zeigt bei einem Fehler eine Meldung mit Wiederholen statt des Skeletons', 
   await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+
+test('bietet bei leerer Aufgabenliste direkte nächste Schritte', () => {
+  myDay.state = { ...loaded, data: { ...loaded.data, tasks: [] } };
+  render(<MemoryRouter><MyDayPage /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: 'Feature anlegen' })).toHaveAttribute('href', '/neu/feature');
+  expect(screen.getByRole('link', { name: 'Board öffnen' })).toHaveAttribute('href', '/board');
+});

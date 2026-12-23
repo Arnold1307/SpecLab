@@ -8,12 +8,23 @@ async function fixtures(page: Page) {
     if (path === '/api/auth/me') body = { personaId: 'auditor', username: 'auditor', admin: false, auditor: true };
     else if (path === '/api/personas') body = [{ id: 'auditor', name: 'Revision', role: 'QA', avatarColor: '#333333' }];
     else if (path === '/api/projects') body = [];
-    else if (path === '/api/my-day') body = { tasks: [] };
+    else if (path === '/api/my-day') body = { persona: { id: 'auditor', name: 'Revision' }, tasks: [], stats: { inWork: 0, awaitingApproval: 0, inAcceptance: 0, liveThisWeek: 0 } };
     else if (path.startsWith('/api/sub-issues/')) body = { parent: null, children: [], total: 0, done: 0 };
     else if (path === '/api/integrations/jira/status') body = { enabled: false };
     else if (path === '/api/audit/verify') body = { valid: true, totalEntries: 0, firstCorruptedSeq: null, headHash: null, message: 'Kette intakt.' };
     else if (path === '/api/audit') body = { content: [], totalPages: 0, totalElements: 0 };
     await route.fulfill({ json: body });
+  });
+}
+
+for (const width of [390, 768, 1280]) {
+  test(`Mein Tag remains usable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await fixtures(page);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Feature anlegen' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Board öffnen' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
 
