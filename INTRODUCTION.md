@@ -23,7 +23,7 @@ den modularen Spring-Boot-Monolithen weiter. Business-Module kommunizieren
 den Zustand; Anthropic-/Gateway-Aufrufe und externe Integrationen liegen hinter
 Adaptern.
 
-![Angemeldeter SpecLab-Arbeitsbereich mit synthetischem Demo-Ticket](docs/screenshots/ui.png)
+![SpecLab-Startseite „Mein Tag“ mit synthetischen Demo-Tickets](docs/screenshots/ui.png)
 
 Lokales Demo-Konto, Beispieldaten und Startdetails:
 [docs/local-demo.md](docs/local-demo.md).
