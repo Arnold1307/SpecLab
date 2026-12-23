@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Agents and Skills
 
-Use the project agents in `.claude/agents/` for spec design, bounded backend and frontend implementation, and independent review. Invoke the matching skills in `.claude/skills/` when shaping a design, implementing a spec, changing a Spring Modulith module, building a React feature, or verifying a change. The skills provide project-specific checklists; this file remains the source of shared project rules.
+Use the project agents in `.claude/agents/` for spec design, bounded backend and frontend implementation, and independent review. Invoke the matching skills in `.claude/skills/` when shaping a design, implementing a spec, changing a Spring Modulith module, building a React feature, or verifying a change. Three more skills cover schema changes (`flyway-migration`), domain events and webhooks (`domain-event-webhook`), and AI calls (`llm-purpose`); the read-only agent `security-reviewer` looks for authorization and approval gaps. The skills provide project-specific checklists; this file remains the source of shared project rules.
 
 ## Project Overview
 
