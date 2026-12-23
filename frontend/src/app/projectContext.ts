@@ -16,6 +16,16 @@ export function useProjectOptional() {
   return useContext(ProjectContext);
 }
 
+/** ID des aktiven Projekts oder undefined, solange noch keins feststeht. */
+export function useActiveProjectId(): string | undefined {
+  return useContext(ProjectContext)?.activeProject?.id;
+}
+
+/** Projektrollen der Person im aktiven Projekt. */
+export function useActiveProjectRoles(): string[] {
+  return useContext(ProjectContext)?.activeProject?.myRoles ?? [];
+}
+
 export function useProject() {
   const ctx = useContext(ProjectContext);
   if (!ctx) {

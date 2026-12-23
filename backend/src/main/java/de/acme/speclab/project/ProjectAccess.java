@@ -118,6 +118,14 @@ public class ProjectAccess implements ProjectMemberships {
                 .orElse(false);
     }
 
+    /** Alle nicht archivierten Projekte, in denen die Person Mitglied ist (Org-Admin: alle). */
+    public Set<UUID> accessibleProjectIds(String personaId, boolean isOrgAdmin) {
+        return projects.findAllByArchivedFalse().stream()
+                .map(Project::getId)
+                .filter(id -> canAccess(id, personaId, isOrgAdmin))
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
     public Set<ProjectRole> getEffectiveRoles(UUID projectId, String personaId, boolean isOrgAdmin) {
         if (!canAccess(projectId, personaId, isOrgAdmin)) {
             return Set.of();

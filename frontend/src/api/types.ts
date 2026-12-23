@@ -71,6 +71,8 @@ export type ProjectView = {
   archived: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Rollen der angemeldeten Person in diesem Projekt (Liste der eigenen Projekte). */
+  myRoles?: ProjectRole[];
 };
 
 export type ProjectDetailView = ProjectView & {

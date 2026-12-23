@@ -212,7 +212,15 @@ const ENTRIES: Entry[] = [
   },
   {
     pattern: /^\/archiv$/,
-    info: { ...COMING_SOON, title: 'Archiv' },
+    info: {
+      title: 'Archiv',
+      purpose: 'Listet alle Features, deren Spec-Version archiviert ist, mit dem Änderungsverlauf (Changelog).',
+      steps: [
+        'Nach Schlüssel oder Titel suchen.',
+        'Den Changelog eines archivierten Features ansehen.',
+        'Über „Zum Feature“ zur Spec des Features springen.',
+      ],
+    },
   },
   {
     pattern: /^\/trends$/,

@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
-import { CheckCircle2, MessagesSquare, FlaskConical, Wrench, Eye } from 'lucide-react';
+import { useActiveProjectId } from '@/app/projectContext';
+import { CheckCircle2, Inbox, MessagesSquare, FlaskConical, Wrench, Eye } from 'lucide-react';
 import { useMyDay } from '@/api/hooks';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/shared/EmptyState';
 import { ErrorNote } from '@/shared/ErrorNote';
 
-const ICON = { APPROVE: CheckCircle2, CONTINUE_WORKSHOP: MessagesSquare, ACCEPT: FlaskConical, IMPLEMENT: Wrench, WATCH: Eye } as const;
+const ICON = { TRIAGE: Inbox, APPROVE: CheckCircle2, CONTINUE_WORKSHOP: MessagesSquare, ACCEPT: FlaskConical, IMPLEMENT: Wrench, WATCH: Eye } as const;
 
 function greeting() {
   const h = new Date().getHours();
@@ -14,7 +15,8 @@ function greeting() {
 }
 
 export default function MyDayPage() {
-  const { data, isLoading, error, refetch } = useMyDay();
+  const myDayProjectId = useActiveProjectId();
+  const { data, isLoading, error, refetch } = useMyDay(myDayProjectId);
   // Without this branch a failed request would leave the skeleton on screen forever.
   if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <Skeleton className="h-40 w-full" />;

@@ -10,6 +10,9 @@ export interface CommandItem {
 export const COMMAND_ITEMS: CommandItem[] = [
   { label: 'Mein Tag', to: '/' },
   { label: 'Board', to: '/board' },
+  { label: 'Zyklen', to: '/zyklen', keywords: 'sprint cycle iteration planung' },
+  { label: 'Roadmap', to: '/roadmap', keywords: 'meilenstein milestone zeitleiste planung' },
+  { label: 'Posteingang', to: '/posteingang', keywords: 'triage intake neu eingang annehmen ablehnen' },
   { label: 'Freigaben', to: '/freigaben', keywords: 'approval review' },
   { label: 'Abnahmen', to: '/abnahmen', keywords: 'acceptance' },
   { label: 'Neues Feature', to: '/neu/feature', keywords: 'anlegen erstellen' },
