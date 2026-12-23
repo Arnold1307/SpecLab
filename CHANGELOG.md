@@ -12,6 +12,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 
 ### Added
 - Spec-Übergabe: Nach dem Export `factory-spec/v1` zeigt die Seite Commit-Zeile und Freigaben für den Release-Nachweis zum Kopieren. Das Paket selbst enthält keine Freigebenden; bisher meldete ReleaseProof deshalb auch freigegebene Specs als Lücke.
+- Freigabe-Export für ReleaseProof: `GET /api/export/specs/{vid}/approvals` liefert die Gate-1-Freigaben einer freigegebenen Spec-Version als JSON (`ref`, `version`, `by`, `at`), mit denselben Zugriffsregeln wie der factory-spec-Export (API-Token mit Scope `spec:export`). Die Spec-Kennung kommt aus dem Work Item. Neue Schnittstelle `Specs.exportRef`, Modulgrenzen bleiben unverändert (`ModularityTest`). Tests: `ApprovalExportApiTest` (3).
 - Produktions-Overlay `compose.prod.yml`, `Caddyfile.prod` (automatisches Let's-Encrypt-TLS + HSTS + Edge-Block für `/actuator/*` und Swagger), `scripts/backup.sh` und Runbook `docs/production-deploy.md` (`32f2c59`).
 - MIT-`LICENSE` ergänzt (`92933f1`); PR #37 (`21e80bf`) in `main` gemergt.
 - Posteingang (Triage) mit Annehmen, Ablehnen (Grund Pflicht) und Duplikat-Markierung; Tastatur J/K sowie 1/2/3 auf der Seite. Offene Tickets erscheinen nicht auf Board, Mein Tag und Workflow-Board. Migration `V34`, API `/api/triage`, Commits `fc34806`, `0857bef`, `99bff8c`.
