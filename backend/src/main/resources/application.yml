@@ -4,7 +4,7 @@ spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:5432/${SPECLAB_DB_NAME:speclab}
     username: ${SPECLAB_DB_USER:speclab}       # Compose erzwingt die Variable; der Default gilt nur ausserhalb
-    password: ${SPECLAB_DB_PASSWORD:speclab}
+    password: ${SPECLAB_DB_PASSWORD}   # kein Default: ohne Passwort startet die Anwendung nicht
   jpa:
     open-in-view: false
     hibernate.ddl-auto: validate
@@ -31,12 +31,23 @@ server:
       cookie:
         http-only: true
         same-site: lax
+        secure: ${SPECLAB_SECURE_COOKIES:true}   # nur über HTTPS; false nur für lokales http ohne TLS
 speclab:
+  demo:
+    # Demo-Konten (Golden Path) nur mit Profil golden-path UND true. Standard aus.
+    seed: ${SPECLAB_DEMO_SEED:false}
   handoff:
     actor-url: ${SPECLAB_HANDOFF_ACTOR_URL:http://localhost:8082}
     team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
     token: ${ACTOR_HANDOFF_TOKEN:}
     poll-interval: ${SPECLAB_HANDOFF_POLL_INTERVAL:PT5S}
+  # Ausgehende Webhooks (Stufe 4+). Ziele müssen https sein und dürfen nicht intern auflösen;
+  # allow-http / allow-private-targets nur für lokale Tests, nie in Produktion.
+  webhooks:
+    allow-http: ${SPECLAB_WEBHOOKS_ALLOW_HTTP:false}
+    allow-private-targets: ${SPECLAB_WEBHOOKS_ALLOW_PRIVATE_TARGETS:false}
+    timeout: ${SPECLAB_WEBHOOKS_TIMEOUT:PT5S}
+    poll-interval: ${SPECLAB_WEBHOOKS_POLL_INTERVAL:PT5S}
   # WS-06: Versand von spec.approved (sdlc-event/v1) an company-mcp POST /api/v1/events.
   # Ohne Konfiguration wird der Versand uebersprungen und die fehlenden Variablen geloggt.
   events:
@@ -97,6 +108,11 @@ management:
     tags:
       application: ${spring.application.name}
   tracing:
+    # Trace-Export nur mit Collector: standardmäßig aus, sonst meldet der Exporter alle paar Sekunden Verbindungsfehler.
+    # Aktivieren mit SPECLAB_OTLP_TRACES_ENABLED=true und OTEL_EXPORTER_OTLP_ENDPOINT.
+    export:
+      otlp:
+        enabled: ${SPECLAB_OTLP_TRACES_ENABLED:false}
     sampling:
       probability: ${SDLC_TRACE_SAMPLING:1.0}
     baggage:

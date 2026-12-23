@@ -38,12 +38,17 @@ public class ProjectController {
         this.personas = personas;
     }
 
+    /** myRoles: Rollen der angemeldeten Person in diesem Projekt (leer, wenn nicht angefragt). */
     public record ProjectView(UUID id, String key, String name, String description,
                               String defaultWorkflowTemplate, boolean archived,
-                              Instant createdAt, Instant updatedAt) {
+                              Instant createdAt, Instant updatedAt, Set<ProjectRole> myRoles) {
         public static ProjectView of(Project p) {
+            return of(p, Set.of());
+        }
+
+        public static ProjectView of(Project p, Set<ProjectRole> myRoles) {
             return new ProjectView(p.getId(), p.getKey(), p.getName(), p.getDescription(),
-                    p.getDefaultWorkflowTemplate(), p.isArchived(), p.getCreatedAt(), p.getUpdatedAt());
+                    p.getDefaultWorkflowTemplate(), p.isArchived(), p.getCreatedAt(), p.getUpdatedAt(), myRoles);
         }
     }
 
@@ -78,8 +83,9 @@ public class ProjectController {
     public List<ProjectView> listAccessibleProjects(Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
-        return projectService.listProjectsForPersona(personaId, isOrgAdmin || isAuditor(auth)).stream()
-                .map(ProjectView::of)
+        boolean orgAdmin = isOrgAdmin || isAuditor(auth);
+        return projectService.listProjectsForPersona(personaId, orgAdmin).stream()
+                .map(p -> ProjectView.of(p, projectAccess.getEffectiveRoles(p.getId(), personaId, isOrgAdmin)))
                 .toList();
     }
 

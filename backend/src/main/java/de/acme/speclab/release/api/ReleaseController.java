@@ -49,7 +49,8 @@ class ReleaseController {
         access.read(itemId);
         var release = releases.findByWorkItem(itemId);
         if (release.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            // Noch kein Release: kein Fehler, sondern eine leere Phasenliste.
+            return ResponseEntity.ok(List.of());
         }
         return ResponseEntity.ok(demo.getPhases(release.get().getId()).stream().map(ReleaseView::from).toList());
     }

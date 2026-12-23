@@ -47,6 +47,10 @@ k6 run -o html=load-test-report.html backend/load-test.js
 k6 cloud backend/load-test.js
 ```
 
+## Manual CI Run
+
+Workflow `.github/workflows/load-test.yml` (trigger: `workflow_dispatch`, not on pull requests): starts PostgreSQL as a service container, runs the backend with profile `integrated` and a placeholder AI gateway, waits for `/actuator/health/readiness` and runs the script in the `grafana/k6` container. The fresh database has no open tickets, so the AI workshop steps are not reached in this run.
+
 ## What Gets Tested
 
 The script simulates real user workflows with concurrent load:

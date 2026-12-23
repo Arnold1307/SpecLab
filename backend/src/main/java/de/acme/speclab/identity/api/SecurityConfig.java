@@ -5,6 +5,7 @@ import de.acme.speclab.identity.application.ApiTokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Configuration;
@@ -70,7 +71,7 @@ public class SecurityConfig {
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
             // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie and
             // rotates it on login.
-            .csrf(c -> c.csrfTokenRepository(csrfTokenRepository).spa()
+            .csrf(c -> c.spa().csrfTokenRepository(csrfTokenRepository)
                 .ignoringRequestMatchers(request -> {
                     String auth = request.getHeader("Authorization");
                     return auth != null && auth.regionMatches(true, 0, "Bearer slk_", 0, 11);
@@ -110,8 +111,10 @@ public class SecurityConfig {
 
     /** Shared by the CSRF filter and AuthController (token rotation at login). */
     @Bean
-    CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    CsrfTokenRepository csrfTokenRepository(@Value("${server.servlet.session.cookie.secure:true}") boolean secure) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> cookie.secure(secure));
+        return repository;
     }
 
     /** Delegates to {@link AccountService#authenticate}; unknown user, wrong password and disabled account fail identically. */

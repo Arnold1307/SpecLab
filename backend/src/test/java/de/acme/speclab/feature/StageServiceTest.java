@@ -65,10 +65,10 @@ class StageServiceTest {
     @Test
     void manualMoveAppliesRules() {
         WorkItemView w = items.createFromTicket("PROJ-347", LENA);
-        assertThatThrownBy(() -> stages.move("PROJ-347", IMPLEMENTATION, TOM, null))
+        assertThatThrownBy(() -> stages.move("PROJ-347", IMPLEMENTATION, TOM, true, null))
                 .hasMessage("Erst nach Freigabe durch RE und Dev möglich.");
         stages.systemMove(w.id(), IMPLEMENTATION, null, "Freigegeben");
-        assertThat(stages.move("PROJ-347", DEV_TEST, TOM, null).stage()).isEqualTo(DEV_TEST);
+        assertThat(stages.move("PROJ-347", DEV_TEST, TOM, true, null).stage()).isEqualTo(DEV_TEST);
     }
 
     @Test
