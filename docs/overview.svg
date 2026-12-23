@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="650" viewBox="0 0 1120 650" role="img" aria-labelledby="title desc">
+  <title id="title">SpecLab architecture overview</title>
+  <desc id="desc">The React web client enters through Nginx and calls the Spring Modulith backend. Business modules persist through Flyway to PostgreSQL, publish events through an outbox, and use AI and external-system adapters.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#71819b"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#edf3ff}.title{font-size:27px;font-weight:700}.sub{font-size:14px;fill:#b8c5d8}.head{font-size:17px;font-weight:700}.body{font-size:13px;fill:#d2dceb}.tiny{font-size:12px;fill:#bdc9dc}.client{fill:#153047;stroke:#48a1c2;stroke-width:1.5}.edge{fill:#342c47;stroke:#9b83df}.backend{fill:#202b4a;stroke:#8584e9}.db{fill:#17382f;stroke:#50bf91}.external{fill:#3a2c21;stroke:#e6a652}.event{fill:#352b25;stroke:#c58655}.line{stroke:#71819b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="650" rx="18" fill="#0c1422"/>
+  <text x="44" y="52" class="title">SpecLab · specification lifecycle in a modular monolith</text>
+  <text x="44" y="78" class="sub">Human decisions and workflow gates remain explicit; AI assists drafting and analysis.</text>
+
+  <rect x="44" y="133" width="210" height="126" rx="14" class="client"/>
+  <text x="68" y="167" class="head">Browser</text><text x="68" y="195" class="body">React · TypeScript</text><text x="68" y="220" class="tiny">Specs · workshops · gates</text><text x="68" y="241" class="tiny">Typed API client</text>
+  <rect x="310" y="151" width="167" height="91" rx="13" class="edge"/>
+  <text x="334" y="183" class="head">Nginx</text><text x="334" y="210" class="body">SPA + API proxy</text>
+  <path d="M254 196H302" class="line"/><text x="263" y="182" class="tiny">HTTPS / REST</text>
+
+  <rect x="532" y="106" width="370" height="385" rx="17" class="backend"/>
+  <text x="558" y="141" class="head">Spring Boot · Spring Modulith</text>
+  <rect x="559" y="162" width="316" height="101" rx="10" fill="#182542" stroke="#6262ae"/>
+  <text x="579" y="190" class="body">Specs · Features · Workshops</text><text x="579" y="215" class="body">Review · Approval · Acceptance · Release</text><text x="579" y="240" class="tiny">Project access · identity · audit · workflow</text>
+  <rect x="559" y="281" width="316" height="80" rx="10" fill="#20213e" stroke="#7770bc"/>
+  <text x="579" y="311" class="body">Domain events across module boundaries</text><text x="579" y="336" class="tiny">Transactional event outbox · idempotent inbox</text>
+  <rect x="559" y="379" width="146" height="81" rx="10" class="external"/>
+  <text x="577" y="409" class="body">AI adapter</text><text x="577" y="435" class="tiny">Anthropic / gateway</text>
+  <rect x="729" y="379" width="146" height="81" rx="10" class="external"/>
+  <text x="747" y="409" class="body">Integrations</text><text x="747" y="435" class="tiny">Jira / local fallback</text>
+  <path d="M477 196H524" class="line"/>
+
+  <rect x="964" y="133" width="126" height="119" rx="13" class="db"/>
+  <text x="986" y="169" class="head">PostgreSQL</text><text x="986" y="196" class="body">Flyway</text><text x="986" y="220" class="tiny">Specs · audit · sessions</text>
+  <path d="M902 202H956" class="line"/>
+
+  <rect x="954" y="325" width="145" height="103" rx="13" class="event"/>
+  <text x="974" y="359" class="head">SDLC events</text><text x="974" y="385" class="body">sdlc-event/v1</text><text x="974" y="408" class="tiny">Lodestar handoff</text>
+  <path d="M875 322H944" class="line"/>
+  <text x="909" y="308" class="tiny">outbox / inbox</text>
+
+  <text x="48" y="553" class="sub">Docker Compose: PostgreSQL + backend + Nginx frontend · CI: backend verification, frontend checks and E2E.</text>
+  <text x="48" y="582" class="tiny">External services and AI providers require explicit configuration; the local adapters support offline development.</text>
+</svg>

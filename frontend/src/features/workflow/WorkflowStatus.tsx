@@ -96,13 +96,16 @@ export function WorkflowStatus({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold tracking-tight">Workflow-Status</h3>
+            <h3 className="text-lg font-semibold tracking-tight">Freigabe-Workflow</h3>
             <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
               {status.templateKey}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Phase seit{' '}
+            Eigener Gate-Prozess. Er läuft unabhängig von der Ticket-Phase oben und wechselt nur bei einer bewussten Entscheidung.
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Gate-Phase seit{' '}
             {new Date(status.stageEnteredAt).toLocaleString('de-DE', {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -131,7 +134,17 @@ export function WorkflowStatus({
               Blockiert / Überfällig
             </span>
           )}
-          {!isPaused && isGateMet && (
+          {!isPaused && isGateMet && requiredCount === 0 && (
+            <span
+              role="status"
+              aria-label="Keine Freigabe nötig in dieser Phase"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden />
+              Keine Freigabe nötig
+            </span>
+          )}
+          {!isPaused && isGateMet && requiredCount > 0 && (
             <span
               role="status"
               aria-label={`Gate erfüllt (${currentCount}/${requiredCount})`}

@@ -8,10 +8,9 @@ vi.mock('./WorkItemLayout', () => ({
   }),
 }));
 
-vi.mock('@/app/personaContext', () => ({
-  usePersona: () => ({
-    persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
-  }),
+const projectRoles = vi.hoisted(() => ({ roles: ['QA'] as string[] }));
+vi.mock('@/app/projectContext', () => ({
+  useActiveProjectRoles: () => projectRoles.roles,
 }));
 
 const mockSpec = {
@@ -40,6 +39,25 @@ vi.mock('@/api/hooks', () => ({
 }));
 
 describe('AcceptanceTab', () => {
+  it('enables the acceptance only for a QA or RE role in the active project', () => {
+    projectRoles.roles = ['QA'];
+    mockAcceptances = [];
+    render(<AcceptanceTab />);
+    expect(screen.getByRole('button', { name: /Abnehmen/i })).toBeEnabled();
+  });
+
+  it('disables acceptance with a hint when the project role is neither QA nor RE', () => {
+    projectRoles.roles = ['DEV'];
+    mockAcceptances = [];
+    render(<AcceptanceTab />);
+    expect(screen.getByRole('button', { name: /Abnehmen/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Abnehmen/i })).toHaveAttribute(
+      'title',
+      'Nur QA oder RE im Projekt darf abnehmen.'
+    );
+    projectRoles.roles = ['QA'];
+  });
+
   it('renders honest EmptyState when no acceptances exist and keeps action buttons', () => {
     mockAcceptances = [];
     render(<AcceptanceTab />);

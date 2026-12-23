@@ -9,7 +9,6 @@ import { ROLE_LABEL } from '@/app/roleLabels';
 import { ThemeToggle } from './ThemeToggle';
 import { PageInfoButton } from './PageInfoButton';
 import { JiraStatusBadge } from '@/features/integrations/JiraStatusBadge';
-import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 
 export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) {
   const { persona, username, logout } = usePersona();
@@ -38,7 +37,6 @@ export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) 
       <Button type="button" variant="ghost" size="icon" aria-label="Navigation öffnen" onClick={onOpenNavigation} className="md:hidden">
         <Menu className="size-5" aria-hidden />
       </Button>
-      <ProjectSwitcher />
       <form role="search" onSubmit={search} className="hidden items-center gap-2 lg:flex">
         <Label htmlFor="quick" className="sr-only">Feature suchen</Label>
         <Input id="quick" value={q} onChange={(e) => setQ(e.target.value)} placeholder="PROJ-… öffnen" className="w-48" />
@@ -50,7 +48,6 @@ export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) 
           </p>
         )}
         <JiraStatusBadge />
-        <PageInfoButton />
         <ThemeToggle />
         <span className="hidden text-sm text-muted-foreground xl:inline">
           {persona ? `${persona.name} · ${ROLE_LABEL[persona.role]}` : username}
@@ -58,6 +55,7 @@ export function Header({ onOpenNavigation }: { onOpenNavigation?: () => void }) 
         <Button variant="ghost" size="sm" onClick={signOut}>
           <LogOut className="size-4" aria-hidden /> <span className="hidden sm:inline">Abmelden</span>
         </Button>
+        <PageInfoButton />
       </div>
     </header>
   );

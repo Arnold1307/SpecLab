@@ -1,4 +1,4 @@
-package de.acme.speclab.settings.application;
+package de.acme.speclab.shared;
 
 import org.junit.jupiter.api.Test;
 

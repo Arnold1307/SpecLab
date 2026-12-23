@@ -47,23 +47,33 @@ class GoldenPathSeedRunner implements ApplicationRunner {
         if (env.acceptsProfiles(Profiles.of("prod"))) {
             throw new IllegalStateException("Golden-Path-Seed darf nicht mit Profil 'prod' laufen.");
         }
+        if (!env.getProperty("speclab.demo.seed", Boolean.class, false)) {
+            log.info("Golden-Path-Seed übersprungen: speclab.demo.seed (SPECLAB_DEMO_SEED) ist nicht gesetzt.");
+            return;
+        }
         ensureAccount("tom", "Tom", Role.DEV, "#0ea5e9", EnumSet.of(ProjectRole.DEV));
         ensureAccount("paul", "Paul", Role.PO, "#16a34a", EnumSet.of(ProjectRole.PO));
         // Q-1: Gate 1 braucht einen Reviewer (getrennt von RE/DEV) und einen PO.
         ensureAccount("rita", "Rita", Role.REVIEWER, "#7c3aed", EnumSet.of(ProjectRole.REVIEWER));
+        // Demo-Admin für Admin-Seiten (Benutzer, Webhooks, Einstellungen, Audit) – nur synthetische Daten.
+        ensureAccount("admin", "Admin", Role.RE, "#b91c1c", EnumSet.of(ProjectRole.RE, ProjectRole.PROJECT_ADMIN), true);
         // Persona "1" is the golden-path RE/admin; provision it here too, because bootstrap is skipped
         // once any account exists (e.g. after a previous partial seed run on the same database).
         personas.provisionIfAbsent("1", "Golden Path RE", Role.RE, "#4f46e5");
         ensureMembership("1", EnumSet.of(ProjectRole.RE, ProjectRole.PROJECT_ADMIN));
-        log.info("Golden-Path-Seed: Demo-Konten tom/paul/rita und Projektrollen bereit");
+        log.info("Golden-Path-Seed: Demo-Konten tom/paul/rita/admin und Projektrollen bereit");
     }
 
     private void ensureAccount(String id, String name, Role role, String color, Set<ProjectRole> projectRoles) {
+        ensureAccount(id, name, role, color, projectRoles, false);
+    }
+
+    private void ensureAccount(String id, String name, Role role, String color, Set<ProjectRole> projectRoles, boolean admin) {
         personas.provisionIfAbsent(id, name, role, color);
         boolean exists = accounts.list().stream().anyMatch(u -> id.equals(u.getUsername()));
         if (!exists) {
             String password = env.getProperty("SPECLAB_GOLDEN_PATH_DEMO_PASSWORD", DEFAULT_PASSWORD);
-            accounts.create(id, password, id, false);
+            accounts.create(id, password, id, admin);
         }
         ensureMembership(id, projectRoles);
     }
