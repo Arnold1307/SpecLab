@@ -4,7 +4,9 @@ import de.acme.speclab.feature.*;
 import de.acme.speclab.feature.domain.StageTransition;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.StageTransitionRepository;
+import de.acme.speclab.feature.infrastructure.TriageItemRepository;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.integration.TicketDraft;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
 import de.acme.speclab.persona.PersonaView;
@@ -18,6 +20,7 @@ import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -28,9 +31,17 @@ public class WorkItemService implements WorkItems {
     private final StageTransitionRepository transitions;
     private final TicketSystem tickets;
     private final ApplicationEventPublisher events;
+    private final TriageItemRepository triage;
 
-    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets, ApplicationEventPublisher events) {
-        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events;
+    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets,
+                           ApplicationEventPublisher events, TriageItemRepository triage) {
+        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events; this.triage = triage;
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Set<UUID> triageOpenIds() {
+        return triage.findByState("OPEN").stream().map(de.acme.speclab.feature.domain.TriageItem::getWorkItemId)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     public WorkItemView createFromTicket(String ticketKey, PersonaView who) {
@@ -49,6 +60,12 @@ public class WorkItemService implements WorkItems {
             events.publishEvent(new WorkItemCreated(w.getId(), w.getKey(), w.getCategory(), who.id()));
         }
         return w.view();
+    }
+
+    @Override
+    public WorkItemView create(String title, String type, String priority, String description, PersonaView who, UUID projectId) {
+        TicketView t = tickets.create(new TicketDraft(title, type, priority, description));
+        return createFromTicket(t.key(), who, projectId);
     }
 
     @Override

@@ -39,6 +39,46 @@ describe('SpecHandoff – factory-spec/v1', () => {
     expect(URL.createObjectURL).toHaveBeenCalled();
   });
 
+  it('offers the commit trailer and the recorded approvals for the release evidence', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.endsWith('/review')
+        ? new Response(JSON.stringify({ approvals: [
+          { personaName: 'Petra', role: 'RE', verdict: 'CHANGES_REQUESTED', at: '2026-12-20T09:00:00Z' },
+          { personaName: 'Tom', role: 'DEV', verdict: 'APPROVED', at: '2026-12-21T09:00:00Z' },
+        ] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response('---\nformat: factory-spec/v1\n---\n', {
+          status: 200, headers: { 'Content-Type': 'text/markdown', 'X-Factory-Spec-Hash': HASH },
+        });
+    }));
+    mount(true);
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await user.click(screen.getByRole('button', { name: 'Paket erzeugen' }));
+    expect(await screen.findByText('Spec-Ref: PROJ-7')).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Freigaben kopieren' }));
+    // Only approvals count, never a request for changes.
+    expect(JSON.parse((writeText.mock.calls as unknown as string[][])[0][0])).toEqual([
+      { ref: 'PROJ-7', version: 2, by: 'Tom', at: '2026-12-21T09:00:00Z' },
+    ]);
+    expect(await screen.findByRole('button', { name: 'Kopiert' })).toBeInTheDocument();
+  });
+
+  it('says so when no approval was recorded instead of offering an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.endsWith('/review')
+        ? new Response(JSON.stringify({ approvals: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response('x', { status: 200, headers: { 'X-Factory-Spec-Hash': HASH } });
+    }));
+    mount(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Paket erzeugen' }));
+    expect(await screen.findByText(/keine Freigabe einer Person erfasst/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Freigaben kopieren' })).not.toBeInTheDocument();
+  });
+
   it('lists validation errors and delivers nothing on 422', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       title: 'Paket ungültig', detail: 'abgelehnt',

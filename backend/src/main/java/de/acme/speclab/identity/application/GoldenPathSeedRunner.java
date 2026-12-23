@@ -47,6 +47,10 @@ class GoldenPathSeedRunner implements ApplicationRunner {
         if (env.acceptsProfiles(Profiles.of("prod"))) {
             throw new IllegalStateException("Golden-Path-Seed darf nicht mit Profil 'prod' laufen.");
         }
+        if (!env.getProperty("speclab.demo.seed", Boolean.class, false)) {
+            log.info("Golden-Path-Seed übersprungen: speclab.demo.seed (SPECLAB_DEMO_SEED) ist nicht gesetzt.");
+            return;
+        }
         ensureAccount("tom", "Tom", Role.DEV, "#0ea5e9", EnumSet.of(ProjectRole.DEV));
         ensureAccount("paul", "Paul", Role.PO, "#16a34a", EnumSet.of(ProjectRole.PO));
         // Q-1: Gate 1 braucht einen Reviewer (getrennt von RE/DEV) und einen PO.

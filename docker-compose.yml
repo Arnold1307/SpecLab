@@ -33,6 +33,7 @@ services:
       COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
       COMPANY_MCP_TENANT_ID: ${COMPANY_MCP_TENANT_ID:-}
       SPRING_PROFILES_ACTIVE: ${SPECLAB_SPRING_PROFILES:-standalone}
+      SPECLAB_DEMO_SEED: ${SPECLAB_DEMO_SEED:-false}
       SPECLAB_BOOTSTRAP_ADMIN_USERNAME: ${SPECLAB_BOOTSTRAP_ADMIN_USERNAME:-}
       SPECLAB_BOOTSTRAP_ADMIN_PASSWORD: ${SPECLAB_BOOTSTRAP_ADMIN_PASSWORD:-}
       SPECLAB_BOOTSTRAP_ADMIN_PERSONA: ${SPECLAB_BOOTSTRAP_ADMIN_PERSONA:-}
@@ -55,7 +56,7 @@ services:
     restart: unless-stopped
     depends_on:
       backend: { condition: service_healthy }
-    ports: ["8081:80"]
+    ports: ["127.0.0.1:8081:80"]     # nur lokal erreichbar (Demo-Passwoerter, kein LAN-Zugriff)
 
 volumes:
   postgres_data:

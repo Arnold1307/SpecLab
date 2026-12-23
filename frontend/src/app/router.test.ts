@@ -16,6 +16,10 @@ describe('router', () => {
       expect(routerSource).toContain(`import('@/pages/workitem/${tab}')`);
     }
   });
+
+  it('shows a recovery page when a route chunk fails to load', () => {
+    expect(routerSource).toContain('errorElement: <RouteErrorPage />');
+  });
 });
 
 describe('index.html', () => {

@@ -2,7 +2,16 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 18.12.2026:** Spring Boot 4.2.0 / Java 25, transaktionale Event-Outbox (`spec_event_outbox`, V31), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`, V32) und `sdlcEvents`-Health-Indikator; verschärfter Projekt-Zugriffsschutz sowie vendoriertes Vertragspaket `de.sdlc:sdlc-contracts:2.2.0`. Der `sdlc-event/v1`-Umschlag und die vorläufigen Lodestar-Payload-Schemas werden in SpecLab- und Lodestar-CI anhand versionierter Snapshots geprüft.
+**Stand 22.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
+
+## So sieht es aus
+
+| | |
+|---|---|
+| ![Board mit den Phasen von Entwurf bis Dev-Staging](docs/screenshots/app/03-board.png) **Board:** Jede Anforderung mit ihrer Phase, vom Entwurf bis zur Produktion | ![Werkstatt mit Rückfragen der KI](docs/screenshots/app/06-work-item-werkstatt.png) **Werkstatt:** Die KI fragt nach, bis die Anforderung klar ist |
+| ![Spec mit Qualitätsampel](docs/screenshots/app/07-work-item-spec.png) **Spec:** Die Qualitätsampel nennt je Prüfpunkt den Grund | ![Release-Ansicht mit Freigabe nach Production](docs/screenshots/app/10-work-item-release.png) **Release:** Gate 3 mit Freigabe nach Production |
+
+Alle Bilder zeigen das lokale Demo-System mit erfundenen Tickets. [Alle Ansichten](docs/screenshots/app/README.md)
 
 ## Funktionen
 
@@ -18,7 +27,7 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 
 ## Technik
 
-Spring Boot 4.2.0 / Java 25, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx als einzigem öffentlichen Eingang · GitHub Actions
+Spring Boot 4.2.1 / Java 25, Spring Modulith, Spring AI (Anthropic), Spring Security mit Session-Login (Spring Session JDBC), PostgreSQL mit Flyway · React 19, TypeScript, Vite, Tailwind · Vitest, Playwright · Docker Compose mit Nginx (und optional Caddy Auto-TLS in `compose.prod.yml`) · GitHub Actions
 
 ## Start
 
@@ -45,7 +54,7 @@ synthetische Demo und wird nicht automatisch aktiviert.
 ANTHROPIC_API_KEY=sk-... docker compose up -d --build   # http://localhost:8081
 ```
 
-Betriebsarten, Umgebungsvariablen, Backups und Health-Probes: [`docs/08-operations.md`](docs/08-operations.md).
+Betriebsarten, Umgebungsvariablen, Backups und Health-Probes: [`docs/08-operations.md`](docs/08-operations.md). Produktions-Deployment mit automatischem HTTPS (Caddy): [`docs/production-deploy.md`](docs/production-deploy.md).
 
 ## Anmeldung
 
@@ -77,10 +86,10 @@ Fuer einen lokalen Backend-Start (ohne API-Schluessel, mit eigener Datenbank):
 
 ```bash
 cd backend
-SPRING_PROFILES_ACTIVE=golden-path ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=golden-path SPECLAB_DEMO_SEED=true ./mvnw spring-boot:run
 ```
 
-In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` setzen
+In PowerShell stattdessen `$env:SPRING_PROFILES_ACTIVE = 'golden-path'` und `$env:SPECLAB_DEMO_SEED = 'true'` setzen
 und `.\mvnw.cmd spring-boot:run` ausfuehren. Auf einer frischen Datenbank die
 Demo-Tickets und Work Items anlegen:
 
@@ -93,8 +102,8 @@ nicht idempotent: ein zweiter Lauf erzeugt weitere Tickets. Danach das Frontend
 mit `npm run dev` starten (http://localhost:5173).
 
 Die Screenshots aller Seiten (angemeldet als Demo-Nutzer und Admin) liegen unter
-[docs/screenshots/app/](docs/screenshots/app/README.md). Das Screenshot-Ticket
-aus [docs/local-demo.md](docs/local-demo.md) bleibt ein manueller Schritt.
+[docs/screenshots/app/](docs/screenshots/app/README.md). Wie die gezeigten
+Daten entstanden sind, steht dort.
 Diese Zugangsdaten nicht ausserhalb der isolierten lokalen Demo verwenden.
 
 ## Tests
@@ -104,7 +113,7 @@ Diese Zugangsdaten nicht ausserhalb der isolierten lokalen Demo verwenden.
 cd frontend && npm run lint && npm test && npm run build
 ```
 
-Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert unter `backend/libs/maven-repo`, sodass lokale Builds und CI ohne Zugang zum privaten Quell-Repo laufen (`backend/libs/README.md`).
+Playwright-E2E läuft API-gemockt gegen das gebaute Frontend (Details in `CLAUDE.md`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert unter `backend/libs/maven-repo`, sodass lokale Builds und CI auch offline reproduzierbar laufen (`backend/libs/README.md`).
 
 ## Dokumentation
 
@@ -128,10 +137,16 @@ Für den schnellen Überblick und einen lokalen ersten Start: [INTRODUCTION.md](
 Die [Architekturübersicht](docs/overview.svg) ergänzt die
 [Dokumentationsübersicht](docs/README.md).
 
-![Angemeldeter SpecLab-Arbeitsbereich mit synthetischem Demo-Ticket](docs/screenshots/ui.png)
+![SpecLab-Startseite „Mein Tag“ mit synthetischen Demo-Tickets](docs/screenshots/ui.png)
 
-*Die Aufnahme zeigt den angemeldeten lokalen Demo-Nutzer und ein synthetisches
-Ticket, keine Login-Seite.*
+*Die Aufnahme zeigt das lokale Demo-Konto `admin` mit synthetischen Tickets.*
+
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
 
 ## Engineering-Leitfaden und Agenten
 
