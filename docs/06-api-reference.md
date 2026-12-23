@@ -34,6 +34,16 @@ answers `401` without a session. The active persona is derived from the logged-i
 - `PATCH /api/admin/users/{id}` — enable or disable an account `{ "enabled": boolean }`
   (disabling ends its sessions; you cannot disable yourself or the last enabled admin, `409`)
 
+### Lodestar event import
+
+`POST /api/integrations/lodestar/events` accepts an `sdlc-event/v1` envelope with a Bearer API token. The token must have scope `idea:import`, be assigned to a project, and its creator must have the `PO` role in that project. Create one through **API-Tokens** by selecting the project and the Lodestar import scope.
+
+- `idea.accepted` creates a DRAFT work item and initial spec in one database transaction. Delivery is deduplicated by `event_id`; an `idea_ref` can be imported only once.
+- `idea.rejected` is recorded and acknowledged without creating a work item.
+- The response is `{ "receipt": { "event_id", "receiver", "status", "reason?", "received_at" } }`. Repeated deliveries return `duplicate`; invalid events and conflicting references return `rejected`.
+- Configure Lodestar's `LODESTAR_HANDOFF_ENABLED=true`, `LODESTAR_HANDOFF_URL` as the reachable full path `/api/integrations/lodestar/events`, and `LODESTAR_HANDOFF_TOKEN` from a secret store. The token must be project-bound and its creator must have the PO role in that project. Never put the token in source control or a committed Compose file.
+- The payload schemas are preliminary. Consumer CI validates the complete `sdlc-event/v1` envelope and payloads against pinned snapshots under `contracts/lodestar/`; update those snapshots and their documented source commit when the shared contract changes. This schema check does not exercise live delivery; an end-to-end deployment still needs a reachable URL and configured secret.
+
 ## Core Endpoints
 
 Long-running AI calls (spec generation, workshop questions) answer as **Server-Sent Events** (`text/event-stream`): status events while working, then the result.
@@ -90,6 +100,7 @@ Long-running AI calls (spec generation, workshop questions) answer as **Server-S
 | `POST /api/specs/{vid}/submit` | Submit for review `{ "confirmWarnings": boolean, "overrideReason": string }`. With open quality findings the call is refused (409) and names the findings; `confirmWarnings: true` with an `overrideReason` of at least 10 characters submits anyway and writes an audit event `SPEC_SUBMITTED_WITH_FINDINGS` with the reason and finding codes. |
 | `GET /api/specs/{vid}/compare/{otherVid}` | Structural comparison of two versions of the same work item: old/new purpose and scope wording (`purposeChange`, `scopeChange`), added and removed requirements (matched by key, title as fallback), changed requirement fields (`TITLE`, `TEXT`, `SOURCES`, `DEPENDENCIES`, `SCENARIOS`), old/new wording for changed titles/text (`textChanges`), old/new source lists (`sourcesBefore`, `sourcesAfter`), and added or removed assumptions. A version of another work item answers 404. |
 | `GET /api/export/specs/{vid}/factory-spec` | Download Markdown in the shared `factory-spec/v1` format with API token scope `spec:export`; token creator must have DEV or QA role and project export access. Returns `X-Factory-Spec-Hash` (SHA-256). Structural validation failure is `422`; unavailable validator is `503`. |
+| `GET /api/export/specs/{vid}/approvals` | Gate-1 approvals of an exportable spec version as JSON, for `releaseproof --approvals`: one entry per approval with `ref` (work item key, the `ref` of the factory-spec), `version`, `by` (persona name) and `at` (ISO-8601 instant). Same access rules as the factory-spec export (token scope `spec:export`, DEV or QA, project access, version `APPROVED` or superseded without rejection); otherwise `404`. Empty list when nobody has approved yet. |
 | `GET /api/specs/{vid}/factory-spec` | Session-authenticated browser export of the same Markdown file. Uses the Work Item read access check; API-token requests are rejected with `403` and must use the token route above. |
 | `GET /api/projects/{projectId}/search?q=&limit=` | Full-text search (German) over accepted project knowledge and approved specs of one project. Membership of that project is required; results never span projects. Each hit has `type` (`KNOWLEDGE` or `SPEC`), `title`, `snippet` (matches marked `[[` and `]]`), `source`, `versionNo` (specs only) and `rank`. Blank queries return an empty list; `limit` is capped at 50. |
 

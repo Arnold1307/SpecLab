@@ -34,9 +34,9 @@ public class StageService {
         this.repo = repo; this.transitions = transitions; this.rules = rules; this.events = events;
     }
 
-    public WorkItemView move(String key, Stage to, PersonaView who, String reason) {
+    public WorkItemView move(String key, Stage to, PersonaView who, boolean mayMove, String reason) {
         WorkItem w = repo.findByKey(key).orElseThrow(() -> new NotFoundException(key + " gibt es nicht."));
-        rules.checkManualMove(w.getStage(), to, who.role(), reason);
+        rules.checkManualMove(w.getStage(), to, mayMove, reason);
         return apply(w, to, who.id(), reason);
     }
 

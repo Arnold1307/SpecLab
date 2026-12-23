@@ -58,8 +58,10 @@ describe('workflowHooks', () => {
     expect(workflowKeys.template('standard-approval')).toEqual(['workflows', 'templates', 'standard-approval']);
     expect(workflowKeys.status('PROJ-1')).toEqual(['workflows', 'status', 'PROJ-1']);
     expect(workflowKeys.history('PROJ-1')).toEqual(['workflows', 'history', 'PROJ-1']);
-    expect(workflowKeys.pendingApprovals()).toEqual(['workflows', 'pending']);
-    expect(workflowKeys.board('ALL')).toEqual(['workflows', 'board', 'ALL']);
+    expect(workflowKeys.pendingApprovals()).toEqual(['workflows', 'pending', 'project', 'all']);
+    expect(workflowKeys.pendingApprovals('p-1')).toEqual(['workflows', 'pending', 'project', 'p-1']);
+    expect(workflowKeys.board('ALL')).toEqual(['workflows', 'board', 'project', 'all', 'ALL']);
+    expect(workflowKeys.board('ALL', 'p-1')).toEqual(['workflows', 'board', 'project', 'p-1', 'ALL']);
   });
 
   it('fetches templates, template details, status, history, pending approvals, and board', async () => {
@@ -90,11 +92,11 @@ describe('workflowHooks', () => {
 
     const { result: pendingRes } = renderHook(() => usePendingApprovals(), { wrapper });
     await waitFor(() => expect(pendingRes.current.isSuccess).toBe(true));
-    expect(workflowApi.getPendingApprovals).toHaveBeenCalledWith();
+    expect(workflowApi.getPendingApprovals).toHaveBeenCalledWith(undefined);
 
-    const { result: boardRes } = renderHook(() => useWorkflowBoard('BLOCKED'), { wrapper });
+    const { result: boardRes } = renderHook(() => useWorkflowBoard('BLOCKED', 'p-1'), { wrapper });
     await waitFor(() => expect(boardRes.current.isSuccess).toBe(true));
-    expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('BLOCKED');
+    expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('BLOCKED', 'p-1');
   });
 
   it('executes workflow mutations and invalidates query cache', async () => {

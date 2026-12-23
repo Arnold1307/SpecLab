@@ -68,7 +68,8 @@ test('rendert WorkItemLayout mit Status-Pfad und Tabs und OverviewTab mit Verlau
     </QueryClientProvider>
   );
 
-  expect(screen.getByText('PROJ-347 · JIRA: To Do')).toBeInTheDocument();
+  expect(screen.getByText('PROJ-347')).toBeInTheDocument();
+  expect(screen.getByText('Jira: To Do')).toBeInTheDocument();
   expect(screen.getByText('Payment-Retry')).toBeInTheDocument();
   const actionBtn = screen.getByRole('button', { name: 'Werkstatt fortsetzen' });
   expect(actionBtn).toBeInTheDocument();

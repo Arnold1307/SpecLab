@@ -5,6 +5,7 @@ import { aiRequest } from '@/api/aiModels';
 import { apiFetch } from '@/api/client';
 import { toApiError, type ProblemBody } from '@/api/problem';
 import { Button } from '@/components/ui/button';
+import { ReleaseEvidenceHint } from './ReleaseEvidenceHint';
 
 type Handoff = { specVersionId: string; versionNo: number; ticketKey: string; markdown: string; files: { path?: string; content?: string }[] };
 type FactoryProblem = ProblemBody & { errors?: { path: string; message: string }[] };
@@ -65,6 +66,7 @@ export function SpecHandoff({ specId, versionNo, ticketKey, factoryExport = fals
       {factory.data?.kind === 'delivered' && <p role="status" className="text-sm">
         Paket erzeugt. Prüfsumme <span className="break-all font-mono text-xs">{factory.data.sha256}</span>
       </p>}
+      {factory.data?.kind === 'delivered' && <ReleaseEvidenceHint specId={specId} versionNo={versionNo} ticketKey={ticketKey} />}
       {factory.data?.kind === 'invalid' && <div role="alert" className="space-y-1 text-sm text-destructive">
         <p>Das Paket ist ungültig und wurde nicht geliefert. Bitte die Spec korrigieren:</p>
         <ul className="list-disc pl-5 text-xs">
