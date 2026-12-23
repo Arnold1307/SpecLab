@@ -24,3 +24,8 @@ SpecLab unterstützt spezifikationsgetriebene Softwareentwicklung: Spezifikation
 
 Die genauen Maven-, Frontend- und Testbefehle stehen in [CLAUDE.md](../CLAUDE.md) und [README](../README.md). Führe für Änderungen mindestens die passende gezielte Prüfung aus; melde übersprungene Tests oder fehlende lokale Abhängigkeiten ausdrücklich. Prüfe lokale Links und `git diff --check`.
 
+## Git-Historie und Pull Requests
+
+Für freigegebene Historienbereinigungen gilt die lokale
+[Checkliste](../.agents/skills/git-historienbereinigung/SKILL.md): Zugangsdaten zuerst
+sperren oder rotieren, Referenzen und Sicherungen prüfen und GitHub-PR-Refs gesondert behandeln.
