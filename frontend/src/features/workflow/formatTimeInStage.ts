@@ -7,3 +7,14 @@ export function formatTimeInStage(seconds: number): string {
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? 'Tag' : 'Tage'} in Phase`;
 }
+
+/**
+ * Sekunden seit einem ISO-Zeitstempel. Ungültige oder fehlende Werte ergeben 0,
+ * damit nie „NaN“ angezeigt wird.
+ */
+export function secondsSince(isoTimestamp: string | null | undefined, now: number = Date.now()): number {
+  if (!isoTimestamp) return 0;
+  const start = Date.parse(isoTimestamp);
+  if (Number.isNaN(start)) return 0;
+  return Math.max(0, Math.floor((now - start) / 1000));
+}

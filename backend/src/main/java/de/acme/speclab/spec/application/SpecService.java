@@ -4,6 +4,8 @@ import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.feature.WorkItems;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
+import de.acme.speclab.shared.ApiClientContext;
+import de.acme.speclab.spec.SpecExportRef;
 import de.acme.speclab.spec.SpecSummary;
 import de.acme.speclab.spec.Specs;
 import de.acme.speclab.spec.domain.*;
@@ -32,12 +34,15 @@ public class SpecService implements Specs {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final de.acme.speclab.persona.Personas personas;
     private final de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo;
+    private final SpecExportAccess exportAccess;
 
     public SpecService(SpecVersionRepository repo, WorkItems workItems, WorkshopDecisions decisions,
                        OpenSpecRenderer renderer, SpecQualityService qualityService,
                        org.springframework.context.ApplicationEventPublisher events,
                        de.acme.speclab.persona.Personas personas,
-                       de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo) {
+                       de.acme.speclab.spec.infrastructure.SpecQuestionRepository questionRepo,
+                       SpecExportAccess exportAccess) {
+        this.exportAccess = exportAccess;
         this.questionRepo = questionRepo;
         this.repo = repo; this.workItems = workItems; this.decisions = decisions;
         this.renderer = renderer; this.qualityService = qualityService; this.events = events;
@@ -62,6 +67,13 @@ public class SpecService implements Specs {
         SpecVersion to = entity(otherVid);
         if (!from.getWorkItemId().equals(to.getWorkItemId())) throw new NotFoundException("Diese Spec-Version gibt es nicht.");
         return SpecComparison.between(view(from), view(to));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SpecExportRef exportRef(UUID vid, ApiClientContext client) {
+        SpecVersion v = exportAccess.check(vid, client);
+        return new SpecExportRef(workItems.getById(v.getWorkItemId()).key(), v.getVersionNo());
     }
 
     @Override
@@ -152,6 +164,23 @@ public class SpecService implements Specs {
         SpecVersion saved = repo.save(target);
         workItems.updateStageHint(workItemId, "Spec-Entwurf v" + saved.getVersionNo());
         return view(saved);
+    }
+
+    public SpecView createFromAcceptedIdea(UUID workItemId, String ideaRef, String title, String problem,
+                                           String targetGroup, String metric, String baseline, String target,
+                                           String decisionReason, String authorPersonaId) {
+        String audience = targetGroup == null || targetGroup.isBlank() ? "" : "\n\nZielgruppe: " + targetGroup;
+        String outcome = "Erwartetes Ergebnis: " + metric + " (Ausgangswert: " + baseline + "; Ziel: " + target + ")";
+        String requirementText = problem + audience + "\n\n" + outcome;
+        SpecDraft draft = new SpecDraft(
+                problem + audience,
+                outcome + "\n\nGate-G0-Entscheidungsgrund: " + decisionReason,
+                List.of(new SpecDraft.RequirementDraft("core", title, requirementText, List.of(),
+                        List.of("Lodestar " + ideaRef))),
+                "",
+                List.of(),
+                List.of());
+        return applyDraft(workItemId, draft, authorPersonaId);
     }
 
     // ---- Bearbeiten ----

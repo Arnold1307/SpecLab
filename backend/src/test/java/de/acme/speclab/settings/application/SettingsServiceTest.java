@@ -1,5 +1,6 @@
 package de.acme.speclab.settings.application;
 
+import de.acme.speclab.shared.SecretCipher;
 import de.acme.speclab.TestcontainersConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -31,7 +31,7 @@ SpecLab ist der Arbeitsplatz, an dem Requirements Engineers, POs und BAs eine Sp
 
 **Akteur:** PO oder RE.
 **Ablauf:** Freigegebene Spec als `factory-spec/v1` exportieren. Der Export trägt Ziel, Nicht-Ziele, nummerierte Akzeptanzkriterien (`AK-n`), Ticket-Plan-Snapshot, SHA-256-Prüfsumme und Audit-Einträge. Die lokale Strukturprüfung prüft den Export.
-**Ergebnis:** Markdown-Datei, die ACTOR und der Prüfstand lesen.
+**Ergebnis:** Markdown-Datei, die ACTOR und der Prüfstand lesen. Danach zeigt die Seite die Commit-Zeile `Spec-Ref: <Ticket>` und die Review-Freigaben zum Kopieren in `specs/approvals.json`. Der Endpunkt `GET /api/export/specs/{vid}/approvals` liefert dieselben Angaben aus den Gate-1-Freigaben in demselben Format. Damit ordnet ReleaseProof Änderungen der Spec und ihren Freigebenden zu.
 **Grenze:** Ein Export, der die Strukturprüfung nicht besteht, wird abgelehnt.
 
 ## UC-6: Akzeptanz (Gate 2) und Release (Gate 3)

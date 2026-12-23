@@ -70,7 +70,7 @@ Design: `docs/superpowers/specs/2026-10-16-speclab-stufe3-de-prototyping-design.
 **Follow-ups**
 - [x] Playwright E2E suite in CI — the `e2e` job builds the frontend, serves it via `vite preview` on 8081 and runs the API-mocked suite (7 tests incl. axe); no backend needed
 - [x] DB credentials via environment instead of fixed values in `docker-compose.yml` — `SPECLAB_DB_USER`/`SPECLAB_DB_PASSWORD` are required (compose fails fast), template in `.env.example`; backend `application.yml` reads the same variables
-- [ ] k6 load test in CI (runbook exists in `docs/LOAD_TEST.md`, not wired into the pipeline)
+- [x] k6 load test in CI — manual workflow `load-test.yml` (`workflow_dispatch`, PostgreSQL service, backend, `grafana/k6`); verified locally: 25 VUs, 4 min, 0 % failed, p95 ≈ 9 ms
 
 ---
 
@@ -127,7 +127,7 @@ Blueprint: `docs/superpowers/specs/2026-10-18-speclab-ki-sdlc-workflow-design.md
   - Publish specs to wiki
   - Link to design docs
   - Keep in sync
-- [ ] Webhook support
+- [x] Webhook support — signierte ausgehende Webhooks (Modul `webhook`, V33): Abos per Admin-API `/api/admin/webhooks`, Zustellung mit Wiederholung und Backoff, Zustellprotokoll pro Abo. Ziele nur https und ohne interne Adressen. Admin-Oberfläche unter `/admin/webhooks` (E2E-Test `webhooks.spec.ts`). Offen: Secret-Rotation, Wiederholung einzelner Zustellungen.
   - Event-driven integrations
   - CI/CD pipeline triggers
   - Third-party notifications
@@ -291,9 +291,10 @@ Current:
 - Persona taken from the session only; admin role for account management
 - API key and bootstrap admin via environment variables
 - Parameterized JPA queries
+- Optional OIDC login (oauth2Login), active when a client registration is configured (see docs/08-operations.md)
 
 Target:
-- OAuth2/OIDC integration
+- OIDC login in production operation (verify configuration against the company IdP)
 - DB credentials and other secrets via a secrets store
 - API key rotation
 - Encrypted secrets management

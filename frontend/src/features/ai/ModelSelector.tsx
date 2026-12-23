@@ -16,7 +16,7 @@ export function ModelSelector({ purpose, disabled = false }: { purpose: AiPurpos
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>Modell · {LABELS[purpose]}</Label>
-      <select id={id} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+      <select id={id} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
         value={value} disabled={disabled || save.isPending || catalog.isPending || selection.isPending || models.length === 0}
         onChange={(event) => {
           const model = models.find((entry) => JSON.stringify([entry.provider, entry.model]) === event.target.value);

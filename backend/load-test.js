@@ -16,29 +16,39 @@ export const options = {
 
 const BASE_URL = 'http://localhost:8080';
 // Account for the load test (set LOAD_USERNAME / LOAD_PASSWORD). Sessions are cookie based;
-// k6 keeps a cookie jar per VU, state-changing requests also need the CSRF header.
+// state-changing requests also need the CSRF header.
+// The session and CSRF cookies are read from the login response and sent as explicit headers:
+// the k6 cookie jar dropped the session after the first request in our runs (401 from then on).
 const USERNAME = __ENV.LOAD_USERNAME || '';
 const PASSWORD = __ENV.LOAD_PASSWORD || '';
 
 let loggedIn = false;
-
-function csrfToken() {
-  const cookies = http.cookieJar().cookiesForURL(BASE_URL);
-  return cookies['XSRF-TOKEN'] ? cookies['XSRF-TOKEN'][0] : '';
-}
+let sessionCookie = '';
+let xsrfToken = '';
 
 function login() {
   http.get(`${BASE_URL}/api/auth/status`, { tags: { name: 'auth_status' } });
+  const cookies = http.cookieJar().cookiesForURL(BASE_URL);
   const res = http.post(
     `${BASE_URL}/api/auth/login`,
     JSON.stringify({ username: USERNAME, password: PASSWORD }),
     {
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': cookies['XSRF-TOKEN'] ? cookies['XSRF-TOKEN'][0] : '',
+      },
       tags: { name: 'login' },
     },
   );
   check(res, { 'login ok': (r) => r.status === 200 });
-  return res.status === 200;
+  if (res.status === 200) {
+    // The login response sets a fresh XSRF-TOKEN after an expired one; the last one is valid.
+    const xsrf = res.cookies['XSRF-TOKEN'];
+    const session = res.cookies['SESSION'];
+    xsrfToken = xsrf ? xsrf[xsrf.length - 1].value : '';
+    sessionCookie = session ? `SESSION=${session[0].value}` : '';
+  }
+  return res.status === 200 && sessionCookie !== '';
 }
 
 export default function () {
@@ -49,8 +59,7 @@ export default function () {
       return;
     }
   }
-  // Session cookie is sent by the VU cookie jar; CSRF header is needed for writes.
-  const headers = { 'X-XSRF-TOKEN': csrfToken() };
+  const headers = { Cookie: `${sessionCookie}; XSRF-TOKEN=${xsrfToken}`, 'X-XSRF-TOKEN': xsrfToken };
   // Scenario 1: Basic API health check
   group('Health Check', () => {
     const res = http.get(`${BASE_URL}/api/board`, {

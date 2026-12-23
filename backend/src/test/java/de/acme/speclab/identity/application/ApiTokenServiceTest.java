@@ -209,4 +209,11 @@ class ApiTokenServiceTest {
                 .isInstanceOf(DomainRuleViolation.class)
                 .hasMessage("Der Scope spec:export braucht ein Projekt.");
     }
+
+    @Test
+    void ideaImportTokenWithoutProjectIsRejected() {
+        assertThatThrownBy(() -> service.createToken("Import", "tom", null, Set.of("idea:import"), null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Der Scope idea:import braucht ein Projekt.");
+    }
 }

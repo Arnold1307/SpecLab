@@ -21,14 +21,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/shared/EmptyState';
-import { useProjectOptional } from '@/app/projectContext';
+import { useProjectOptional, useActiveProjectId } from '@/app/projectContext';
 import { listReleasedSpecs } from '@/api/knowledgeApi';
 import { useQuery } from '@tanstack/react-query';
 
 export default function VersionsPage() {
   const projectCtx = useProjectOptional();
   const activeProject = projectCtx?.activeProject ?? null;
-  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL');
+  const boardProjectId = useActiveProjectId();
+  const { data: board, isLoading: isBoardLoading, isError: isBoardError, error: boardError } = useBoard('ALL', boardProjectId);
   const allCards =
     board?.columns.flatMap((col) => col.cards.map((c) => ({ ...c, stage: col.stage }))) ?? [];
   const [selectedKey, setSelectedKey] = useState<string>('');

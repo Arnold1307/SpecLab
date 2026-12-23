@@ -1,4 +1,5 @@
 import { useMyDay } from '@/api/hooks';
+import { useActiveProjectId } from '@/app/projectContext';
 import { AppLayout } from './AppLayout';
 import { usePersona } from '@/app/personaContext';
 
@@ -9,6 +10,7 @@ export function AppLayoutWithCounts() {
 }
 
 function CountedLayout() {
-  const { data } = useMyDay();
+  const counterProjectId = useActiveProjectId();
+  const { data } = useMyDay(counterProjectId);
   return <AppLayout approvals={data?.tasks?.filter((t) => t.kind === 'APPROVE').length ?? 0} />;
 }

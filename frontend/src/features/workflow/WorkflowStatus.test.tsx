@@ -65,6 +65,29 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe('WorkflowStatus', () => {
+  it('explains that the gate workflow is separate from the ticket phase', () => {
+    renderWithQuery(<WorkflowStatus initialStatus={mockStatus} />);
+
+    expect(screen.getByRole('heading', { name: 'Freigabe-Workflow' })).toBeInTheDocument();
+    expect(screen.getByText(/läuft unabhängig von der Ticket-Phase/i)).toBeInTheDocument();
+  });
+
+  it('shows "Keine Freigabe nötig" instead of a 0/0 gate when the current phase needs no approval', () => {
+    renderWithQuery(
+      <WorkflowStatus
+        initialStatus={{
+          ...mockStatus,
+          currentStage: 'draft',
+          gateStatus: { stageId: 'draft', requiredApprovals: 0, approvalCount: 0, gateMet: true },
+          currentGate: { stage: 'draft', requiredApprovals: 0, approvedCount: 0, met: true },
+        }}
+      />
+    );
+
+    expect(screen.getByRole('status', { name: 'Keine Freigabe nötig in dieser Phase' })).toBeInTheDocument();
+    expect(screen.queryByText(/0\/0/)).not.toBeInTheDocument();
+  });
+
   it('renders status header and embedded timeline', () => {
     renderWithQuery(<WorkflowStatus initialStatus={mockStatus} />);
 
