@@ -93,8 +93,8 @@ nicht idempotent: ein zweiter Lauf erzeugt weitere Tickets. Danach das Frontend
 mit `npm run dev` starten (http://localhost:5173).
 
 Die Screenshots aller Seiten (angemeldet als Demo-Nutzer und Admin) liegen unter
-[docs/screenshots/app/](docs/screenshots/app/README.md). Das Screenshot-Ticket
-aus [docs/local-demo.md](docs/local-demo.md) bleibt ein manueller Schritt.
+[docs/screenshots/app/](docs/screenshots/app/README.md). Wie die gezeigten
+Daten entstanden sind, steht dort.
 Diese Zugangsdaten nicht ausserhalb der isolierten lokalen Demo verwenden.
 
 ## Tests
@@ -128,10 +128,9 @@ Für den schnellen Überblick und einen lokalen ersten Start: [INTRODUCTION.md](
 Die [Architekturübersicht](docs/overview.svg) ergänzt die
 [Dokumentationsübersicht](docs/README.md).
 
-![Angemeldeter SpecLab-Arbeitsbereich mit synthetischem Demo-Ticket](docs/screenshots/ui.png)
+![SpecLab-Startseite „Mein Tag“ mit synthetischen Demo-Tickets](docs/screenshots/ui.png)
 
-*Die Aufnahme zeigt den angemeldeten lokalen Demo-Nutzer und ein synthetisches
-Ticket, keine Login-Seite.*
+*Die Aufnahme zeigt das lokale Demo-Konto `admin` mit synthetischen Tickets.*
 
 ## Engineering-Leitfaden und Agenten
 
