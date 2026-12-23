@@ -4,7 +4,9 @@ Aufgenommen am 2026-12-20 mit dem Profil `golden-path` (synthetische Demo-Konten
 
 - Anmeldung für die meisten Seiten: `tom` (DEV), Passwort `golden-path-demo`.
 - Admin-Seiten (`21`–`24`): Konto `admin` (Admin, Rolle RE).
-- Die Work-Item-Seiten zeigen `PROJ-387`. Die Demo-Daten stammten zum Aufnahmezeitpunkt aus einer manuell angelegten Datenbank; `scripts/demo-data.sh` erzeugt dieselben Titel in anderer Reihenfolge der Schlüssel.
+- Stand 2026-12-23: `07-work-item-spec.png` neu aufgenommen, nach Klick auf „Paket erzeugen“ im Abschnitt „Übergabepaket für externe Werkzeuge (factory-spec/v1)“. Zu sehen ist der Hinweis „Für den Release-Nachweis“ mit dem `Spec-Ref`-Zeilenvorschlag und dem Hinweis auf die fehlende Personen-Freigabe. Die übrigen Screenshots sind unverändert vom 2026-12-20.
+
+Die Work-Item-Seiten zeigen `PROJ-387`. Die Demo-Daten stammten zum Aufnahmezeitpunkt aus einer manuell angelegten Datenbank; `scripts/demo-data.sh` erzeugt dieselben Titel in anderer Reihenfolge der Schlüssel.
 
 | Datei | Route | Ansicht |
 |---|---|---|
