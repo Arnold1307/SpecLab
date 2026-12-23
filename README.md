@@ -4,6 +4,15 @@ Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers
 
 **Stand 22.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
 
+## So sieht es aus
+
+| | |
+|---|---|
+| ![Board mit den Phasen von Entwurf bis Dev-Staging](docs/screenshots/app/03-board.png) **Board:** Jede Anforderung mit ihrer Phase, vom Entwurf bis zur Produktion | ![Werkstatt mit Rückfragen der KI](docs/screenshots/app/06-work-item-werkstatt.png) **Werkstatt:** Die KI fragt nach, bis die Anforderung klar ist |
+| ![Spec mit Qualitätsampel](docs/screenshots/app/07-work-item-spec.png) **Spec:** Die Qualitätsampel nennt je Prüfpunkt den Grund | ![Release-Ansicht mit Freigabe nach Production](docs/screenshots/app/10-work-item-release.png) **Release:** Gate 3 mit Freigabe nach Production |
+
+Alle Bilder zeigen das lokale Demo-System mit erfundenen Tickets. [Alle Ansichten](docs/screenshots/app/README.md)
+
 ## Funktionen
 
 - Features und Work Items, Workshops, Spec-Dokumente mit Versionen und Qualitätsampel
@@ -131,6 +140,13 @@ Die [Architekturübersicht](docs/overview.svg) ergänzt die
 ![SpecLab-Startseite „Mein Tag“ mit synthetischen Demo-Tickets](docs/screenshots/ui.png)
 
 *Die Aufnahme zeigt das lokale Demo-Konto `admin` mit synthetischen Tickets.*
+
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
 
 ## Engineering-Leitfaden und Agenten
 
