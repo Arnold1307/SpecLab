@@ -27,6 +27,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Stabile Kriterien-IDs: Akzeptanzkriterien erhalten eine persistierte Identität (`scenario_key`, `criterion_number`, Migration `V26__scenario_criterion_identity.sql`). `CriterionIdResolver` vergibt `AK-1`, `AK-2`, … auch über veränderte Versionen (4. November).
 - Ticket-Plan-Snapshot im Export `factory-spec/v1` im Abschnitt `## Hintergrund` (4. November).
 
+### Fixed
+- Der Verlauf nennt jede Phase beim Namen. Nach Gate 1 stand dort „null · Gate 1: …“, ebenso bei Demo, Abnahme, Release und Archiv.
+
 ### Removed
 - Optionaler Pontix-Validator für den Export (`PontixFactorySpecValidator`, `SPECLAB_PONTIX_VALIDATOR_*`). Pontix wurde aus dem SDLC-Portfolio entfernt (ADR-002, revidiert 12.12.2026); es gilt nur die lokale Strukturprüfung (12. Dezember).
 
