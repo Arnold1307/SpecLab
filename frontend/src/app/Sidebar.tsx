@@ -1,5 +1,6 @@
+import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { NavLink } from 'react-router';
-import { Home, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2, Search } from 'lucide-react';
+import { Home, Inbox, Map as MapIcon, Repeat, KanbanSquare, CheckCircle2, FlaskConical, MessageSquareCode, Rocket, Archive, TrendingUp, Plus, Users, FolderKanban, Key, BookOpen, Settings2, Search } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { usePersona } from '@/app/personaContext';
 
@@ -32,7 +33,10 @@ export function Sidebar({ approvals, onNavigate }: { approvals: number; onNaviga
       </NavLink>
       <p className="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Arbeiten</p>
       <NavItem to="/" label="Mein Tag" icon={Home} onNavigate={onNavigate} />
+      <NavItem to="/posteingang" label="Posteingang" icon={Inbox} onNavigate={onNavigate} />
       <NavItem to="/board" label="Board" icon={KanbanSquare} onNavigate={onNavigate} />
+      <NavItem to="/zyklen" label="Zyklen" icon={Repeat} onNavigate={onNavigate} />
+      <NavItem to="/roadmap" label="Roadmap" icon={MapIcon} onNavigate={onNavigate} />
       <NavItem to="/freigaben" label="Freigaben" icon={CheckCircle2} count={approvals} onNavigate={onNavigate} />
       <NavItem to="/abnahmen" label="Abnahmen" icon={FlaskConical} onNavigate={onNavigate} />
       <p className="px-3 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Wissen</p>
@@ -45,8 +49,12 @@ export function Sidebar({ approvals, onNavigate }: { approvals: number; onNaviga
       <NavItem to="/archiv" label="Archiv" icon={Archive} onNavigate={onNavigate} />
       <NavItem to="/trends" label="Trends" icon={TrendingUp} onNavigate={onNavigate} />
       {admin && <NavItem to="/admin/users" label="Konten" icon={Users} onNavigate={onNavigate} />}
+      {admin && <NavItem to="/admin/webhooks" label="Webhooks" icon={Rocket} onNavigate={onNavigate} />}
       {admin && <NavItem to="/admin/settings" label="Einstellungen" icon={Settings2} onNavigate={onNavigate} />}
       {(admin || auditor) && <NavItem to="/audit" label="Audit-Log" icon={Archive} onNavigate={onNavigate} />}
+      <div className="mt-auto border-t border-border pt-3">
+        <ProjectSwitcher />
+      </div>
     </nav>
   );
 }

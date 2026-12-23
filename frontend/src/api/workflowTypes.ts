@@ -98,40 +98,38 @@ export type WorkflowEventView = {
   createdAt: string;
 };
 
+/** Entspricht dem Backend-Record PendingApprovalView. */
 export type PendingApprovalView = {
-  instanceId: string;
+  workflowInstanceId: string;
   workItemId: string;
-  ticketKey: string;
-  title: string;
+  workItemKey: string;
+  workItemTitle: string;
   currentStage: string;
   stageEnteredAt: string;
   requiredApprovals: number;
-  currentApprovals: number;
-  approvers: string[];
-  deadline?: string | null;
+  approvedCount: number;
 };
 
+/** Entspricht dem Backend-Record BoardCardView (GET /api/workflows/board). */
 export type BoardCardView = {
-  instanceId: string;
+  workflowInstanceId: string;
   workItemId: string;
-  ticketKey: string;
+  key: string;
   title: string;
   priority: string;
+  category: string;
   currentStage: string;
   stageEnteredAt: string;
-  timeInStageSeconds: number;
-  gateMet: boolean;
   paused: boolean;
+  awaitingUser: boolean;
+  approvedCount: number;
   requiredApprovals: number;
-  currentApprovals: number;
-  approvers: string[];
-  deadline?: string | null;
-  isOverdue: boolean;
 };
 
+/** Entspricht dem Backend-Record BoardColumnView. */
 export type BoardColumnView = {
-  stageId: string;
-  stageName: string;
+  stage: string;
+  label: string;
   cards: BoardCardView[];
 };
 

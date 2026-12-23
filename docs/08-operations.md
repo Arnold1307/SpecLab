@@ -7,7 +7,9 @@ Umgebungsvariablen, Daten und Backups, Health-Probes, SSO (OIDC), API-Tokens, Mu
 
 | Betriebsart | Start | Datenbestand | KI |
 |---|---|---|---|
-| **Produktion** | `docker compose up -d --build` | nur Schema, keine Seed-Daten | Anthropic Claude (`ANTHROPIC_API_KEY` Pflicht) |
+| **Standalone** | `SPECLAB_SPRING_PROFILES=standalone docker compose up -d --build` | eigenes PostgreSQL; keine Schwester-Dienste | Anthropic Claude (`ANTHROPIC_API_KEY` erforderlich) |
+| **Integrated** | `SPECLAB_SPRING_PROFILES=integrated docker compose up -d --build` | eigenes PostgreSQL | company-mcp Gateway (Base-URL, Token und Tenant-ID erforderlich) |
+| **Produktion** | `SPECLAB_SPRING_PROFILES=prod docker compose up -d --build` | nur Schema, keine Seed-Daten | Anthropic Claude; alternativ `integrated,prod` für company-mcp |
 
 Eine Datenbank, die mit einer älteren Version mit Seed-Daten angelegt wurde, enthält
 Flyway-Versionen (`2`, `5`), die es nicht mehr gibt. Der Start bricht dann mit `Detected applied migration not resolved locally`
@@ -17,8 +19,11 @@ ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 
 | Variable | Pflicht | Wirkung |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | im Produktionsbetrieb ja | Fehlt oder ist leer (oder `missing`), bricht der Backend-Start mit einer Fehlermeldung ab. |
-| `SPECLAB_AI_PROVIDER` | nein (Standard `anthropic`) | Einziger erlaubter Wert ist `anthropic`. Jeder andere Wert bricht den Start ab. |
+| `ANTHROPIC_API_KEY` | bei `standalone` und `prod` ohne `integrated` ja | Fehlt oder ist leer (oder `missing`), bricht der Backend-Start mit einer Fehlermeldung ab. |
+| `SPECLAB_SPRING_PROFILES` | nein (Standard `standalone`) | `standalone`, `integrated`, `prod` oder `integrated,prod`; `golden-path` bleibt eine separate Demo. |
+| `SPECLAB_AI_GATEWAY_BASE_URL` | bei `integrated` ja | company-mcp Gateway-Basis, typischerweise `http://host.docker.internal:8080/llm/v1`. |
+| `SPECLAB_AI_GATEWAY_TOKEN` | bei `integrated` ja | Service-Token für das company-mcp Gateway. |
+| `SPECLAB_AI_GATEWAY_TENANT_ID` | bei `integrated` ja | UUID des Gateway-Mandanten. |
 | `SPECLAB_BOOTSTRAP_ADMIN_USERNAME` | beim ersten Start empfohlen | Legt ein Admin-Konto an, solange kein Konto existiert. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
@@ -32,6 +37,7 @@ Beispiel für den ersten Produktionsstart:
 
 ```bash
 cp .env.example .env    # Werte prüfen und anpassen — die .env ist git-ignoriert
+SPECLAB_SPRING_PROFILES=prod \
 ANTHROPIC_API_KEY=sk-ant-... \
 SPECLAB_DB_USER=speclab-owner \
 SPECLAB_DB_PASSWORD='sicheres-passwort' \
@@ -106,6 +112,7 @@ Freigegebene Spec-Versionen (Status `APPROVED`, `SUPERSEDED`) sind für Entwickl
 
 - **Markdown-Paket:** `GET /api/export/specs/{versionId}` mit Token, liefert eine Datei mit Versions-ID, Anforderungen, Quellen, Szenarien, Annahmen, Entscheidungen, Glossar und Standards.
 - **Factory-Spec-Paket:** `GET /api/export/specs/{versionId}/factory-spec` mit API-Token (Scope `spec:export`, Rolle DEV oder QA) oder `GET /api/specs/{versionId}/factory-spec` mit menschlicher Sitzung. Die Sitzung nutzt dieselbe Projekt-Leseberechtigung wie der ZIP-Export; API-Tokens werden am Sitzungs-Endpunkt mit `403` abgewiesen. Beide Endpunkte liefern Markdown mit YAML-Frontmatter im gemeinsamen Format `factory-spec/v1` (`text/markdown`) und den SHA-256-Hash im Header `X-Factory-Spec-Hash`. Vor der Ausgabe prüft `StructuralFactorySpecValidator` Pflichtabschnitte, Frontmatter, Akzeptanzkriterien und Feldlängen. Die Regeln sind lokal nach vorhandenen Validator-Implementierungen umgesetzt; es gibt noch keine gemeinsam genutzte Validator-Abhängigkeit. Das Paket wird zum Download bereitgestellt und nicht automatisch an externe Werkzeuge übertragen.
+- **Freigaben für ReleaseProof:** `GET /api/export/specs/{versionId}/approvals` mit API-Token (Scope `spec:export`, gleiche Regeln wie beim Paket) liefert die Gate-1-Freigaben als JSON mit `ref`, `version`, `by` und `at` für `releaseproof --approvals`. Die Seite „Für den Release-Nachweis“ kopiert dagegen die Review-Freigaben. Die beiden Quellen sind noch nicht vereinheitlicht; welche Freigabe der Nachweis zählt, muss vor dem Pilot festgelegt werden.
 - **MCP-Server:** `POST /mcp` (JSON-RPC 2.0, Streamable HTTP mit einer JSON-Antwort je Anfrage). Werkzeuge `search_specs` und `get_spec`, Ressourcen `speclab://spec/{versionId}`. Liefert dasselbe Paket wie der Export.
 
 Regeln:
@@ -240,6 +247,9 @@ Jira Cloud um. Die lokalen Tickets sind dann nicht mehr sichtbar.
 | Variable | Pflicht bei Jira | Wirkung |
 |---|---|---|
 | `SPECLAB_JIRA_ENABLED` | ja | `true` aktiviert die Jira-Anbindung |
+| `SPECLAB_WEBHOOKS_ALLOW_HTTP` | nein (Standard `false`) | Erlaubt `http://`-Ziele für Webhooks. Nur für lokale Tests. |
+| `SPECLAB_WEBHOOKS_ALLOW_PRIVATE_TARGETS` | nein (Standard `false`) | Erlaubt interne Ziel-Adressen für Webhooks. Nur für lokale Tests. |
+| `SPECLAB_WEBHOOKS_TIMEOUT` / `SPECLAB_WEBHOOKS_POLL_INTERVAL` | nein (Standard `PT5S`) | Zeitlimit je Versand und Abfrageintervall des Relays. |
 | `SPECLAB_JIRA_BASE_URL` | ja | z. B. `https://<site>.atlassian.net` |
 | `SPECLAB_JIRA_EMAIL` | ja | Konto, unter dem der Token läuft |
 | `SPECLAB_JIRA_API_TOKEN` | ja | API-Token; nur über die Umgebung, nie im Repository |

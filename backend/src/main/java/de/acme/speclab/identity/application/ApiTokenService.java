@@ -31,7 +31,8 @@ public class ApiTokenService {
             "spec:read",
             "spec:write",
             "spec:export",
-            "project:read"
+            "project:read",
+            "idea:import"
     );
 
     public record CreatedApiToken(ApiToken token, String rawToken) {}
@@ -72,6 +73,9 @@ public class ApiTokenService {
         }
         if (scopes.contains("spec:export") && projectId == null) {
             throw new DomainRuleViolation("Der Scope spec:export braucht ein Projekt.");
+        }
+        if (scopes.contains("idea:import") && projectId == null) {
+            throw new DomainRuleViolation("Der Scope idea:import braucht ein Projekt.");
         }
         if (expiresAt != null && expiresAt.isBefore(Instant.now())) {
             throw new DomainRuleViolation("Ablaufdatum darf nicht in der Vergangenheit liegen.");
