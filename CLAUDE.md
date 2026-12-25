@@ -10,7 +10,7 @@ Use the project agents in `.claude/agents/` for spec design, bounded backend and
 
 **SpecLab** is a full-stack web application for managing software specifications with AI-powered features. The architecture uses Spring Modulith (modular monolith) for the backend and React/Vite for the frontend.
 
-- **Backend**: Spring Boot 4.2.0 + Java 25, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
+- **Backend**: Spring Boot 4.2.1 + Java 25, PostgreSQL, Spring AI (Anthropic Claude integration), Spring Security with session login (Spring Session JDBC), Actuator health probes
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Container**: Docker Compose (PostgreSQL, backend, Nginx frontend as the only public entry point on port 8081)
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`) — backend `verify` + `maven-security` (with vendored `sdlc-contracts` in `backend/libs/maven-repo`, verified by `.github/scripts/check-contracts-vendored.sh`), frontend lint/build/test, Playwright e2e against the built frontend (`vite preview`, API-mocked), Docker build checks
@@ -221,10 +221,10 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ## Dependencies & Versions
 
-- Java 25, Spring Boot 4.2.0, Spring Modulith 2.2.0
-- PostgreSQL 17, Flyway 11
-- React 19, TypeScript 5.9, Vite 8.3, Tailwind CSS 4.3
-- Spring AI 2.1.0 (Anthropic integration)
+- Java 25, Spring Boot 4.2.1, Spring Modulith 2.2.0
+- PostgreSQL 17, Flyway 13.15 (`flyway.version` in `backend/pom.xml`)
+- React 19, TypeScript 5.9 (pinned: TypeScript 6 and 7 report 77 type errors in `frontend/src`), Vite 8.4, Tailwind CSS 4.3
+- Spring AI 2.1.1 (Anthropic integration)
 - Spring Security + Spring Session JDBC, Spring Boot Actuator
 - Testcontainers for PostgreSQL, Playwright for e2e
 
