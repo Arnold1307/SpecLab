@@ -16,4 +16,4 @@ speclab:
 spring:
   ai:
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY:missing}
+      api-key: ${ANTHROPIC_API_KEY:missing} # portcullis:allow sentinel only; Anthropic startup rejects a missing real key
