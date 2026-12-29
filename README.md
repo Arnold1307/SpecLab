@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 22.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
+**Stand 29.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true` als Anwendungs-Default, im lokalen HTTP-`docker-compose.yml` auf `false`, in `compose.prod.yml` erzwungen `true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
 
 ## So sieht es aus
 
