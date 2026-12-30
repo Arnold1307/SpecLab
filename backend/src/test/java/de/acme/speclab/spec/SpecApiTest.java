@@ -1,0 +1,100 @@
+package de.acme.speclab.spec;
+
+import org.springframework.test.annotation.DirtiesContext;
+import de.acme.speclab.identity.AsPersona;
+import com.jayway.jsonpath.JsonPath;
+import de.acme.speclab.TestcontainersConfig;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesRegex;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+// Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class SpecApiTest {
+    @Autowired MockMvc mvc;
+    @Autowired JdbcClient jdbc;
+    String vid;
+
+    private String sse(MvcResult started) throws Exception {
+        return mvc.perform(asyncDispatch(started)).andReturn().getResponse().getContentAsString();
+    }
+
+    @BeforeEach
+    void prepare() throws Exception {
+        jdbc.sql("DELETE FROM work_item WHERE key IN ('PROJ-347','PROJ-380')").update();
+        jdbc.sql("UPDATE local_ticket SET linked = false WHERE key IN ('PROJ-347','PROJ-380')").update();
+        mvc.perform(post("/api/work-items/from-ticket").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ticketKey\":\"PROJ-347\"}"));
+        String sid = JsonPath.read(mvc.perform(post("/api/work-items/PROJ-347/workshop").with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        sse(mvc.perform(post("/api/workshops/" + sid + "/next").with(AsPersona.as("lena"))).andReturn());
+        String q = JsonPath.read(mvc.perform(get("/api/workshops/" + sid).with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.pendingQuestionId");
+        sse(mvc.perform(post("/api/workshops/" + sid + "/answers").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"questionId\":\"" + q + "\",\"text\":\"Stripe und PayPal\"}")).andReturn());
+        String body = sse(mvc.perform(post("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
+                .andExpect(request().asyncStarted()).andReturn());
+        assertThat(body).contains("event:message");
+        vid = JsonPath.read(mvc.perform(get("/api/work-items/PROJ-347/spec").with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    @Test
+    void filesAndQualityAreAvailable() throws Exception {
+        mvc.perform(get("/api/specs/" + vid + "/files").with(AsPersona.as("lena")))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$[3].path").value("openspec/changes/payment-retry-bei-fehlgeschlagenen/specs/payment/spec.md"));
+        mvc.perform(get("/api/specs/" + vid + "/quality").with(AsPersona.as("lena")))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.checks.length()").value(6));
+    }
+
+    @Test
+    void submitNeedsConfirmationForWarningsAndOnlyOnce() throws Exception {
+        mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":false}"))
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.detail").value("Die Qualitätsampel zeigt Hinweise. Bitte bestätigen, dass du trotzdem einreichen möchtest."));
+        mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.status").value("IN_REVIEW"))
+           .andExpect(jsonPath("$.mergeRequestRef").doesNotExist());
+        mvc.perform(get("/api/work-items/PROJ-347").with(AsPersona.as("lena")))
+           .andExpect(jsonPath("$.stage").value("APPROVAL"));
+        mvc.perform(post("/api/specs/" + vid + "/submit").with(AsPersona.as("lena"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWarnings\":true}"))
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.detail").value("Diese Version wurde bereits eingereicht."));
+        Integer transitions = jdbc.sql("SELECT count(*) FROM stage_transition t JOIN work_item w ON t.work_item_id = w.id WHERE w.key = 'PROJ-347' AND t.to_stage = 'APPROVAL'").query(Integer.class).single();
+        assertThat(transitions).isEqualTo(1);
+    }
+
+    @Test
+    void addScenarioValidatesInput() throws Exception {
+        String req = JsonPath.read(mvc.perform(get("/api/specs/" + vid).with(AsPersona.as("lena")))
+                .andReturn().getResponse().getContentAsString(), "$.requirements[0].id");
+        mvc.perform(post("/api/specs/" + vid + "/scenarios").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"requirementId\":\"" + req + "\",\"title\":\"\",\"given\":\"a\",\"when\":\"b\",\"then\":\"c\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields.title").value("Bitte einen Titel angeben."));
+        mvc.perform(post("/api/specs/" + vid + "/scenarios").with(AsPersona.as("lena")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"requirementId\":\"" + req + "\",\"title\":\"Neu\",\"given\":\"a\",\"when\":\"b\",\"then\":\"c\"}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.requirements[0].scenarios[?(@.title=='Neu')].origin").value("MANUAL"));
+    }
+}

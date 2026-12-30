@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+target/
+**/target/
+*.log
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store

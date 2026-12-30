@@ -1,0 +1,73 @@
+spring:
+  application.name: speclab
+  threads.virtual.enabled: true
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/speclab
+    username: speclab
+    password: speclab
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration   # nur Schema-DDL
+    clean-disabled: true         # flyway.clean() ist gesperrt
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:missing}
+      chat.options:
+        model: claude-sonnet-5
+        max-tokens: 4096
+  mvc.problemdetails.enabled: true
+  session:
+    jdbc.initialize-schema: never   # SPRING_SESSION tables come from Flyway (V6__identity.sql)
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+speclab:
+  # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
+  # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
+  #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
+  #   SPECLAB_BOOTSTRAP_ADMIN_PASSWORD  - Pflicht, wenn USERNAME gesetzt ist; mindestens 10 Zeichen
+  #   SPECLAB_BOOTSTRAP_ADMIN_PERSONA   - Pflicht, wenn USERNAME gesetzt ist; ID einer vorhandenen Persona
+  ai:
+    provider: ${SPECLAB_AI_PROVIDER:anthropic}
+    api-key-present: ${ANTHROPIC_API_KEY:}
+    question-timeout: 30s
+    spec-timeout: 120s
+    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Welle 1: nur Anbieter anthropic.
+    models:
+      - provider: anthropic
+        model: claude-sonnet-5
+        label: Claude Sonnet 5
+        capabilities: [text, structured_output, tool_use]
+  jira:
+    # Jira Cloud adapter (Phase D). Off by default; the local ticket adapter serves tickets until enabled.
+    enabled: ${SPECLAB_JIRA_ENABLED:false}
+    base-url: ${SPECLAB_JIRA_BASE_URL:}
+    email: ${SPECLAB_JIRA_EMAIL:}
+    api-token: ${SPECLAB_JIRA_API_TOKEN:}
+    project-key: ${SPECLAB_JIRA_PROJECT_KEY:}
+    poll-interval: ${SPECLAB_JIRA_POLL_INTERVAL:60s}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+springdoc.api-docs.path: /v3/api-docs
+workflow:
+  auto-approve: true

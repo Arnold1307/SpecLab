@@ -1,0 +1,102 @@
+package de.acme.speclab.compose;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.YamlMapFactoryBean;
+import org.springframework.core.io.FileSystemResource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+// Structure checks on the deployment files. Surefire runs in backend/, so the repository root is "..".
+class DockerComposeValidationTest {
+
+    private static final Path ROOT = Path.of("..");
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> compose() {
+        YamlMapFactoryBean yaml = new YamlMapFactoryBean();
+        yaml.setResources(new FileSystemResource(ROOT.resolve("docker-compose.yml")));
+        return yaml.getObject();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> service(String name) {
+        return (Map<String, Object>) ((Map<String, Object>) compose().get("services")).get(name);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> asStrings(Object value) {
+        return ((List<Object>) value).stream().map(String::valueOf).toList();
+    }
+
+    @Test
+    void everyServiceRestartsUnlessStopped() {
+        Map<String, Object> services = (Map<String, Object>) compose().get("services");
+        assertThat(services.keySet()).containsExactlyInAnyOrder("db", "backend", "frontend");
+        services.keySet().forEach(name ->
+            assertThat(service(name).get("restart")).as(name).isEqualTo("unless-stopped"));
+    }
+
+    @Test
+    void postgresDataLivesInANamedVolume() {
+        assertThat(asStrings(service("db").get("volumes")))
+            .contains("postgres_data:/var/lib/postgresql/data");
+        assertThat((Map<String, Object>) compose().get("volumes")).containsKey("postgres_data");
+    }
+
+    @Test
+    void backendIsReachableOnlyThroughTheNetwork() {
+        assertThat(service("backend")).doesNotContainKey("ports");
+        assertThat(asStrings(service("backend").get("expose"))).containsExactly("8080");
+    }
+
+    @Test
+    void frontendIsTheOnlyApplicationIngress() {
+        assertThat(asStrings(service("frontend").get("ports"))).containsExactly("8081:80");
+    }
+
+    @Test
+    void frontendStartsOnlyAfterBackendIsHealthy() {
+        Map<String, Object> dependsOn = (Map<String, Object>) service("frontend").get("depends_on");
+        assertThat(((Map<String, Object>) dependsOn.get("backend")).get("condition")).isEqualTo("service_healthy");
+    }
+
+    @Test
+    void backendHealthcheckUsesReadinessProbe() {
+        Map<String, Object> healthcheck = (Map<String, Object>) service("backend").get("healthcheck");
+        assertThat(String.join(" ", asStrings(healthcheck.get("test"))))
+            .contains("http://localhost:8080/actuator/health/readiness");
+    }
+
+    @Test
+    void databaseHealthcheckUsesPgIsReady() {
+        Map<String, Object> healthcheck = (Map<String, Object>) service("db").get("healthcheck");
+        assertThat(String.join(" ", asStrings(healthcheck.get("test")))).contains("pg_isready -U speclab");
+    }
+
+    @Test
+    void nginxSetsSecurityHeadersAlsoForImmutableAssets() throws Exception {
+        String nginx = Files.readString(ROOT.resolve("frontend/nginx.conf"));
+        assertThat(nginx)
+            .contains("add_header X-Frame-Options \"SAMEORIGIN\" always;")
+            .contains("add_header X-Content-Type-Options \"nosniff\" always;")
+            .contains("add_header Referrer-Policy \"strict-origin-when-cross-origin\" always;")
+            .contains("location /assets/")
+            .contains("Cache-Control \"public, max-age=31536000, immutable\"")
+            .contains("proxy_buffering off;")
+            .contains("try_files $uri /index.html;");
+        // add_header inside a location replaces the server-level headers, so the asset block repeats them.
+        assertThat(nginx.split("X-Frame-Options", -1)).hasSize(3); // two occurrences: server block and assets block
+    }
+
+    @Test
+    void actuatorStaysInternalAndIsNotServedAsAppFallback() throws Exception {
+        // Without this block the SPA fallback would answer /actuator/* with index.html and status 200.
+        assertThat(Files.readString(ROOT.resolve("frontend/nginx.conf")))
+            .contains("location /actuator/ {\n    return 404;\n  }");
+    }
+}

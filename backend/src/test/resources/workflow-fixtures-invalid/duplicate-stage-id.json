@@ -1,0 +1,9 @@
+{
+  "id": "broken",
+  "name": "Broken",
+  "version": "1.0",
+  "stages": [
+    {"id": "draft", "name": "Draft"},
+    {"id": "draft", "name": "Draft again"}
+  ]
+}

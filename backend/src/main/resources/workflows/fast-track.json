@@ -1,0 +1,44 @@
+{
+  "id": "fast-track",
+  "name": "Fast-Track Approval",
+  "version": "1.0",
+  "description": "Low-risk improvements with 1 approver, 24h timeout",
+  "stages": [
+    {
+      "id": "draft",
+      "name": "Draft",
+      "description": "Drafting low-risk change",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["SpecSubmitted"],
+      "timeout": null,
+      "notifications": [],
+      "syncJiraStatus": "To Do"
+    },
+    {
+      "id": "approval",
+      "name": "Lead Review",
+      "description": "Technical review by lead engineer",
+      "approvers": ["role:lead-engineer"],
+      "requiredApprovals": 1,
+      "autoTransitionOn": [],
+      "timeout": 86400,
+      "timeoutUnit": "seconds",
+      "escalateAfterTimeout": false,
+      "escalateTo": [],
+      "notifications": ["email"],
+      "syncJiraStatus": "In Review"
+    },
+    {
+      "id": "deploy",
+      "name": "Deploy",
+      "description": "Deployment to production",
+      "approvers": [],
+      "requiredApprovals": 0,
+      "autoTransitionOn": ["ApprovedByAll"],
+      "timeout": null,
+      "notifications": ["email"],
+      "syncJiraStatus": "Done"
+    }
+  ]
+}

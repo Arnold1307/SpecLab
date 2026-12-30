@@ -1,0 +1,8 @@
+target/
+.mvn/timing
+.git/
+.gitignore
+*.md
+.idea/
+*.iml
+.worktrees/
