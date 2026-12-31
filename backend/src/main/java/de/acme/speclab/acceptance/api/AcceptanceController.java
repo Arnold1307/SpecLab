@@ -2,10 +2,13 @@ package de.acme.speclab.acceptance.api;
 
 import de.acme.speclab.acceptance.application.AcceptanceService;
 import de.acme.speclab.persona.CurrentPersona;
+import de.acme.speclab.project.ProjectAccess;
+import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.Role;
 import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.Specs;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,12 +28,15 @@ class AcceptanceController {
     private final Specs specs;
     private final CurrentPersona persona;
     private final WorkItemAccess access;
+    private final ProjectAccess projects;
 
-    AcceptanceController(AcceptanceService acceptances, Specs specs, CurrentPersona persona, WorkItemAccess access) {
+    AcceptanceController(AcceptanceService acceptances, Specs specs, CurrentPersona persona,
+                         WorkItemAccess access, ProjectAccess projects) {
         this.acceptances = acceptances;
         this.specs = specs;
         this.persona = persona;
         this.access = access;
+        this.projects = projects;
     }
 
     @PostMapping("/accept")
@@ -49,20 +55,25 @@ class AcceptanceController {
 
     /**
      * Die Abnahme-Rolle kommt aus dem Request, wird aber nur gewährt, wenn die angemeldete Person sie
-     * im Projekt dieses Items tatsächlich hat. Nur QA und RE zählen für Gate 2.
+     * im Projekt dieses Items tatsächlich hat. Nur QA und RE zählen für Gate 2. Wie bei der
+     * Workflow-Freigabe (ApprovalService) ersetzt auch ein Admin-Konto die Projektrolle nicht.
      */
     private Role gateRole(UUID specId, Role requested) {
         if (requested != Role.QA && requested != Role.RE) {
             throw new DomainRuleViolation("Abnahme ist nur für QA oder RE möglich.");
         }
-        var spec = specs.summary(specId);
-        access.require(spec.workItemId(), requested.name());
+        var item = access.read(specs.summary(specId).workItemId());
+        if (!projects.getEffectiveRoles(item.projectId(), persona.get().id(), false)
+                .contains(ProjectRole.valueOf(requested.name()))) {
+            throw new AccessDeniedException("Du hast in diesem Projekt nicht die Rolle " + requested + ".");
+        }
         return requested;
     }
 
     @GetMapping
     List<AcceptanceView> list(@PathVariable UUID specId) {
-        specs.summary(specId);
+        // Wer das Item nicht sehen darf, bekommt 404.
+        access.read(specs.summary(specId).workItemId());
         return acceptances.acceptancesFor(specId);
     }
 

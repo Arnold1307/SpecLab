@@ -5,10 +5,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ## [Unreleased]
 
 ### Security
+- Gate-2-Abnahme: Auch Admin-Konten brauchen die Projektrolle QA oder RE. Die Abnahmen eines nicht sichtbaren Items liefern 404.
 - Session- und XSRF-Cookie tragen `Secure` (Schalter `SPECLAB_SECURE_COOKIES`, Standard an; lokales http ohne TLS nur mit `false`).
 - Kein Standardpasswort mehr für die Datenbank: ohne `SPECLAB_DB_PASSWORD` startet die Anwendung nicht.
 - Demo-Konten (`golden-path-demo`) werden nur noch bei explizitem `SPECLAB_DEMO_SEED=true` angelegt (Standard aus, Commit `59aeb6d`).
 - `Strict-Transport-Security` (HSTS) in `frontend/nginx.conf` ergänzt (`642673e`) und `SECURITY.md` mit privatem GitHub-Meldeweg angelegt (`c21c47b`).
+
+### Changed
+- Lizenz von MIT auf „Alle Rechte vorbehalten“ umgestellt (31.12.2026).
 
 ### Added
 - Spec-Übergabe: Nach dem Export `factory-spec/v1` zeigt die Seite Commit-Zeile und Freigaben für den Release-Nachweis zum Kopieren. Das Paket selbst enthält keine Freigebenden; bisher meldete ReleaseProof deshalb auch freigegebene Specs als Lücke.
