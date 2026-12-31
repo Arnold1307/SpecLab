@@ -6,6 +6,7 @@ import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.shared.Role;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,12 @@ class WebhookAdminApiTest {
         personas.provisionIfAbsent("wh-user", "WH User", Role.RE, "#4f46e5");
         if (users.findByUsername("wh-admin").isEmpty()) accounts.create("wh-admin", ADMIN_PASSWORD, "wh-admin", true);
         if (users.findByUsername("wh-user").isEmpty()) accounts.create("wh-user", USER_PASSWORD, "wh-user", false);
+    }
+
+    // AdminUserApiTest teilt sich die Datenbank und erwartet genau einen aktiven Admin.
+    @AfterEach
+    void removeAdmin() {
+        users.findByUsername("wh-admin").ifPresent(users::delete);
     }
 
     @Test void withoutSessionReturns401() throws Exception {
