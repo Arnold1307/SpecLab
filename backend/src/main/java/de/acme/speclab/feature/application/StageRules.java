@@ -7,7 +7,8 @@ import org.springframework.stereotype.Component;
 import static de.acme.speclab.shared.Stage.*;
 
 @Component
-public class StageRules {
+public class StageRules implements StageRulesContract {
+    @Override
     public void checkManualMove(Stage from, Stage to, Role role, String reason) {
         if (role == Role.PO) throw new DomainRuleViolation("Das Board ist für die Rolle PO nur lesbar.");
         if (from == to) throw new DomainRuleViolation("Die Karte ist bereits in dieser Spalte.");

@@ -5,6 +5,7 @@ WORKDIR /app
 # Cache maven wrapper & pom dependencies
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+COPY libs ./libs
 RUN ./mvnw -q dependency:go-offline -B
 
 # Copy source and build artifact
