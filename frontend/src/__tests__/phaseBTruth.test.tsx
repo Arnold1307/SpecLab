@@ -4,7 +4,6 @@ import { MemoryRouter, Routes, Route, Outlet } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { PersonaProvider } from '@/app/PersonaProvider';
-import { ProjectProvider } from '@/app/ProjectProvider';
 import { expectNoA11yViolations } from '@/__tests__/a11y';
 import BoardPage from '@/pages/BoardPage';
 import AcceptanceTab from '@/pages/workitem/AcceptanceTab';
@@ -55,9 +54,6 @@ function stubApi(handler?: (pathname: string, method: string, search: string) =>
       if (pathname === '/api/personas') {
         return json(PERSONAS);
       }
-      if (pathname === '/api/projects') {
-        return json([{ id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' }]);
-      }
 
       const custom = handler?.(pathname, method, search);
       if (custom) return custom;
@@ -87,19 +83,17 @@ function renderWithHarness(
   return render(
     <QueryClientProvider client={queryClient}>
       <PersonaProvider>
-        <ProjectProvider>
-          <MemoryRouter initialEntries={[options.route ?? '/']}>
-            {options.item ? (
-              <Routes>
-                <Route path="/" element={<Outlet context={{ item: options.item }} />}>
-                  <Route index element={ui} />
-                </Route>
-              </Routes>
-            ) : (
-              ui
-            )}
-          </MemoryRouter>
-        </ProjectProvider>
+        <MemoryRouter initialEntries={[options.route ?? '/']}>
+          {options.item ? (
+            <Routes>
+              <Route path="/" element={<Outlet context={{ item: options.item }} />}>
+                <Route index element={ui} />
+              </Route>
+            </Routes>
+          ) : (
+            ui
+          )}
+        </MemoryRouter>
       </PersonaProvider>
     </QueryClientProvider>
   );
@@ -302,7 +296,7 @@ describe('SpecLab Stufe 3 Phase B: Frontend Truth & Accessibility Net', () => {
 
     // 4a: AskCodePage
     const { container: askContainer, unmount: unmountAsk } = renderWithHarness(<AskCodePage />);
-    await act(async () => {});
+    expect(await screen.findByText('Bitte wähle ein Projekt aus.')).toBeInTheDocument();
     expect(screen.queryByText('PROJ-347')).not.toBeInTheDocument();
     await expectNoA11yViolations(askContainer, 'AskCodePage');
     unmountAsk();

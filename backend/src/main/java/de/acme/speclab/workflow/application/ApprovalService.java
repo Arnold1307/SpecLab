@@ -39,12 +39,15 @@ public class ApprovalService {
     // Retained for backward-compatibility with NotificationService
     static final Map<Role, String> APPROVER_ROLE_BY_PERSONA_ROLE = Map.of(
             Role.DEV, "role:lead-engineer",
-            Role.PO, "role:product-owner");
+            Role.PO, "role:product-owner",
+            Role.REVIEWER, "role:reviewer");
 
     // ProjectRole -> stage approver role (spec 8.5 / Stufe 4 Welle 1, fail-closed).
+    // Q-1: Gate 1 (standard-approval, proposal) verlangt role:reviewer und role:product-owner.
     static final Map<ProjectRole, String> APPROVER_ROLE_BY_PROJECT_ROLE = Map.of(
             ProjectRole.DEV, "role:lead-engineer",
-            ProjectRole.PO, "role:product-owner");
+            ProjectRole.PO, "role:product-owner",
+            ProjectRole.REVIEWER, "role:reviewer");
     private static final Set<String> MAPPED_APPROVER_ROLES = Set.copyOf(APPROVER_ROLE_BY_PROJECT_ROLE.values());
 
     public static String approverRoleFor(Role personaRole) {
@@ -52,6 +55,7 @@ public class ApprovalService {
         return switch (personaRole) {
             case DEV -> "role:lead-engineer";
             case PO -> "role:product-owner";
+            case REVIEWER -> "role:reviewer";
             default -> null;
         };
     }
@@ -109,18 +113,22 @@ public class ApprovalService {
             throw new DomainRuleViolation("Persona '" + personaId + "' has already decided on stage '"
                     + stage.getId() + "'");
         }
+        Optional<SpecSummary> specOpt = specs.latestFor(instance.getWorkItemId())
+                .filter(s -> "IN_REVIEW".equals(s.status()));
+        if (decision == Decision.APPROVED
+                && specOpt.filter(spec -> personaId.equals(spec.createdBy())).isPresent()) {
+            throw new DomainRuleViolation("Die Autorin oder der Autor darf die eigene Spec nicht freigeben.");
+        }
         Instant now = Instant.now();
         decisions.saveAndFlush(new ApprovalDecision(null, workflowInstanceId, personaId, decision, comment, now, now));
 
         ApprovalGateStatus gate = gateStatus(instance, stage);
-        Optional<SpecSummary> specOpt = specs.latestFor(instance.getWorkItemId())
-                .filter(s -> "IN_REVIEW".equals(s.status()));
 
         if (decision == Decision.REJECTED && specOpt.isPresent()) {
             events.publishEvent(new ChangesRequested(
                     instance.getWorkItemId(), specOpt.get().id(), personaId, comment.trim()));
         } else if (decision == Decision.APPROVED && gate.met() && specOpt.isPresent()) {
-            events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id()));
+            events.publishEvent(new SpecApproved(instance.getWorkItemId(), specOpt.get().id(), personaId));
         }
 
         if (events != null) {

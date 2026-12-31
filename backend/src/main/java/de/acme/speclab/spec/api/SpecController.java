@@ -1,7 +1,9 @@
 package de.acme.speclab.spec.api;
 
 import de.acme.speclab.integration.RepoFile;
+import de.acme.speclab.shared.ApiClientContext;
 import de.acme.speclab.shared.WorkItemAccess;
+import de.acme.speclab.spec.application.SpecComparison;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.shared.SseSupport;
@@ -22,20 +24,34 @@ import java.util.UUID;
 @RestController
 class SpecController {
     public record ModelRequest(de.acme.speclab.ai.ModelRef modelRef) {}
-    public record TicketConfirmRequest(UUID previewId) {}
     private final de.acme.speclab.ai.ModelChoices modelChoices;
     private final SpecService specs;
     private final SpecGenerationService generation;
     private final CurrentPersona persona;
     private final SseSupport sse;
     private final WorkItemAccess access;
-    private final TicketBreakdownService ticketBreakdowns;
+    private final TicketPlanService tickets;
+    private final TicketCreationService ticketCreation;
+    private final FactorySpecExportService factorySpec;
 
     SpecController(SpecService specs, SpecGenerationService generation, CurrentPersona persona, SseSupport sse,
-                   WorkItemAccess access, TicketBreakdownService ticketBreakdowns,
-                   de.acme.speclab.ai.ModelChoices modelChoices) {
+                   WorkItemAccess access,
+                   de.acme.speclab.ai.ModelChoices modelChoices,
+                   TicketPlanService tickets, TicketCreationService ticketCreation,
+                   FactorySpecExportService factorySpec) {
         this.specs = specs; this.generation = generation; this.persona = persona; this.sse = sse; this.access = access;
-        this.ticketBreakdowns = ticketBreakdowns; this.modelChoices = modelChoices;
+        this.modelChoices = modelChoices; this.tickets = tickets;
+        this.ticketCreation = ticketCreation; this.factorySpec = factorySpec;
+    }
+
+    record TicketConfirmRequest(boolean confirm) {}
+
+    @GetMapping("/api/specs/{vid}/ticket-plan") TicketPlan ticketPlan(@PathVariable UUID vid) { read(vid); return tickets.preview(vid); }
+
+    @PostMapping("/api/specs/{vid}/tickets")
+    List<PlanItem> createTickets(@PathVariable UUID vid, @RequestBody TicketConfirmRequest r) {
+        ticketAccess(vid);
+        return ticketCreation.confirm(vid, r.confirm());
     }
 
     @PostMapping("/api/work-items/{key}/spec")
@@ -75,16 +91,23 @@ class SpecController {
         return specs.updateTask(vid, tid, r.text().trim(), r.done());
     }
 
+    @PutMapping("/api/specs/{vid}/requirements/{rid}/dependencies")
+    SpecView setDependencies(@PathVariable UUID vid, @PathVariable UUID rid, @Valid @RequestBody Dtos.DependencyRequest r) {
+        write(vid);
+        return specs.setDependencies(vid, rid, r.dependsOn());
+    }
+
     @DeleteMapping("/api/specs/{vid}/tasks/{tid}")
     SpecView deleteTask(@PathVariable UUID vid, @PathVariable UUID tid) { write(vid); return specs.deleteTask(vid, tid); }
 
     @GetMapping("/api/specs/{vid}/files") List<RepoFile> files(@PathVariable UUID vid) { read(vid); return specs.files(vid); }
+    @GetMapping("/api/specs/{vid}/compare/{otherVid}") SpecComparison compare(@PathVariable UUID vid, @PathVariable UUID otherVid) { read(vid); return specs.compare(vid, otherVid); }
     @GetMapping("/api/specs/{vid}/quality") QualityReport quality(@PathVariable UUID vid) { read(vid); return specs.quality(vid); }
 
     @PostMapping("/api/specs/{vid}/submit")
     SpecView submit(@PathVariable UUID vid, @RequestBody Dtos.SubmitRequest r) {
         write(vid);
-        return specs.submit(vid, r.confirmWarnings(), persona.get());
+        return specs.submit(vid, r.confirmWarnings(), r.overrideReason(), persona.get());
     }
 
     @GetMapping("/api/specs/{vid}/handoff")
@@ -93,6 +116,20 @@ class SpecController {
         SpecView spec = specs.get(vid);
         requireApproved(spec);
         return new SpecHandoff(vid, spec.versionNo(), spec.workItemKey(), specs.renderedMarkdown(vid), specs.files(vid));
+    }
+
+    /**
+     * Übergabepaket factory-spec/v1 für die Oberfläche (Sitzung). Lesezugriff wie beim ZIP-Export.
+     * API-Token nutzen den Export unter /api/export/specs/{vid}/factory-spec mit Scope spec:export.
+     */
+    @GetMapping("/api/specs/{vid}/factory-spec")
+    ResponseEntity<?> factorySpec(@PathVariable UUID vid) {
+        if (ApiClientContext.current().isPresent()) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "API-Token nutzen /api/export/specs/{vid}/factory-spec.");
+        }
+        read(vid);
+        return FactorySpecResponses.of(vid, factorySpec.exportForSession(vid, persona.get().id()));
     }
 
     @GetMapping("/api/specs/{vid}/export")
@@ -116,20 +153,6 @@ class SpecController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(bytes.toByteArray());
-    }
-
-    @PostMapping("/api/specs/{vid}/ticket-breakdown")
-    TicketBreakdownService.Preview ticketBreakdown(@PathVariable UUID vid, @RequestBody(required = false) ModelRequest request) {
-        ticketAccess(vid);
-        return ticketBreakdowns.preview(vid, persona.get().id(), request == null ? null : request.modelRef());
-    }
-
-    @PostMapping("/api/specs/{vid}/ticket-breakdown/confirm")
-    TicketBreakdownService.Confirmation confirmTicketBreakdown(@PathVariable UUID vid, @RequestBody TicketConfirmRequest request) {
-        ticketAccess(vid);
-        access.requireTokenScope("workflow:trigger");
-        if (request == null || request.previewId() == null) throw new org.springframework.security.access.AccessDeniedException("Ticketvorschau fehlt.");
-        return ticketBreakdowns.confirm(vid, request.previewId(), persona.get().id());
     }
 
     private void read(UUID vid) {

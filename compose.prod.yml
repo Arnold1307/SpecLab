@@ -1,0 +1,46 @@
+# Produktions-Overlay für SpecLab hinter Caddy (automatisches Let's-Encrypt-TLS).
+# Start:
+#   cp env-prod.example .env   # eigene Passwörter, Bootstrap-Admin und SPECLAB_DOMAIN setzen
+#   docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
+#
+# Sicherheit:
+#   - Datenbank- und Frontend-Host-Ports werden mit !override entfernt (nur Caddy exponiert 80/443).
+#   - Demo-Seed bleibt aus (SPECLAB_DEMO_SEED=false), Profil ist `prod`.
+#   - Secure-Cookies sind erzwungen (SPECLAB_SECURE_COOKIES=true).
+
+services:
+  db:
+    ports: !override []
+
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPECLAB_DEMO_SEED: "false"
+      SPECLAB_SECURE_COOKIES: "true"
+
+  frontend:
+    ports: !override []
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_started
+    environment:
+      SPECLAB_DOMAIN: ${SPECLAB_DOMAIN:?SPECLAB_DOMAIN setzen, z. B. speclab.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

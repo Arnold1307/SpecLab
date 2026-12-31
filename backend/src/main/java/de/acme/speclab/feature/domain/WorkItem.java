@@ -50,23 +50,15 @@ public class WorkItem {
         return fromTicket(key, title, description, category, priority, changeName, createdBy, WorkItemView.DEFAULT_PROJECT_ID);
     }
 
-    public static WorkItem fromIdea(String ideaRef, String title, String description,
-                                    String changeName, String createdBy, UUID projectId) {
-        WorkItem workItem = new WorkItem();
-        workItem.key = ideaRef;
-        workItem.type = "FEATURE";
-        workItem.category = "FEATURE";
-        workItem.priority = "MEDIUM";
-        workItem.title = title;
-        workItem.description = description;
-        workItem.changeName = changeName;
-        workItem.stage = Stage.DRAFT;
-        workItem.stageHint = "Lodestar-Idee angenommen";
-        workItem.ticketStatus = Stage.DRAFT.jiraStatus();
-        workItem.origin = "ACCEPTANCE";
-        workItem.createdBy = createdBy;
-        workItem.projectId = projectId;
-        return workItem;
+    public static WorkItem fromAcceptedIdea(String key, String title, String description,
+                                            String changeName, String createdBy, UUID projectId) {
+        WorkItem w = new WorkItem();
+        w.key = key; w.type = "FEATURE"; w.category = "FEATURE"; w.priority = "MEDIUM";
+        w.title = title; w.description = description; w.changeName = changeName;
+        w.stage = Stage.DRAFT; w.stageHint = "Lodestar-Idee prüfen"; w.ticketStatus = Stage.DRAFT.jiraStatus();
+        w.origin = "ACCEPTANCE"; w.createdBy = createdBy;
+        w.projectId = projectId;
+        return w;
     }
 
     public void moveTo(Stage to) {

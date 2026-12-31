@@ -13,6 +13,10 @@ import type {
   StartWorkflowPayload,
 } from './workflowTypes';
 
+function projectQuery(projectId?: string): string {
+  return projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has('Content-Type')) {
@@ -93,9 +97,15 @@ export const workflowApi = {
 
   // Pending Approvals & Board
   // The server resolves "my" approvals from the session.
-  getPendingApprovals: (): Promise<PendingApprovalView[]> =>
-    request<PendingApprovalView[]>('/api/workflows/approvals/pending'),
+  getPendingApprovals: (projectId?: string): Promise<PendingApprovalView[]> =>
+    request<PendingApprovalView[]>(`/api/workflows/approvals/pending${projectQuery(projectId)}`),
 
-  getWorkflowBoard: (filter: 'ALL' | 'AWAITING_ME' | 'BLOCKED' = 'ALL'): Promise<WorkflowBoardView> =>
-    request<WorkflowBoardView>(`/api/workflows/board?filter=${encodeURIComponent(filter)}`),
+  getWorkflowBoard: (
+    filter: 'ALL' | 'AWAITING_ME' | 'BLOCKED' = 'ALL',
+    projectId?: string,
+  ): Promise<WorkflowBoardView> => {
+    const params = new URLSearchParams({ filter });
+    if (projectId) params.set('projectId', projectId);
+    return request<WorkflowBoardView>(`/api/workflows/board?${params.toString()}`);
+  },
 };

@@ -27,14 +27,15 @@ public class AuditController {
     }
 
     @GetMapping
-    public Page<AuditLogEntry> entries(@RequestParam(required = false) UUID projectId,
+    public AuditPageResponse entries(@RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String action, @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to, @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
         if (page < 0 || size < 1 || size > 100 || (from != null && to != null && from.isAfter(to))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Seitengröße oder Zeitraum");
         }
-        return audit.findEntries(projectId, normalize(action), from, to, PageRequest.of(page, size));
+        return AuditPageResponse.from(audit.findEntries(projectId, normalize(action), from, to,
+                PageRequest.of(page, size)));
     }
 
     @PostMapping("/verify")

@@ -2,7 +2,7 @@
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { askProject, listReleasedSpecs, type AskResponse } from '@/api/knowledgeApi';
-import { useProjectOptional } from '@/app/ProjectProvider';
+import { useProjectOptional } from '@/app/projectContext';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { useModelSelectionPending } from '@/api/aiModels';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,7 @@ function ProjectAsk({ projectId }: { projectId?: string }) {
           <ModelSelector purpose="ASK" disabled={ask.isPending} />
           <div className="space-y-1">
             <Label htmlFor="ask-context">Versionskontext</Label>
-            <select id="ask-context" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            <select id="ask-context" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
               value={specVersionId} disabled={ask.isPending} onChange={(event) => {
                 setParams(event.target.value ? { projectId, specVersionId: event.target.value } : {});
               }}>

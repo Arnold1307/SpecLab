@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SPECLAB_DB_NAME:-speclab}
+      POSTGRES_USER: ${SPECLAB_DB_USER:?SPECLAB_DB_USER fehlt - eine .env aus .env.example anlegen}
+      POSTGRES_PASSWORD: ${SPECLAB_DB_PASSWORD:?SPECLAB_DB_PASSWORD fehlt - eine .env aus .env.example anlegen}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5432:5432"]   # local access for debugging only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    image: speclab-backend:ci
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      SPECLAB_DB_USER: ${SPECLAB_DB_USER:?SPECLAB_DB_USER fehlt - eine .env aus .env.example anlegen}
+      SPECLAB_DB_PASSWORD: ${SPECLAB_DB_PASSWORD:?SPECLAB_DB_PASSWORD fehlt - eine .env aus .env.example anlegen}
+      SPECLAB_DB_NAME: ${SPECLAB_DB_NAME:-speclab}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPECLAB_AI_GATEWAY_BASE_URL: ${SPECLAB_AI_GATEWAY_BASE_URL:-}
+      SPECLAB_AI_GATEWAY_TOKEN: ${SPECLAB_AI_GATEWAY_TOKEN:-}
+      SPECLAB_AI_GATEWAY_TENANT_ID: ${SPECLAB_AI_GATEWAY_TENANT_ID:-}
+      SPECLAB_AI_GATEWAY_ALIAS: ${SPECLAB_AI_GATEWAY_ALIAS:-gruendlich}
+      SPECLAB_AI_DATA_CLASS: ${SPECLAB_AI_DATA_CLASS:-vertraulich}
+      COMPANY_MCP_EVENTS_URL: ${COMPANY_MCP_EVENTS_URL:-}
+      COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
+      COMPANY_MCP_TENANT_ID: ${COMPANY_MCP_TENANT_ID:-}
+      SPRING_PROFILES_ACTIVE: ${SPECLAB_SPRING_PROFILES:-standalone}
+      # Lokales HTTP ohne TLS: Secure-Cookie nur bei Bedarf auf true setzen (compose.prod.yml erzwingt true).
+      SPECLAB_SECURE_COOKIES: ${SPECLAB_SECURE_COOKIES:-false}
+      SPECLAB_DEMO_SEED: ${SPECLAB_DEMO_SEED:-false}
+      SPECLAB_BOOTSTRAP_ADMIN_USERNAME: ${SPECLAB_BOOTSTRAP_ADMIN_USERNAME:-}
+      SPECLAB_BOOTSTRAP_ADMIN_PASSWORD: ${SPECLAB_BOOTSTRAP_ADMIN_PASSWORD:-}
+      SPECLAB_BOOTSTRAP_ADMIN_PERSONA: ${SPECLAB_BOOTSTRAP_ADMIN_PERSONA:-}
+      SPECLAB_HANDOFF_ACTOR_URL: ${SPECLAB_HANDOFF_ACTOR_URL:-http://host.docker.internal:8082}
+      SPECLAB_HANDOFF_TEAM_ID: ${SPECLAB_HANDOFF_TEAM_ID:-b1000000-0000-0000-0000-000000000001}
+      SPECLAB_HANDOFF_POLL_INTERVAL: ${SPECLAB_HANDOFF_POLL_INTERVAL:-PT5S}
+      ACTOR_HANDOFF_TOKEN: ${ACTOR_HANDOFF_TOKEN:-}
+    expose: ["8080"]                  # reachable only through the frontend proxy
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+  frontend:
+    image: speclab-frontend:ci
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["127.0.0.1:8081:80"]     # nur lokal erreichbar (Demo-Passwoerter, kein LAN-Zugriff)
+
+volumes:
+  postgres_data:

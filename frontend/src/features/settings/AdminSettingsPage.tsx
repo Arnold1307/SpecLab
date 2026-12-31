@@ -1,5 +1,7 @@
+import { ErrorNote } from '@/shared/ErrorNote';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '@/api/client';
+import { usePersona } from '@/app/personaContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,21 +26,54 @@ const LABELS: Record<string, string> = {
 
 const JIRA_NOTE = 'Änderungen wirken sofort. Aktiviert wird Jira nur über SPECLAB_JIRA_ENABLED beim Start.';
 
+/** Nur Admins laden die Einstellungen. Andere sehen einen Hinweis, ohne dass eine Anfrage fehlschlägt. */
 export default function AdminSettingsPage() {
-  const [items, setItems] = useState<SettingView[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const { admin } = usePersona();
+  if (!admin) {
+    return (
+      <section className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Einstellungen</h1>
+        <p className="text-sm text-muted-foreground">
+          Nur Administratoren können die Verbindungswerte (KI, Jira) sehen und ändern.
+        </p>
+      </section>
+    );
+  }
+  return <AdminSettingsEditor />;
+}
 
-  async function load() {
+function AdminSettingsEditor() {
+  const [items, setItems] = useState<SettingView[] | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+
+  async function fetchSettings(): Promise<SettingView[]> {
     const response = await apiFetch('/api/admin/settings');
     if (!response.ok) throw new Error(String(response.status));
-    setItems((await response.json()) as SettingView[]);
+    return (await response.json()) as SettingView[];
   }
 
+  async function load() {
+    setItems(await fetchSettings());
+  }
+
+  // Initial load in promise callbacks: the effect body itself sets no state.
+  const toLoadError = (e: unknown) =>
+    e instanceof Error && e.message === '403'
+      ? new Error('Nur Administratoren können die Einstellungen sehen. Melde dich mit einem Admin-Konto an.')
+      : new Error('Einstellungen konnten nicht geladen werden.');
+  function retryLoad() {
+    setLoadError(null);
+    fetchSettings().then(setItems).catch((e) => setLoadError(toLoadError(e)));
+  }
   useEffect(() => {
-    load().catch(() => setLoadError(true));
+    let active = true;
+    fetchSettings()
+      .then((list) => { if (active) setItems(list); })
+      .catch((e) => { if (active) setLoadError(toLoadError(e)); });
+    return () => { active = false; };
   }, []);
 
-  if (loadError) return <p role="alert">Einstellungen konnten nicht geladen werden.</p>;
+  if (loadError) return <ErrorNote error={loadError} onRetry={retryLoad} />;
   if (!items) return <p>Lade Einstellungen …</p>;
 
   return (

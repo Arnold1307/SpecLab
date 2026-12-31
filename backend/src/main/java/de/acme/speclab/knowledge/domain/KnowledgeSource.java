@@ -60,6 +60,9 @@ public class KnowledgeSource {
     @Column(name = "origin_commit_sha", length = 64)
     private String originCommitSha;
 
+    @Column(name = "origin_retro_id")
+    private UUID originRetroId;
+
     protected KnowledgeSource() {}
 
     public KnowledgeSource(UUID projectId, String title, KnowledgeKind kind, String fileName,
@@ -116,6 +119,8 @@ public class KnowledgeSource {
         this.originCommitSha = commitSha;
     }
 
+    public void attachRetroOrigin(UUID retroId) { this.originRetroId = retroId; }
+    public UUID getOriginRetroId() { return originRetroId; }
     public UUID getOriginWorkItemId() { return originWorkItemId; }
     public UUID getOriginSpecVersionId() { return originSpecVersionId; }
     public UUID getOriginReleaseId() { return originReleaseId; }

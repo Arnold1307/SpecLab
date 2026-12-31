@@ -3,6 +3,7 @@ package de.acme.speclab.release.infrastructure;
 import de.acme.speclab.feature.domain.WorkItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import java.util.Optional;
 import java.util.UUID;
 
 // Read-only Lookup: release.application braucht eine echte, bereits initialisierte WorkItem-
@@ -16,4 +17,5 @@ import java.util.UUID;
 // und liefert eine fertig geladene Entity zurück, unabhängig vom Aufrufer-Thread.
 @Repository
 public interface WorkItemLookupRepository extends JpaRepository<WorkItem, UUID> {
+    Optional<WorkItem> findByKey(String key);
 }

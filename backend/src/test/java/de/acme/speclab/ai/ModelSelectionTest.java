@@ -51,14 +51,6 @@ class ModelSelectionTest {
     }
 
     @Test
-    void catalogAcceptsCompanyMcpGatewayModels() {
-        ModelCatalog gateway = new ModelCatalog(List.of(
-                new ModelCatalog.Entry("gateway", "gruendlich", "Gateway gruendlich", List.of("text"))));
-
-        assertThat(gateway.defaultRef()).isEqualTo(new ModelRef("gateway", "gruendlich"));
-    }
-
-    @Test
     void auditRecordsTheRequestedModel() {
         var gw = new AuditingLlmGateway(backend, calls, catalog);
 

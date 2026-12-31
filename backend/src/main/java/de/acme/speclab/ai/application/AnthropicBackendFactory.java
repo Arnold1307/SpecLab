@@ -5,8 +5,10 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.stereotype.Component;
 
 /** Builds the production Anthropic-compatible backend from connection values (base URL, key, model). */
+@Component
 class AnthropicBackendFactory implements AiRuntime.BackendFactory {
 
     @Override

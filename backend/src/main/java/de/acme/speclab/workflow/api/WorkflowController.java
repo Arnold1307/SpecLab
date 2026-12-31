@@ -1,5 +1,6 @@
 package de.acme.speclab.workflow.api;
 
+import de.acme.speclab.access.WorkItemAccessService;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.workflow.api.WorkflowDtos.*;
 import de.acme.speclab.workflow.application.ApprovalService;
@@ -27,17 +28,25 @@ public class WorkflowController {
     private final ApprovalService approvalService;
     private final WorkflowJiraSyncService jiraSyncService;
     private final CurrentPersona currentPersona;
+    private final WorkItemAccessService access;
 
     public WorkflowController(WorkflowQueryService queryService,
                               WorkflowService workflowService,
                               @Qualifier("workflowApprovalService") ApprovalService approvalService,
                               WorkflowJiraSyncService jiraSyncService,
-                              CurrentPersona currentPersona) {
+                              CurrentPersona currentPersona,
+                              WorkItemAccessService access) {
         this.queryService = queryService;
         this.workflowService = workflowService;
         this.approvalService = approvalService;
         this.jiraSyncService = jiraSyncService;
         this.currentPersona = currentPersona;
+        this.access = access;
+    }
+
+    /** Feature-IDs, die die Person im Projekt sieht; ohne Projekt alle ihre Projekte. */
+    private java.util.Set<UUID> visibleWorkItemIds(UUID projectId) {
+        return access.visibleItems(projectId).stream().map(w -> w.id()).collect(java.util.stream.Collectors.toSet());
     }
 
     // Templates
@@ -116,14 +125,15 @@ public class WorkflowController {
 
     // Approvals awaiting user
     @GetMapping("/api/workflows/approvals/pending")
-    public List<PendingApprovalView> pendingApprovals() {
-        return queryService.getPendingApprovals(currentPersona.get().id());
+    public List<PendingApprovalView> pendingApprovals(@RequestParam(required = false) UUID projectId) {
+        return queryService.getPendingApprovals(currentPersona.get().id(), visibleWorkItemIds(projectId));
     }
 
     // Workflow board
     @GetMapping("/api/workflows/board")
-    public WorkflowBoardView board(@RequestParam(defaultValue = "ALL") String filter) {
-        return queryService.getBoard(filter, currentPersona.get().id());
+    public WorkflowBoardView board(@RequestParam(defaultValue = "ALL") String filter,
+                                   @RequestParam(required = false) UUID projectId) {
+        return queryService.getBoard(filter, currentPersona.get().id(), visibleWorkItemIds(projectId));
     }
 
     // JIRA incoming status sync

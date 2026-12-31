@@ -10,4 +10,5 @@ public record LodestarIdeaEvent(
         String traceId,
         String sourceSystem,
         String sourceInstance,
-        JsonNode payload) {}
+        JsonNode payload
+) {}

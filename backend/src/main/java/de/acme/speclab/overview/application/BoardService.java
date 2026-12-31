@@ -16,8 +16,12 @@ import java.util.*;
 
 @Service
 public class BoardService {
-    static final Map<Stage, String> LABELS = Map.of(Stage.DRAFT, "Entwurf", Stage.APPROVAL, "Freigabe",
-            Stage.IMPLEMENTATION, "Umsetzung", Stage.DEV_TEST, "Dev-Test", Stage.STAGING, "Dev-Staging", Stage.PRODUCTION, "Production");
+    static final Map<Stage, String> LABELS = Map.ofEntries(
+            Map.entry(Stage.DRAFT, "Entwurf"), Map.entry(Stage.APPROVAL, "Freigabe"), Map.entry(Stage.APPROVED, "Freigegeben"),
+            Map.entry(Stage.IMPLEMENTATION, "Umsetzung"), Map.entry(Stage.DEV_TEST, "Dev-Test"), Map.entry(Stage.STAGING, "Dev-Staging"),
+            Map.entry(Stage.IN_DEMO, "Demo läuft"), Map.entry(Stage.DEMO_DONE, "Demo abgeschlossen"),
+            Map.entry(Stage.IN_ACCEPTANCE, "In Abnahme"), Map.entry(Stage.ACCEPTED, "Abgenommen"),
+            Map.entry(Stage.PRODUCTION, "Production"), Map.entry(Stage.RELEASED, "Veröffentlicht"), Map.entry(Stage.ARCHIVED, "Archiviert"));
 
     // Das Board zeigt weiterhin nur die sechs Stufe-1-Spalten. Die mit Stufe 2 hinzugekommenen
     // Stage-Werte (Gate 2, Demo, Release, Archiv) bekommen ihre eigene Ansicht in späteren Tasks.
@@ -38,14 +42,18 @@ public class BoardService {
         this.responsibility = responsibility;
     }
 
-    public BoardView board(String filter) {
-        List<WorkItemView> all = items.all();
+    public BoardView board(String filter, List<WorkItemView> all) {
+        return board(filter, all, LABELS);
+    }
+
+    /** Board mit den Spaltennamen des Projekts. */
+    public BoardView board(String filter, List<WorkItemView> all, Map<Stage, String> labels) {
         List<WorkItemView> shown = all.stream().filter(w -> switch (filter == null ? "ALL" : filter) {
             case "FEATURES" -> w.type().equals("FEATURE");
             case "INCIDENTS" -> w.type().equals("INCIDENT");
             default -> true;
         }).toList();
-        List<ColumnView> columns = Arrays.stream(BOARD_STAGES).map(s -> new ColumnView(s.name(), LABELS.get(s), s.jiraStatus(),
+        List<ColumnView> columns = Arrays.stream(BOARD_STAGES).map(s -> new ColumnView(s.name(), labels.getOrDefault(s, LABELS.get(s)), s.jiraStatus(),
                 shown.stream().filter(w -> w.stage() == s).sorted(Comparator.comparing(WorkItemView::key)).map(this::card).toList())).toList();
         int incidents = (int) all.stream().filter(w -> w.type().equals("INCIDENT")).count();
         return new BoardView(columns, new Counts(all.size(), all.size() - incidents, incidents), Instant.now().minusSeconds(120));

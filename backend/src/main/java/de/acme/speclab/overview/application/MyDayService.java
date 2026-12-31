@@ -29,34 +29,39 @@ public class MyDayService {
         this.board = board;
     }
 
-    public MyDayView forPersona(PersonaView p) {
-        List<WorkItemView> all = items.all();
+    /** all: Features des Projekts; roles: Rollen der Person in genau diesem Projekt. */
+    public MyDayView forPersona(PersonaView p, List<WorkItemView> all, java.util.Set<Role> roles, List<WorkItemView> triage) {
         List<MyTask> tasks = new ArrayList<>();
+        if (roles.contains(Role.RE) || roles.contains(Role.PO)) {
+            for (WorkItemView w : triage) {
+                tasks.add(new MyTask("TRIAGE", w.key(), w.title(), "Im Posteingang · annehmen, ablehnen oder zusammenführen", "/posteingang"));
+            }
+        }
         for (WorkItemView w : all) {
             switch (w.stage()) {
                 case DRAFT -> {
-                    if (p.role() == Role.RE) {
+                    if (roles.contains(Role.RE)) {
                         tasks.add(new MyTask("CONTINUE_WORKSHOP", w.key(), w.title(), "Werkstatt fortsetzen · " + w.stageHint(), "/items/" + w.key() + "/werkstatt"));
                     }
                 }
                 case APPROVAL -> {
-                    if (p.role() == Role.RE || p.role() == Role.DEV) {
+                    if (roles.contains(Role.RE) || roles.contains(Role.DEV)) {
                         boolean voted = specs.latestFor(w.id()).map(SpecSummary::id)
                                 .map(id -> reviews.approvalsFor(id).stream().anyMatch(a -> a.personaId().equals(p.id()))).orElse(true);
                         if (!voted) {
                             tasks.add(new MyTask("APPROVE", w.key(), w.title(), "Wartet auf deine Freigabe", "/items/" + w.key() + "/freigabe"));
                         }
-                    } else if (p.role() == Role.PO) {
+                    } else if (roles.contains(Role.PO)) {
                         tasks.add(new MyTask("WATCH", w.key(), w.title(), "In der Freigabe", "/items/" + w.key()));
                     }
                 }
                 case IMPLEMENTATION -> {
-                    if (p.role() == Role.DEV) {
+                    if (roles.contains(Role.DEV)) {
                         tasks.add(new MyTask("IMPLEMENT", w.key(), w.title(), "In Umsetzung · " + w.stageHint(), "/items/" + w.key()));
                     }
                 }
                 case STAGING -> {
-                    if (p.role() == Role.QA || p.role() == Role.RE) {
+                    if (roles.contains(Role.QA) || roles.contains(Role.RE)) {
                         tasks.add(new MyTask("ACCEPT", w.key(), w.title(), "Abnahme auf Staging (ab Stufe 2)", "/items/" + w.key()));
                     }
                 }
@@ -75,6 +80,6 @@ public class MyDayService {
     }
 
     private static int order(String kind) {
-        return List.of("APPROVE", "CONTINUE_WORKSHOP", "ACCEPT", "IMPLEMENT", "WATCH").indexOf(kind);
+        return List.of("TRIAGE", "APPROVE", "CONTINUE_WORKSHOP", "ACCEPT", "IMPLEMENT", "WATCH").indexOf(kind);
     }
 }

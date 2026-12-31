@@ -19,22 +19,22 @@ INSERT INTO demo_jira_ticket(key, title, type, priority, status, description, li
   'Die öffentliche API soll je Client begrenzt werden, um Missbrauch zu verhindern.', false, 'Gateway');
 
 INSERT INTO demo_wiki_page(path, branch, title, content_md, commit_hash, updated_at) VALUES
- ('openwiki/payment.md','dev','Zahlungsmodul (payment/)',
+ ('wiki/payment.md','dev','Zahlungsmodul (payment/)',
   E'# Zahlungsmodul\n\nDas Modul `payment/` bindet die Zahlungsanbieter Stripe und PayPal an; SEPA-Lastschriften werden nur gelesen.\n\n## Circuit Breaker\nAlle Aufrufe an Zahlungsanbieter laufen über einen Circuit Breaker (Resilience4j). Nach 5 Fehlern in 30 Sekunden öffnet er für 60 Sekunden.\n\n## RetryHandler\nEin einfacher `RetryHandler` existiert, wiederholt aber nur Netzwerk-Timeouts einmal und loggt dabei die vollständige Kartennummer.\n\n## Idempotenz\nBestellungen haben eine `orderId`; ein Idempotency-Key wird bisher nicht an die Anbieter übergeben.',
   'a3f9c2', now() - interval '2 hours'),
- ('openwiki/payment.md','main','Zahlungsmodul (payment/)',
+ ('wiki/payment.md','main','Zahlungsmodul (payment/)',
   E'# Zahlungsmodul\n\nDas Modul `payment/` bindet Stripe und PayPal an. Aufrufe laufen über einen Circuit Breaker.',
   '91be07', now() - interval '3 days'),
- ('openwiki/checkout.md','dev','Checkout (checkout/)',
+ ('wiki/checkout.md','dev','Checkout (checkout/)',
   E'# Checkout\n\nDer Checkout erzeugt eine Bestellung, reserviert den Warenkorb und startet die Zahlung über `payment/`. Rabattcodes werden hier geprüft.',
   'a3f9c2', now() - interval '2 hours'),
- ('openwiki/auth.md','dev','Anmeldung (auth/)',
+ ('wiki/auth.md','dev','Anmeldung (auth/)',
   E'# Anmeldung\n\nOAuth2 mit Keycloak. Sitzungen laufen nach 30 Minuten Inaktivität ab. Passkeys sind in Arbeit (PROJ-368).',
   'a3f9c2', now() - interval '1 day'),
- ('openwiki/notification.md','dev','Benachrichtigungen (notification/)',
+ ('wiki/notification.md','dev','Benachrichtigungen (notification/)',
   E'# Benachrichtigungen\n\nE-Mail-Versand über den Mail-Service. SMS gibt es noch nicht.',
   '77d0e1', now() - interval '5 days'),
- ('openwiki/contract.md','dev','Verträge (contract/)',
+ ('wiki/contract.md','dev','Verträge (contract/)',
   E'# Verträge\n\nVertragsdokumente werden als PDF auf Deutsch erzeugt (Template-Engine: Thymeleaf).',
   '77d0e1', now() - interval '5 days');
 

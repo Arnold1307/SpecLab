@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.shared.Role;
@@ -12,8 +13,11 @@ import org.springframework.stereotype.Component;
 /**
  * Creates the first admin account from environment variables when no account exists yet.
  * Runs on every start but only acts while the account table is empty, so it is idempotent.
+ * Ordered before GoldenPathSeedRunner (@Order 100): the seed creates accounts and project
+ * memberships, which must not run before the bootstrap admin's persona exists.
  */
 @Component
+@Order(50)
 public class BootstrapAdminRunner implements ApplicationRunner {
     static final String USERNAME = "SPECLAB_BOOTSTRAP_ADMIN_USERNAME";
     static final String PASSWORD = "SPECLAB_BOOTSTRAP_ADMIN_PASSWORD";

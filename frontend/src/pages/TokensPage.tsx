@@ -1,3 +1,4 @@
+import { apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Key, Plus, Trash2, Copy, Check, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { listTokens, createToken, revokeToken } from '@/api/tokenApi';
-import type { ApiTokenView } from '@/api/types';
+import { listProjects } from '@/api/projectApi';
+import type { ApiTokenView, ProjectView } from '@/api/types';
 
 // Must match ApiTokenService.ALLOWED_SCOPES in the backend — the API rejects anything else.
 const AVAILABLE_SCOPES = [
@@ -15,12 +17,15 @@ const AVAILABLE_SCOPES = [
   { id: 'spec:write', label: 'Spezifikationen bearbeiten' },
   { id: 'spec:export', label: 'Spezifikationen exportieren' },
   { id: 'project:read', label: 'Projekte lesen' },
+  { id: 'idea:import', label: 'Lodestar-Ideen importieren' },
 ];
 
 export default function TokensPage() {
   const [tokens, setTokens] = useState<ApiTokenView[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [projects, setProjects] = useState<ProjectView[]>([]);
+  const [tokenProjectId, setTokenProjectId] = useState('');
   const [name, setName] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<string[]>([
     'workflow:read',
@@ -33,35 +38,58 @@ export default function TokensPage() {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const data = await listTokens();
       setTokens(data);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der API-Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der API-Tokens');
     } finally {
       setLoading(false);
     }
   }
 
+  // The first load runs in promise callbacks: the effect body itself sets no state.
   useEffect(() => {
-    load();
+    let active = true;
+    listTokens()
+      .then((data) => { if (active) setTokens(data); })
+      .catch((err) => { if (active) setError(apiDetail(err) || 'Fehler beim Laden der API-Tokens'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (selectedScopes.some((scope) => scope === 'spec:export' || scope === 'idea:import') && !tokenProjectId) {
+      setError('Für spec:export und idea:import muss ein Projekt ausgewählt werden.');
+      return;
+    }
     try {
       const res = await createToken({
         name: name.trim(),
+        projectId: tokenProjectId || undefined,
         scopes: selectedScopes,
         expiresInDays: expiresInDays > 0 ? expiresInDays : undefined,
       });
       setCreatedSecret(res.token);
       setName('');
+      setTokenProjectId('');
       setShowCreateModal(false);
       await load();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Erstellen des Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Erstellen des Tokens');
+    }
+  }
+
+  async function openCreateModal() {
+    setError(null);
+    try {
+      setProjects(await listProjects());
+      setShowCreateModal(true);
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der Projekte');
     }
   }
 
@@ -70,8 +98,8 @@ export default function TokensPage() {
     try {
       await revokeToken(id);
       await load();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Sperren des Tokens');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Sperren des Tokens');
     }
   }
 
@@ -96,7 +124,7 @@ export default function TokensPage() {
             Persönliche Zugriffstoken für CLI, CI/CD-Pipelines und externe Integrationen.
           </p>
         </div>
-        <Button onClick={() => setShowCreateModal(true)}>
+        <Button onClick={() => void openCreateModal()}>
           <Plus className="mr-2 size-4" /> Neuer Token
         </Button>
       </div>
@@ -104,7 +132,10 @@ export default function TokensPage() {
       {error && (
         <Alert variant="destructive">
           <AlertTitle>Fehler</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="flex items-center gap-3">
+            {error}
+            <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+          </AlertDescription>
         </Alert>
       )}
 
@@ -195,6 +226,7 @@ export default function TokensPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button
+                        aria-label={`Token ${token.name} sperren`}
                         variant="ghost"
                         size="sm"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -243,6 +275,23 @@ export default function TokensPage() {
                   <option value={90}>90 Tage</option>
                   <option value={365}>1 Jahr</option>
                   <option value={0}>Unbegrenzt</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="token-project">Projekt (für projektgebundene Scopes)</Label>
+                <select
+                  id="token-project"
+                  value={tokenProjectId}
+                  onChange={(e) => setTokenProjectId(e.target.value)}
+                  className="w-full rounded-md border border-input bg-background p-2 text-sm"
+                >
+                  <option value="">Kein Projekt</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.key} — {project.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 

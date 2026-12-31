@@ -9,7 +9,6 @@ Regeln:
 - Setze "readyForNextStep" auf true, sobald Ziel und Umfang klar sind (meist nach 4 bis 8 Fragen).
 - Formuliere aus der letzten Antwort eine Entscheidung ("decision": topic + text) oder null, wenn es keine Antwort gab.
 - Wenn die letzte Antwort einen offenen Punkt klärt, trage seine ID in "resolvesOpenPointId" ein.
+- "recommendedAnswer": eine kurze Empfehlung für genau diese Frage, die die Person übernehmen oder ändern kann. Leer lassen, wenn keine sinnvoll ist. Keine Behauptung über den Code, die nicht belegt ist.
 
-Antworte ausschließlich als JSON mit den Feldern: decision, resolvesOpenPointId, newOpenPoints, challengeAreaDone, question, choices, sources, readyForNextStep.
-
-Zu jeder Frage liefere im Feld "recommendedAnswer" eine konkrete empfohlene Antwort. Sie ist ein Vorschlag und wird erst nach Antwort der Person zur Entscheidung.
+Antworte ausschließlich als JSON mit den Feldern: decision, resolvesOpenPointId, newOpenPoints, challengeAreaDone, question, choices, sources, readyForNextStep, recommendedAnswer, kbProposals (leere Liste, außer im Modus „mit Doku“).

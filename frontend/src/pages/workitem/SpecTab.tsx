@@ -23,14 +23,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/shared/EmptyState';
 import { ErrorNote } from '@/shared/ErrorNote';
 import { QualityLight } from '@/shared/QualityLight';
+import { DependencyEditor } from '@/features/spec/DependencyEditor';
+import { SpecComparePanel } from '@/features/spec/SpecComparePanel';
 import { SpecDocument } from '@/features/spec/SpecDocument';
 import { ScenarioDialog, type ScenarioForm } from '@/features/spec/ScenarioDialog';
 import { RepoFilesView } from '@/features/spec/RepoFilesView';
 import { SubmitDialog } from '@/features/spec/SubmitDialog';
 import { ModelSelector } from '@/features/ai/ModelSelector';
 import { SpecHandoff } from '@/features/spec/SpecHandoff';
-import { KnowledgeProposalAction } from '@/features/ai/KnowledgeProposalAction';
-import { TicketBreakdown } from '@/features/spec/TicketBreakdown';
+import { RetroCommand } from '@/features/retro/RetroCommand';
+import { TicketPlanPanel } from '@/features/spec/TicketPlanPanel';
+import { SpecQuestions } from '@/features/spec/SpecQuestions';
 import { useItemContext } from './WorkItemLayout';
 
 const STATUS: Record<string, string> = {
@@ -79,9 +82,9 @@ export default function SpecTab() {
   const canToggleTasks = editable;
   const cleanForSubmit = quality.data?.overall === 'GREEN' && (spec.openPoints?.length ?? 0) === 0;
 
-  async function doSubmit(confirmWarnings: boolean) {
+  async function doSubmit(confirmWarnings: boolean, overrideReason?: string) {
     try {
-      await submit.mutateAsync(confirmWarnings);
+      await submit.mutateAsync({ confirmWarnings, overrideReason });
       toast.success('Eingereicht – RE und Dev werden um Freigabe gebeten.');
       navigate(`/items/${item.key}/freigabe`);
     } catch (e) {
@@ -155,9 +158,9 @@ export default function SpecTab() {
       <ErrorNote error={regenerate.error} />
 
       {quality.data && <QualityLight report={quality.data} />}
+      {spec.versions && spec.versions.length > 1 && <SpecComparePanel specId={spec.id} versions={spec.versions} />}
       {item.projectId && <Link className="inline-block text-sm text-primary underline" to={`/ask?projectId=${encodeURIComponent(item.projectId)}&specVersionId=${encodeURIComponent(spec.id!)}`}>/ask · Diese Spec-Version fragen</Link>}
-      {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} />}
-      {spec.status === 'APPROVED' && <TicketBreakdown key={`tickets-${spec.id}`} specId={spec.id!} projectId={item.projectId} requirements={spec.requirements ?? []} available={true} />}
+      {(spec.status === 'APPROVED' || spec.status === 'ARCHIVED') && <SpecHandoff key={spec.id} specId={spec.id!} versionNo={spec.versionNo!} ticketKey={item.key} factoryExport={spec.status === 'APPROVED'} />}
 
       {showFiles ? (
         files.isLoading ? <p role="status">Exportdateien werden geladen …</p> : files.error ? <ErrorNote error={files.error as ApiError} /> : <RepoFilesView key={spec.id} files={files.data ?? []} />
@@ -167,13 +170,16 @@ export default function SpecTab() {
           renderRequirementActions={
             editable
               ? (r) => (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setScenario({ requirementId: r.id, title: '', given: '', when: '', then: '' })}
-                  >
-                    <Plus className="size-4" aria-hidden /> Szenario hinzufügen
-                  </Button>
+                  <span className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setScenario({ requirementId: r.id, title: '', given: '', when: '', then: '' })}
+                    >
+                      <Plus className="size-4" aria-hidden /> Szenario hinzufügen
+                    </Button>
+                    <DependencyEditor vid={spec.id} requirement={r} others={spec.requirements} />
+                  </span>
                 )
               : undefined
           }
@@ -271,6 +277,13 @@ export default function SpecTab() {
         </SpecDocument>
       )}
 
+      {!showFiles && spec.status === 'APPROVED' && (
+        <div className="space-y-6">
+          <TicketPlanPanel specVersionId={spec.id} />
+          <SpecQuestions specVersionId={spec.id} />
+        </div>
+      )}
+
       {editable && (
         <div className="flex justify-end">
           <Button
@@ -289,7 +302,7 @@ export default function SpecTab() {
         </p>
       )}
 
-      <KnowledgeProposalAction key={item.key} purpose="RETRO" projectId={item.projectId} endpoint={`/api/work-items/${encodeURIComponent(item.key!)}/retro`} />
+      {item.key && <RetroCommand key={item.key} workItemKey={item.key} projectId={item.projectId} />}
       <ScenarioDialog
         key={scenario?.id ?? scenario?.requirementId ?? 'none'}
         initial={scenario}
@@ -302,7 +315,7 @@ export default function SpecTab() {
         openPoints={spec.openPoints ?? []}
         busy={submit.isPending}
         onCancel={() => setConfirm(false)}
-        onConfirm={() => doSubmit(true)}
+        onConfirm={(reason) => doSubmit(true, reason)}
       />
     </div>
   );

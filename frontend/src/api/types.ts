@@ -60,7 +60,7 @@ export type CommentView = S['CommentView'];
 export type Stage = NonNullable<S['WorkItemView']['stage']>;
 export type Step = 'UNDERSTAND' | 'CHALLENGE' | 'GENERATE' | 'HANDOVER';
 
-export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO' | 'BA' | 'RE' | 'QA' | 'VIEWER';
+export type ProjectRole = 'PROJECT_ADMIN' | 'DEV' | 'PO' | 'BA' | 'RE' | 'QA' | 'REVIEWER' | 'VIEWER';
 
 export type ProjectView = {
   id: string;
@@ -71,6 +71,8 @@ export type ProjectView = {
   archived: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Rollen der angemeldeten Person in diesem Projekt (Liste der eigenen Projekte). */
+  myRoles?: ProjectRole[];
 };
 
 export type ProjectDetailView = ProjectView & {
@@ -80,6 +82,8 @@ export type ProjectDetailView = ProjectView & {
 export type ProjectMembershipView = {
   projectId: string;
   personaId: string;
+  personaName: string | null;
+  email: string | null;
   roles: ProjectRole[];
   source: 'MANUAL' | 'GROUP';
 };

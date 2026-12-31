@@ -24,6 +24,7 @@ public class Approval {
     public static Approval requestChanges(UUID v, String p, Role r, String comment) { return new Approval(v, p, r, "CHANGES_REQUESTED", comment); }
 
     public UUID getSpecVersionId() { return specVersionId; }
+    public java.util.UUID getId() { return id; }
     public String getPersonaId() { return personaId; }
     public Role getRole() { return role; }
     public String getVerdict() { return verdict; }

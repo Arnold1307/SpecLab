@@ -146,6 +146,7 @@ class ApiTokenIntegrationTest {
                 .content("""
                         {
                           "name": "Integration Test Token",
+                          "projectId": "00000000-0000-0000-0000-000000000001",
                           "scopes": ["workflow:read", "spec:export"]
                         }
                         """))

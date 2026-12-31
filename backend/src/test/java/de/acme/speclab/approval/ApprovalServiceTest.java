@@ -43,19 +43,35 @@ class ApprovalServiceTest {
     @Autowired PersonaRepository personas;
     @Autowired WorkItemRepository workItems;
 
+    // Q-1 (Entscheidung 13.11.2026): Gate 1 ist vollständig, wenn ein Reviewer UND ein PO freigegeben haben.
     @Test
-    void transitionsToApprovedWhenBothGatesPass() {
-        var re = personas.findById("lena").orElseThrow();
-        var dev = personas.findById("tom").orElseThrow();
+    void gate1CompletesWithReviewerAndPoAndStopsAtApproved() {
+        var reviewer = personas.findById("rita").orElseThrow();
+        var po = personas.findById("paul").orElseThrow();
 
         var item = workItems.save(WorkItem.fromTicket("PROJ-999", "Test Feature", "Test", "FEATURE", "HIGH", "test", "lena"));
         var spec = specs.save(new SpecVersion(item.getId(), 1));
 
-        approvals.recordApproval(spec, Role.RE, re, "Ok");
+        approvals.recordApproval(spec, Role.REVIEWER, reviewer, "Ok");
         assertThat(item.getStage()).isNotEqualTo(Stage.APPROVED);
 
-        approvals.recordApproval(spec, Role.DEV, dev, "Ok");
+        approvals.recordApproval(spec, Role.PO, po, "Ok");
+        // Q-3: nach Gate 1 steht die Spec auf APPROVED; IMPLEMENTATION setzt erst die Empfangsbestätigung.
         assertThat(item.getStage()).isEqualTo(Stage.APPROVED);
+    }
+
+    @Test
+    void reAndDevAloneDoNotCompleteGate1() {
+        var re = personas.findById("lena").orElseThrow();
+        var dev = personas.findById("tom").orElseThrow();
+
+        var item = workItems.save(WorkItem.fromTicket("PROJ-996", "Test Feature", "Test", "FEATURE", "HIGH", "test", "lena"));
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+
+        approvals.recordApproval(spec, Role.RE, re, "Ok");
+        approvals.recordApproval(spec, Role.DEV, dev, "Ok");
+        assertThat(item.getStage()).isNotEqualTo(Stage.APPROVED);
+        assertThat(item.getStage()).isNotEqualTo(Stage.IMPLEMENTATION);
     }
 
     @Test

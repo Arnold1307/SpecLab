@@ -19,8 +19,6 @@ class WorkItemController {
         this.items = items; this.stages = stages; this.persona = persona;
     }
 
-    @GetMapping List<WorkItemView> all() { return items.all(); }
-
     @GetMapping("/{key}") WorkItemView one(@PathVariable String key) { return items.get(key); }
 
     @PostMapping("/from-ticket")
@@ -29,8 +27,4 @@ class WorkItemController {
         return items.createFromTicket(r.ticketKey(), persona.get());
     }
 
-    @PatchMapping("/{key}/stage")
-    WorkItemView move(@PathVariable String key, @Valid @RequestBody Dtos.MoveRequest r) {
-        return stages.move(key, r.stage(), persona.get(), r.reason());
-    }
 }

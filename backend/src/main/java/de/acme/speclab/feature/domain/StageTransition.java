@@ -21,5 +21,5 @@ public class StageTransition {
     public StageTransition(UUID workItemId, String personaId, Stage from, Stage to, String reason) {
         this.workItemId = workItemId; this.personaId = personaId; this.fromStage = from; this.toStage = to; this.reason = reason;
     }
-    public TransitionView view() { return new TransitionView(fromStage, toStage, personaId, reason, at); }
+    public TransitionView view() { return new TransitionView(id, fromStage, toStage, personaId, reason, at); }
 }

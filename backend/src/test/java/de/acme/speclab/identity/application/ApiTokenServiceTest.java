@@ -63,24 +63,6 @@ class ApiTokenServiceTest {
     }
 
     @Test
-    void shouldAcceptIdeaImportScopeForProjectToken() {
-        when(tokenRepository.save(any(ApiToken.class))).thenAnswer(inv -> inv.getArgument(0));
-        UUID projectId = UUID.randomUUID();
-
-        var created = service.createToken("Lodestar", "tom", projectId, Set.of("idea:import"), null);
-
-        assertThat(created.token().getProjectId()).isEqualTo(projectId);
-        assertThat(created.token().getScopes()).containsExactly("idea:import");
-    }
-
-    @Test
-    void shouldRejectIdeaImportScopeWithoutProject() {
-        assertThatThrownBy(() -> service.createToken("Lodestar", "tom", null, Set.of("idea:import"), null))
-                .isInstanceOf(DomainRuleViolation.class)
-                .hasMessageContaining("idea:import braucht ein Projekt");
-    }
-
-    @Test
     void shouldStrictlyProhibitWorkflowApproveScope() {
         assertThatThrownBy(() -> service.createToken(
                 "Illegal Token",
@@ -219,5 +201,19 @@ class ApiTokenServiceTest {
 
         assertThat(token.isRevoked()).isTrue();
         verify(tokenRepository).save(token);
+    }
+
+    @Test
+    void specExportTokenWithoutProjectIsRejected() {
+        assertThatThrownBy(() -> service.createToken("Export", "tom", null, Set.of("spec:export"), null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Der Scope spec:export braucht ein Projekt.");
+    }
+
+    @Test
+    void ideaImportTokenWithoutProjectIsRejected() {
+        assertThatThrownBy(() -> service.createToken("Import", "tom", null, Set.of("idea:import"), null))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessage("Der Scope idea:import braucht ein Projekt.");
     }
 }

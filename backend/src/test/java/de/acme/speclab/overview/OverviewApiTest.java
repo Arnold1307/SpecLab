@@ -32,14 +32,14 @@ class OverviewApiTest {
 
     @Test
     void myDayForLenaAndTomListsPendingApproval() throws Exception {
-        mvc.perform(get("/api/my-day").with(AsPersona.as("lena")))
+        mvc.perform(get("/api/my-day?projectId=00000000-0000-0000-0000-000000000001").with(AsPersona.as("lena")))
            .andExpect(jsonPath("$.tasks[?(@.key=='PROJ-365')].kind").value("APPROVE"))
            .andExpect(jsonPath("$.tasks[?(@.key=='PROJ-365')].link").value("/items/PROJ-365/freigabe"))
            .andExpect(jsonPath("$.tasks[?(@.key=='PROJ-362')].kind").value("CONTINUE_WORKSHOP"));
-        mvc.perform(get("/api/my-day").with(AsPersona.as("tom")))
+        mvc.perform(get("/api/my-day?projectId=00000000-0000-0000-0000-000000000001").with(AsPersona.as("tom")))
            .andExpect(jsonPath("$.tasks[?(@.key=='PROJ-365')].kind").value("APPROVE"))
            .andExpect(jsonPath("$.tasks[?(@.key=='PROJ-368')].kind").value("IMPLEMENT"));
-        mvc.perform(get("/api/my-day").with(AsPersona.as("paul")))
+        mvc.perform(get("/api/my-day?projectId=00000000-0000-0000-0000-000000000001").with(AsPersona.as("paul")))
            .andExpect(jsonPath("$.tasks[0].kind").value("WATCH"))
            .andExpect(jsonPath("$.stats.inAcceptance").value(6));
     }

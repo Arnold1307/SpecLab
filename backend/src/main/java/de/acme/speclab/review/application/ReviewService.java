@@ -73,8 +73,11 @@ public class ReviewService implements Reviews {
     }
 
     public ReviewView decide(UUID vid, String verdict, String comment, PersonaView who) {
-        if (who.role() != Role.RE && who.role() != Role.DEV) throw new DomainRuleViolation("Freigeben können nur RE und Dev.");
+        if (who.role() != Role.REVIEWER && who.role() != Role.PO) throw new DomainRuleViolation("Freigeben können nur Reviewer und PO.");
         SpecSummary spec = specs.summary(vid);
+        if (who.id().equals(spec.createdBy())) {
+            throw new DomainRuleViolation("Die Autorin oder der Autor darf die eigene Spec nicht freigeben.");
+        }
         if (!"IN_REVIEW".equals(spec.status()) || spec.changesRequested())
             throw new DomainRuleViolation("Diese Version ist nicht mehr in der Freigabe.");
         if (approvals.existsBySpecVersionIdAndPersonaId(vid, who.id()))
@@ -92,7 +95,7 @@ public class ReviewService implements Reviews {
         }
         switch (policy.outcome(approvals.findBySpecVersionIdOrderByAtAsc(vid))) {
             case CHANGES_REQUESTED -> events.publishEvent(new ChangesRequested(spec.workItemId(), vid, who.id(), trimmedComment));
-            case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid));
+            case APPROVED -> events.publishEvent(new SpecApproved(spec.workItemId(), vid, who.id()));
             case PENDING -> { }
         }
         return review(vid);
@@ -131,9 +134,16 @@ public class ReviewService implements Reviews {
         return approvals.findBySpecVersionIdInAndVerdictOrderByAtDesc(older, "CHANGES_REQUESTED").stream().findFirst().map(this::view);
     }
 
+    @Override @Transactional(readOnly = true)
+    public List<de.acme.speclab.review.ReviewCommentView> commentsFor(UUID specVersionId) {
+        return comments.findBySpecVersionIdOrderByCreatedAtAsc(specVersionId).stream()
+                .map(c -> new de.acme.speclab.review.ReviewCommentView(c.getId(), c.getSpecVersionId(), c.getPersonaId(),
+                        c.getText(), c.isResolved(), c.getCreatedAt())).toList();
+    }
+
     private ApprovalView view(Approval a) {
         String name = personas.find(a.getPersonaId()).map(PersonaView::name).orElse(a.getPersonaId());
-        return new ApprovalView(a.getPersonaId(), name, a.getRole().name(), a.getVerdict(), a.getComment(), a.getAt());
+        return new ApprovalView(a.getId(), a.getPersonaId(), name, a.getRole().name(), a.getVerdict(), a.getComment(), a.getAt());
     }
 
     private ReviewView.CommentView view(ReviewComment c) {

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/api/problem';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -40,8 +41,8 @@ export default function OverviewTab() {
         payload: { templateKey: selectedTemplateKey },
       });
       toast.success('Workflow erfolgreich gestartet.');
-    } catch (e: any) {
-      toast.error(e?.message || 'Fehler beim Starten des Workflows.');
+    } catch (e) {
+      toast.error(errorMessage(e) || 'Fehler beim Starten des Workflows.');
     }
   };
 

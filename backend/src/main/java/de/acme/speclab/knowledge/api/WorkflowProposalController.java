@@ -17,25 +17,20 @@ public class WorkflowProposalController {
         this.workItemAccess = workItemAccess; this.persona = persona; this.proposals = proposals; this.workshop = workshop;
     }
     public record ModelRequest(ModelRef modelRef) {}
-    public record Request(ModelRef modelRef, LlmPurpose purpose) {}
     @PostMapping("/api/workshops/{id}/grill-with-docs")
     public WorkflowProposalService.Result grill(@PathVariable java.util.UUID id,
         @RequestBody(required = false) ModelRequest request) {
-        return generate(workshop.workItemKeyForSession(id), new Request(request == null ? null : request.modelRef(), LlmPurpose.GRILL));
-    }
-    @PostMapping("/api/work-items/{key}/retro")
-    public WorkflowProposalService.Result retro(@PathVariable String key,
-        @RequestBody(required = false) ModelRequest request) {
-        return generate(key, new Request(request == null ? null : request.modelRef(), LlmPurpose.RETRO));
+        return runGrill(workshop.workItemKeyForSession(id), request);
     }
     @PostMapping("/api/work-items/{key}/knowledge-proposals")
-    public WorkflowProposalService.Result generate(@PathVariable String key, @RequestBody Request request) {
-        String[] roles = request.purpose() == LlmPurpose.RETRO
-            ? new String[] {"PO", "BA", "RE", "DEV", "QA"}
-            : new String[] {"PO", "BA", "RE", "DEV"};
+    public WorkflowProposalService.Result generate(@PathVariable String key,
+        @RequestBody(required = false) ModelRequest request) {
+        return runGrill(key, request);
+    }
+    private WorkflowProposalService.Result runGrill(String key, ModelRequest request) {
         var who = persona.get();
-        workItemAccess.require(key, roles);
+        workItemAccess.require(key, new String[] {"PO", "BA", "RE", "DEV"});
         workItemAccess.requireTokenScope("workflow:trigger");
-        return proposals.generate(key, who.id(), request.purpose(), request.modelRef());
+        return proposals.generate(key, who.id(), request == null ? null : request.modelRef());
     }
 }

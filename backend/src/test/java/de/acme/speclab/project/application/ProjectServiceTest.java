@@ -54,6 +54,35 @@ class ProjectServiceTest {
     }
 
     @Test
+    void addMemberByContactRegistersPersonaAndAddsMembership() {
+        UUID projectId = UUID.randomUUID();
+        PersonaView max = new PersonaView("max-mustermann-3f9a2c", "Max Mustermann", Role.DEV, "#64748b");
+        when(personas.registerMember("Max Mustermann", "max@acme.de", Role.DEV)).thenReturn(max);
+        when(personas.find(max.id())).thenReturn(Optional.of(max));
+
+        String personaId = service.addMemberByContact(projectId, "Max Mustermann", "max@acme.de", Set.of(ProjectRole.DEV));
+
+        assertThat(personaId).isEqualTo("max-mustermann-3f9a2c");
+        ArgumentCaptor<ProjectMembership> captor = ArgumentCaptor.forClass(ProjectMembership.class);
+        verify(memberships).save(captor.capture());
+        assertThat(captor.getValue().getPersonaId()).isEqualTo("max-mustermann-3f9a2c");
+        assertThat(captor.getValue().hasRole(ProjectRole.DEV)).isTrue();
+    }
+
+    @Test
+    void addMemberByContactRejectsInvalidEmailAndBlankName() {
+        UUID projectId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> service.addMemberByContact(projectId, "Max", "kein-at", Set.of(ProjectRole.DEV)))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("E-Mail");
+        assertThatThrownBy(() -> service.addMemberByContact(projectId, " ", "max@acme.de", Set.of(ProjectRole.DEV)))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("Name");
+        verify(personas, never()).registerMember(any(), any(), any());
+    }
+
+    @Test
     void createProjectAssignsCreatorAsProjectAdmin() {
         when(personas.find("sarah")).thenReturn(Optional.of(new PersonaView("sarah", "Sarah", Role.PO, "#000000")));
         when(projects.existsByKey("PROJA")).thenReturn(false);

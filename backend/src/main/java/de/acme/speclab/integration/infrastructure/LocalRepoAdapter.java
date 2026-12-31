@@ -1,12 +1,23 @@
 package de.acme.speclab.integration.infrastructure;
 
 import de.acme.speclab.integration.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 
 @Component
 public class LocalRepoAdapter implements CodeRepository {
+    private final JdbcClient jdbc;
+    public LocalRepoAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
+
+    @Override
+    public List<String> listBranches() {
+        return List.of("main", "dev", "feature/PROJ-368-passkey", "release/4.3.0");
+    }
+
     @Override
     public Map<String, String> searchCodebase(String query) {
         String lower = query == null ? "" : query.toLowerCase();

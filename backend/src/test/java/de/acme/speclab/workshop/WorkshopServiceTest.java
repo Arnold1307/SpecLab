@@ -11,6 +11,7 @@ import de.acme.speclab.workshop.application.*;
 import de.acme.speclab.workshop.domain.Step;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -22,6 +23,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.*;
 
+// Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 @RecordApplicationEvents

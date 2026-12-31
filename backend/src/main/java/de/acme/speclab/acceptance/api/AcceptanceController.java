@@ -1,7 +1,6 @@
 package de.acme.speclab.acceptance.api;
 
 import de.acme.speclab.acceptance.application.AcceptanceService;
-import de.acme.speclab.feature.WorkItemView;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.project.ProjectAccess;
 import de.acme.speclab.project.ProjectRole;
@@ -9,6 +8,7 @@ import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.Role;
 import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.Specs;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,40 +41,40 @@ class AcceptanceController {
 
     @PostMapping("/accept")
     List<AcceptanceView> accept(@PathVariable UUID specId, @RequestBody AcceptanceRequest request) {
-        requireAssignedRole(specId, request.role());
-        acceptances.accept(specId, request.role(), persona.get().id(), request.comment());
+        Role role = gateRole(specId, request.role());
+        acceptances.accept(specId, role, persona.get().id(), request.comment());
         return acceptances.acceptancesFor(specId);
     }
 
     @PostMapping("/request-retest")
     List<AcceptanceView> requestRetest(@PathVariable UUID specId, @RequestBody RetestRequest request) {
-        requireAssignedRole(specId, request.role());
-        acceptances.requestRetest(specId, request.role(), persona.get().id(), request.reason());
+        Role role = gateRole(specId, request.role());
+        acceptances.requestRetest(specId, role, persona.get().id(), request.reason());
         return acceptances.acceptancesFor(specId);
+    }
+
+    /**
+     * Die Abnahme-Rolle kommt aus dem Request, wird aber nur gewährt, wenn die angemeldete Person sie
+     * im Projekt dieses Items tatsächlich hat. Nur QA und RE zählen für Gate 2. Wie bei der
+     * Workflow-Freigabe (ApprovalService) ersetzt auch ein Admin-Konto die Projektrolle nicht.
+     */
+    private Role gateRole(UUID specId, Role requested) {
+        if (requested != Role.QA && requested != Role.RE) {
+            throw new DomainRuleViolation("Abnahme ist nur für QA oder RE möglich.");
+        }
+        var item = access.read(specs.summary(specId).workItemId());
+        if (!projects.getEffectiveRoles(item.projectId(), persona.get().id(), false)
+                .contains(ProjectRole.valueOf(requested.name()))) {
+            throw new AccessDeniedException("Du hast in diesem Projekt nicht die Rolle " + requested + ".");
+        }
+        return requested;
     }
 
     @GetMapping
     List<AcceptanceView> list(@PathVariable UUID specId) {
-        readableItem(specId);
+        // Wer das Item nicht sehen darf, bekommt 404.
+        access.read(specs.summary(specId).workItemId());
         return acceptances.acceptancesFor(specId);
-    }
-
-    // Wer die Spec nicht sehen darf, bekommt 404 wie bei SpecController.
-    private WorkItemView readableItem(UUID specId) {
-        return access.read(specs.summary(specId).workItemId());
-    }
-
-    // Gate 2: Die Rolle aus der Anfrage zählt nur, wenn die Person sie im Projekt wirklich hat. Wie bei
-    // der Workflow-Freigabe (ApprovalService) ersetzt auch ein Admin-Konto die Projektrolle nicht.
-    private void requireAssignedRole(UUID specId, Role role) {
-        WorkItemView item = readableItem(specId);
-        if (role != Role.QA && role != Role.RE) {
-            throw new DomainRuleViolation("Abnehmen können nur QA und RE.");
-        }
-        if (!projects.getEffectiveRoles(item.projectId(), persona.get().id(), false)
-                .contains(ProjectRole.valueOf(role.name()))) {
-            throw new DomainRuleViolation("Du hast in diesem Projekt nicht die Rolle " + role + ".");
-        }
     }
 
     record AcceptanceRequest(Role role, String comment) {}

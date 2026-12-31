@@ -5,7 +5,9 @@ import de.acme.speclab.identity.application.ApiTokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -55,18 +57,21 @@ public class SecurityConfig {
                 .requestMatchers("/api/audit/**", "/api/audit", "/api/compliance/**").hasAnyRole("ADMIN", "AUDITOR")
                 // Gate approval endpoints MUST NEVER be called via API tokens (fail-closed).
                 .requestMatchers("/api/features/*/workflow/approve", "/api/work-items/*/workflow/approve").hasRole("USER")
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/specs/*/acceptance/**").hasRole("USER")
+                // API tokens never read or change spec content through the ordinary routes; export and MCP are their only spec paths.
+                .requestMatchers("/api/specs/**", "/api/spec-questions/**", "/api/work-items/*/spec", "/api/work-items/*/spec/**").hasRole("USER")
                 // Dedicated auditors have no ordinary write authority.
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/**").hasAnyRole("USER", "API_CLIENT")
+                // Read-only MCP endpoint: only API tokens with the spec:export scope.
+                .requestMatchers("/mcp").hasAuthority("SCOPE_spec:export")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             // spa(): CookieCsrfTokenRepository.withHttpOnlyFalse() plus a handler that accepts the raw
             // cookie value in the X-XSRF-TOKEN header. AuthController materializes the cookie and
             // rotates it on login.
-            .csrf(c -> c.csrfTokenRepository(csrfTokenRepository).spa()
+            .csrf(c -> c.spa().csrfTokenRepository(csrfTokenRepository)
                 .ignoringRequestMatchers(request -> {
                     String auth = request.getHeader("Authorization");
                     return auth != null && auth.regionMatches(true, 0, "Bearer slk_", 0, 11);
@@ -106,8 +111,10 @@ public class SecurityConfig {
 
     /** Shared by the CSRF filter and AuthController (token rotation at login). */
     @Bean
-    CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    CsrfTokenRepository csrfTokenRepository(@Value("${server.servlet.session.cookie.secure:true}") boolean secure) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> cookie.secure(secure));
+        return repository;
     }
 
     /** Delegates to {@link AccountService#authenticate}; unknown user, wrong password and disabled account fail identically. */
@@ -123,12 +130,16 @@ public class SecurityConfig {
             .orElseThrow(() -> new BadCredentialsException("Anmeldung fehlgeschlagen"));
     }
 
+    private static final JsonMapper PROBLEM_JSON = JsonMapper.builder().build();
+
     private static void writeProblem(HttpServletResponse res, HttpStatus status, String title, String detail)
             throws IOException {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        res.getWriter().write("{\"status\":" + status.value() + ",\"title\":\"" + title
-            + "\",\"detail\":\"" + detail + "\"}");
+        res.getWriter().write(PROBLEM_JSON.writeValueAsString(new ProblemBody(status.value(), title, detail)));
     }
+
+    /** Same field names as ProblemDetail, serialized by Jackson so quotes in the text cannot break the JSON. */
+    private record ProblemBody(int status, String title, String detail) {}
 }

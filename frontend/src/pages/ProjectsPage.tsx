@@ -1,15 +1,17 @@
+import { ApiError, apiDetail } from '@/api/problem';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FolderKanban, Plus, Users, Shield, Trash2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useProject } from '@/app/ProjectProvider';
+import { useProject } from '@/app/projectContext';
 import {
   listProjects,
   createProject,
+  getProject,
   getProjectMembers,
-  addOrUpdateProjectMember,
+  addProjectMemberByContact,
   removeProjectMember,
   getProjectMappings,
   addOrUpdateProjectMapping,
@@ -21,9 +23,13 @@ import type {
   ProjectGroupMappingView,
   ProjectRole,
 } from '@/api/types';
+import { ErrorNote } from '@/shared/ErrorNote';
+import { usePersona } from '@/app/personaContext';
+
 
 export default function ProjectsPage() {
   const { refreshProjects } = useProject();
+  const { admin: orgAdmin } = usePersona();
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +45,13 @@ export default function ProjectsPage() {
   const [selectedProject, setSelectedProject] = useState<ProjectView | null>(null);
   const [members, setMembers] = useState<ProjectMembershipView[]>([]);
   const [mappings, setMappings] = useState<ProjectGroupMappingView[]>([]);
+  const [myRoles, setMyRoles] = useState<ProjectRole[]>([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
 
   // Add member modal/state
-  const [newMemberPersonaId, setNewMemberPersonaId] = useState('');
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRoles, setNewMemberRoles] = useState<ProjectRole[]>(['DEV']);
 
   // Add mapping state
@@ -51,32 +60,50 @@ export default function ProjectsPage() {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const data = await listProjects();
       setProjects(data);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der Projekte');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Laden der Projekte');
     } finally {
       setLoading(false);
     }
   }
 
+  // The first load runs in promise callbacks: the effect body itself sets no state.
   useEffect(() => {
-    load();
+    let active = true;
+    listProjects()
+      .then((data) => { if (active) setProjects(data); })
+      .catch((err) => { if (active) setError(apiDetail(err) || 'Fehler beim Laden der Projekte'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   async function handleSelectProject(project: ProjectView) {
     setSelectedProject(project);
+    setDetailsError(null);
+    setMembers([]);
+    setMappings([]);
     setLoadingDetails(true);
     try {
-      const [m, g] = await Promise.all([
-        getProjectMembers(project.id).catch(() => []),
-        getProjectMappings(project.id).catch(() => []),
+      // Eigene Rollen im Projekt stehen nur in der Detailansicht. Mappings sind nur für Administratoren lesbar.
+      const detail = await getProject(project.id);
+      const roles = detail.myRoles ?? [];
+      setMyRoles(roles);
+      const mayAdminister = !!orgAdmin || roles.includes('PROJECT_ADMIN');
+      const [membersResult, mappingsResult] = await Promise.allSettled([
+        getProjectMembers(project.id),
+        mayAdminister ? getProjectMappings(project.id) : Promise.resolve([] as ProjectGroupMappingView[]),
       ]);
-      setMembers(m);
-      setMappings(g);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Laden der Projektdetails');
+      if (membersResult.status === 'fulfilled') setMembers(membersResult.value);
+      if (mappingsResult.status === 'fulfilled') setMappings(mappingsResult.value);
+      const failure = membersResult.status === 'rejected' ? membersResult.reason
+        : mappingsResult.status === 'rejected' ? mappingsResult.reason : null;
+      if (failure) setDetailsError(apiDetail(failure) || 'Fehler beim Laden der Projektdetails');
+    } catch (err) {
+      setDetailsError(apiDetail(err) || 'Fehler beim Laden der Projektdetails');
     } finally {
       setLoadingDetails(false);
     }
@@ -98,25 +125,26 @@ export default function ProjectsPage() {
       setDescription('');
       await load();
       await refreshProjects();
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Erstellen des Projekts');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Erstellen des Projekts');
     }
   }
 
   async function handleAddMember(e: FormEvent) {
     e.preventDefault();
-    if (!selectedProject || !newMemberPersonaId.trim()) return;
+    if (!selectedProject || !newMemberName.trim() || !newMemberEmail.trim()) return;
     try {
-      await addOrUpdateProjectMember(
-        selectedProject.id,
-        newMemberPersonaId.trim(),
-        newMemberRoles,
-      );
-      setNewMemberPersonaId('');
+      await addProjectMemberByContact(selectedProject.id, {
+        name: newMemberName.trim(),
+        email: newMemberEmail.trim(),
+        roles: newMemberRoles,
+      });
+      setNewMemberName('');
+      setNewMemberEmail('');
       const updated = await getProjectMembers(selectedProject.id);
       setMembers(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Hinzufügen des Mitglieds');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Hinzufügen des Mitglieds');
     }
   }
 
@@ -126,8 +154,8 @@ export default function ProjectsPage() {
       await removeProjectMember(selectedProject.id, personaId);
       const updated = await getProjectMembers(selectedProject.id);
       setMembers(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Entfernen des Mitglieds');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Entfernen des Mitglieds');
     }
   }
 
@@ -143,8 +171,8 @@ export default function ProjectsPage() {
       setNewIdpGroup('');
       const updated = await getProjectMappings(selectedProject.id);
       setMappings(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Hinzufügen des IdP-Mappings');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Hinzufügen des IdP-Mappings');
     }
   }
 
@@ -154,8 +182,8 @@ export default function ProjectsPage() {
       await removeProjectMapping(selectedProject.id, idpGroup);
       const updated = await getProjectMappings(selectedProject.id);
       setMappings(updated);
-    } catch (err: any) {
-      setError(err?.detail || 'Fehler beim Entfernen des Mappings');
+    } catch (err) {
+      setError(apiDetail(err) || 'Fehler beim Entfernen des Mappings');
     }
   }
 
@@ -166,6 +194,8 @@ export default function ProjectsPage() {
         : [...current, role],
     );
   }
+
+  const canAdminister = !!orgAdmin || myRoles.includes('PROJECT_ADMIN');
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -196,7 +226,10 @@ export default function ProjectsPage() {
           {error && (
             <Alert variant="destructive">
               <AlertTitle>Fehler</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="flex items-center gap-3">
+                {error}
+                <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+              </AlertDescription>
             </Alert>
           )}
 
@@ -205,6 +238,13 @@ export default function ProjectsPage() {
               Lade Mitglieder und Rollen …
             </div>
           ) : (
+            <>
+            {detailsError && (
+              <ErrorNote
+                error={new ApiError(0, 'Fehler beim Laden der Projektdetails', detailsError)}
+                onRetry={() => void handleSelectProject(selectedProject)}
+              />
+            )}
             <div className="grid gap-6 md:grid-cols-2">
               {/* Projekt-Mitglieder */}
               <div className="rounded-lg border border-border bg-card p-5 space-y-4">
@@ -213,19 +253,46 @@ export default function ProjectsPage() {
                   <h2>Projekt-Mitglieder</h2>
                 </div>
 
+                {canAdminister && (
                 <form onSubmit={handleAddMember} className="space-y-2 rounded border bg-muted/30 p-3">
                   <div className="text-xs font-semibold uppercase text-muted-foreground">
                     Mitglied hinzufügen
                   </div>
-                  <div className="flex gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <Input
-                      placeholder="Persona-ID (z. B. tom, lena)"
-                      value={newMemberPersonaId}
-                      onChange={(e) => setNewMemberPersonaId(e.target.value)}
+                      placeholder="Name (z. B. Max Mustermann)"
+                      value={newMemberName}
+                      onChange={(e) => setNewMemberName(e.target.value)}
                       required
                       className="text-sm"
                     />
-                    <Button type="submit" size="sm" disabled={!newMemberPersonaId.trim() || newMemberRoles.length === 0}>
+                    <Input
+                      type="email"
+                      placeholder="E-Mail"
+                      value={newMemberEmail}
+                      onChange={(e) => setNewMemberEmail(e.target.value)}
+                      required
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 text-xs">
+                      {(['DEV', 'PO', 'PROJECT_ADMIN'] as ProjectRole[]).map((r) => (
+                        <label key={r} className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={newMemberRoles.includes(r)}
+                            onChange={() => toggleRole(r, newMemberRoles, setNewMemberRoles)}
+                          />
+                          <span>{r}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!newMemberName.trim() || !newMemberEmail.trim() || newMemberRoles.length === 0}
+                    >
                       Hinzufügen
                     </Button>
                   </div>
@@ -242,6 +309,7 @@ export default function ProjectsPage() {
                     ))}
                   </div>
                 </form>
+                )}
 
                 <div className="divide-y divide-border rounded border">
                   {members.length === 0 ? (
@@ -255,7 +323,8 @@ export default function ProjectsPage() {
                         className="flex items-center justify-between p-3 text-sm hover:bg-muted/30"
                       >
                         <div>
-                          <div className="font-medium">{m.personaId}</div>
+                          <div className="font-medium">{m.personaName ?? m.personaId}</div>
+                          {m.email && <div className="text-xs text-muted-foreground">{m.email}</div>}
                           <div className="flex gap-1 mt-1">
                             {m.roles.map((r) => (
                               <span
@@ -270,7 +339,9 @@ export default function ProjectsPage() {
                             </span>
                           </div>
                         </div>
+                        {canAdminister && (
                         <Button
+                          aria-label={`Mitglied ${m.personaId} entfernen`}
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:bg-destructive/10"
@@ -278,6 +349,7 @@ export default function ProjectsPage() {
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        )}
                       </div>
                     ))
                   )}
@@ -291,6 +363,7 @@ export default function ProjectsPage() {
                   <h2>SSO / IdP Gruppen-Mappings</h2>
                 </div>
 
+                {canAdminister && (
                 <form onSubmit={handleAddMapping} className="space-y-2 rounded border bg-muted/30 p-3">
                   <div className="text-xs font-semibold uppercase text-muted-foreground">
                     IdP-Gruppe zuweisen
@@ -320,9 +393,14 @@ export default function ProjectsPage() {
                     ))}
                   </div>
                 </form>
+                )}
 
                 <div className="divide-y divide-border rounded border">
-                  {mappings.length === 0 ? (
+                  {!canAdminister ? (
+                    <div className="p-4 text-center text-xs text-muted-foreground">
+                      Nur Projektadministratoren sehen und ändern die IdP-Gruppen-Zuordnung.
+                    </div>
+                  ) : mappings.length === 0 ? (
                     <div className="p-4 text-center text-xs text-muted-foreground">
                       Keine Gruppen-Mappings konfiguriert.
                     </div>
@@ -345,7 +423,9 @@ export default function ProjectsPage() {
                             ))}
                           </div>
                         </div>
+                        {canAdminister && (
                         <Button
+                          aria-label={`Mapping ${g.idpGroup} entfernen`}
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:bg-destructive/10"
@@ -353,12 +433,14 @@ export default function ProjectsPage() {
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        )}
                       </div>
                     ))
                   )}
                 </div>
               </div>
             </div>
+            </>
           )}
         </div>
       ) : (
@@ -378,7 +460,10 @@ export default function ProjectsPage() {
           {error && (
             <Alert variant="destructive">
               <AlertTitle>Fehler</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="flex items-center gap-3">
+                {error}
+                <Button size="sm" variant="outline" onClick={() => void load()}>Erneut versuchen</Button>
+              </AlertDescription>
             </Alert>
           )}
 

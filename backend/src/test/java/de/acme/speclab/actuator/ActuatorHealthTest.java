@@ -18,11 +18,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ActuatorHealthTest {
     @Autowired MockMvc mvc;
 
+    /**
+     * WS-25 AK-4: Ohne company-mcp-Konfiguration ist sdlcEvents DOWN, und damit meldet auch der
+     * Gesamtstatus DOWN. Die Readiness-Probe (von Compose genutzt) bleibt UP, siehe readinessProbeIsUpWithoutLogin.
+     */
     @Test
-    void healthIsUpWithoutLogin() throws Exception {
+    void healthReportsDownWhenEventsAreUnconfigured() throws Exception {
         mvc.perform(get("/actuator/health"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UP"));
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.status").value("DOWN"));
     }
 
     @Test

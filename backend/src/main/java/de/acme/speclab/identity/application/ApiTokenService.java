@@ -71,6 +71,9 @@ public class ApiTokenService {
                 throw new DomainRuleViolation("Ungültiger Scope: " + scope);
             }
         }
+        if (scopes.contains("spec:export") && projectId == null) {
+            throw new DomainRuleViolation("Der Scope spec:export braucht ein Projekt.");
+        }
         if (scopes.contains("idea:import") && projectId == null) {
             throw new DomainRuleViolation("Der Scope idea:import braucht ein Projekt.");
         }

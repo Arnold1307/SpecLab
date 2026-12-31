@@ -42,7 +42,7 @@ class ReleasedSpecBackflowTest {
         when(workItems.getById(item)).thenReturn(new WorkItemView(item, PROJECT, "PROJ-347", "FEATURE", "cat", "hoch",
                 "Zahlungen", "Wiederholung", null, Stage.RELEASED, null, null, null, null, Instant.now(), Instant.now()));
         when(specs.latestFor(item)).thenReturn(Optional.of(new SpecSummary(spec, item, 2, "APPROVED", false, false,
-                "https://gitlab.acme.internal/app/-/merge_requests/12", Instant.now())));
+                "https://gitlab.acme.internal/app/-/merge_requests/12", Instant.now(), null)));
         when(specs.renderedMarkdown(spec)).thenReturn("# PROJ-347 – Spec v2");
         when(releases.traceSummary(item)).thenReturn(Optional.of(
                 new ReleaseSummary(release, "RELEASED", LocalDateTime.now(), LocalDateTime.now(), "abc123")));

@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useWorkflowStatus, useWorkflowHistory, useResubmitWorkflow, useTransitionWorkflow } from '@/api/workflowHooks';
+import { ErrorNote } from '@/shared/ErrorNote';
 import type { WorkflowStatusView } from '@/api/workflowTypes';
 import { WorkflowTimeline } from './WorkflowTimeline';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ export function WorkflowStatus({
 }: WorkflowStatusProps) {
   const [showHistory, setShowHistory] = useState(false);
 
-  const { data: fetchedStatus, isLoading, error } = useWorkflowStatus(initialStatus ? undefined : featureId);
+  const { data: fetchedStatus, isLoading, error, refetch } = useWorkflowStatus(initialStatus ? undefined : featureId);
   const status = initialStatus ?? fetchedStatus;
 
   const resolvedId = status?.workItemId || status?.ticketKey || featureId;
@@ -47,8 +48,9 @@ export function WorkflowStatus({
 
   if (error) {
     return (
-      <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-        Workflow-Status konnte nicht geladen werden.
+      <div className="space-y-2 text-sm">
+        <p className="font-medium text-destructive">Workflow-Status konnte nicht geladen werden.</p>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
       </div>
     );
   }
@@ -94,13 +96,16 @@ export function WorkflowStatus({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold tracking-tight">Workflow-Status</h3>
+            <h3 className="text-lg font-semibold tracking-tight">Freigabe-Workflow</h3>
             <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
               {status.templateKey}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Phase seit{' '}
+            Eigener Gate-Prozess. Er läuft unabhängig von der Ticket-Phase oben und wechselt nur bei einer bewussten Entscheidung.
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Gate-Phase seit{' '}
             {new Date(status.stageEnteredAt).toLocaleString('de-DE', {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -129,7 +134,17 @@ export function WorkflowStatus({
               Blockiert / Überfällig
             </span>
           )}
-          {!isPaused && isGateMet && (
+          {!isPaused && isGateMet && requiredCount === 0 && (
+            <span
+              role="status"
+              aria-label="Keine Freigabe nötig in dieser Phase"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden />
+              Keine Freigabe nötig
+            </span>
+          )}
+          {!isPaused && isGateMet && requiredCount > 0 && (
             <span
               role="status"
               aria-label={`Gate erfüllt (${currentCount}/${requiredCount})`}

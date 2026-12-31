@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface Reviews {
     List<ApprovalView> approvalsFor(UUID specVersionId);
     Optional<ApprovalView> lastChangeRequest(UUID workItemId);
+    List<ReviewCommentView> commentsFor(UUID specVersionId);
 }

@@ -1,11 +1,28 @@
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+build/
+.env
+.idea/
+*.iml
+.superpowers/
+
+# Ausgefüllte Umgebungsdateien (Vorlagen: env-dev.example, env-prod.example)
+env-dev
+env-prod
+
+# Geheimnisse gehören nie ins Repo
 .env
 .env.*
 !.env.example
-target/
-**/target/
-*.log
-node_modules/
-dist/
-test-results/
-playwright-report/
-.DS_Store
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519

@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AuditLogPage from './AuditLogPage';
 import * as auditApi from '@/api/auditApi';
 import * as projectApi from '@/api/projectApi';
-import { usePersona } from '@/app/PersonaProvider';
+import { usePersona } from '@/app/personaContext';
 
-vi.mock('@/app/PersonaProvider', () => ({ usePersona: vi.fn() }));
+vi.mock('@/app/personaContext', () => ({ usePersona: vi.fn() }));
 
 function mount() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuditLogPage /></QueryClientProvider>);

@@ -166,6 +166,7 @@ public class ComplianceTraceService {
                 switch (r.asText()) {
                     case "DEV" -> roles.add("role:lead-engineer");
                     case "PO" -> roles.add("role:product-owner");
+                    case "REVIEWER" -> roles.add("role:reviewer");
                     case "QA" -> roles.add("role:qa");
                     default -> { }
                 }

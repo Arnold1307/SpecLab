@@ -4,7 +4,7 @@ public enum Stage {
     DRAFT("To Do"), APPROVAL("To Do"), IMPLEMENTATION("In Progress"),
     DEV_TEST("In Review"), STAGING("In Review"), PRODUCTION("Done"),
     // ← Neu für Stufe 2 (siehe .superpowers/sdd/2026-09-25-speclab-stufe2/task-1-brief.md):
-    APPROVED("In Progress"),       // Nach Gate 1 (RE + DEV Freigabe)
+    APPROVED("In Progress"),       // Nach Gate 1 (Reviewer + PO Freigabe); IMPLEMENTATION erst nach Empfangsbestätigung
     IN_DEMO("In Progress"),        // Demo-Simulation läuft
     DEMO_DONE("In Progress"),      // Nach Demo-Completion
     IN_ACCEPTANCE("In Review"),    // Gate 2 läuft

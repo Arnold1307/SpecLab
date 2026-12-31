@@ -6,6 +6,7 @@ import de.acme.speclab.audit.application.AuditLogService;
 import de.acme.speclab.identity.AsPersona;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -16,6 +17,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 
+// Mutates the shared seed (PROJ-347). Closing the context lets later classes with the same config start on a fresh database.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
@@ -88,7 +91,12 @@ class AuditControllerIntegrationTest {
     void filtersExportsAndDetectsTamperingAtExactSequence() throws Exception {
         var entry = audit.recordEvent("system", ActorKind.SYSTEM, null, "TEST_EXPORT", "SYSTEM", "test", Map.of());
         mvc.perform(get("/api/audit?action=TEST_EXPORT&from=2000-01-01T00:00:00Z").with(AsPersona.as("lena")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].seq").value(entry.getSeq()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].seq").value(entry.getSeq()))
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.totalPages").isNumber())
+                .andExpect(jsonPath("$.pageable").doesNotExist())
+                .andExpect(jsonPath("$.sort").doesNotExist());
         mvc.perform(get("/api/audit/export/csv?action=TEST_EXPORT").with(user("auditor").roles("AUDITOR")))
                 .andExpect(status().isOk()).andExpect(header().string("Content-Disposition", "attachment; filename=\"audit-log.csv\""))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("TEST_EXPORT")));

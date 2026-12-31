@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
+import type { ProblemBody } from './problem';
 import type {
   ProjectView,
   ProjectDetailView,
@@ -10,7 +11,7 @@ import type {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let errBody: any;
+    let errBody: ProblemBody | undefined;
     try {
       errBody = await res.json();
     } catch {
@@ -20,7 +21,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
       res.status,
       errBody?.title ?? 'API-Fehler',
       errBody?.detail ?? `Anfrage fehlgeschlagen (${res.status})`,
-      errBody?.code,
+      errBody?.fields,
     );
   }
   if (res.status === 204) {
@@ -58,15 +59,15 @@ export async function getProjectMembers(id: string): Promise<ProjectMembershipVi
   return handleResponse<ProjectMembershipView[]>(res);
 }
 
-export async function addOrUpdateProjectMember(
+/** Adds a member by name and e-mail (an existing persona with that e-mail is reused). */
+export async function addProjectMemberByContact(
   id: string,
-  personaId: string,
-  roles: ProjectRole[],
+  member: { name: string; email: string; roles: ProjectRole[] },
 ): Promise<void> {
   const res = await apiFetch(`/api/projects/${id}/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ personaId, roles }),
+    body: JSON.stringify(member),
   });
   return handleResponse<void>(res);
 }

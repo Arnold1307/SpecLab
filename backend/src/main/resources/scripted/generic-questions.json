@@ -1,0 +1,24 @@
+{
+  "UNDERSTAND": [
+    {"decision": null, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": null,
+     "question": "Welches Problem soll diese Anforderung für die Nutzerinnen und Nutzer lösen?",
+     "choices": ["Zeit sparen", "Fehler vermeiden", "Etwas Neues ermöglichen"], "sources": [], "readyForNextStep": false},
+    {"decision": {"topic": "Ziel", "text": "{{lastAnswer}}"}, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": null,
+     "question": "Wer nutzt die Funktion hauptsächlich?",
+     "choices": ["Kundinnen und Kunden", "Sachbearbeitung", "Beide"], "sources": [], "readyForNextStep": false},
+    {"decision": {"topic": "Nutzergruppe", "text": "{{lastAnswer}}"}, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": null,
+     "question": "Ich habe genug verstanden. Weiter zur Prüfung?",
+     "choices": ["Ja, weiter zu Schritt 2"], "sources": [], "readyForNextStep": true}
+  ],
+  "CHALLENGE": [
+    {"decision": null, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": null,
+     "question": "Was soll passieren, wenn die Eingaben unvollständig oder falsch sind?",
+     "choices": ["Verständliche Fehlermeldung, nichts wird gespeichert", "Speichern als Entwurf"], "sources": [], "readyForNextStep": false},
+    {"decision": {"topic": "Fehlerhafte Eingaben", "text": "{{lastAnswer}}"}, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": "FEHLERPFADE",
+     "question": "Gibt es personenbezogene Daten, die besonders geschützt werden müssen?",
+     "choices": ["Ja, nur für berechtigte Rollen sichtbar", "Nein"], "sources": [], "readyForNextStep": false},
+    {"decision": {"topic": "Datenschutz", "text": "{{lastAnswer}}"}, "resolvesOpenPointId": null, "newOpenPoints": [], "challengeAreaDone": "SICHERHEIT_DATENSCHUTZ",
+     "question": "Ich habe die wichtigsten Bereiche geprüft. Spec erzeugen?",
+     "choices": ["Ja, Spec erzeugen"], "sources": [], "readyForNextStep": true}
+  ]
+}

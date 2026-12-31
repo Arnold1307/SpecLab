@@ -6,49 +6,49 @@ import WorkflowBoardPage from './WorkflowBoardPage';
 import { workflowApi } from '@/api/workflowApi';
 import type { WorkflowBoardView } from '@/api/workflowTypes';
 
+vi.mock('@/app/projectContext', () => ({
+  useActiveProjectId: () => 'proj-1',
+}));
+
 const mockBoardData: WorkflowBoardView = {
   columns: [
     {
-      stageId: 'draft',
-      stageName: 'Draft',
+      stage: 'draft',
+      label: 'Draft',
       cards: [
         {
-          instanceId: 'inst-1',
+          workflowInstanceId: 'inst-1',
           workItemId: 'item-1',
-          ticketKey: 'PROJ-101',
+          key: 'PROJ-101',
           title: 'Payment Integration',
           priority: 'HIGH',
+          category: 'FEATURE',
           currentStage: 'draft',
           stageEnteredAt: '2026-10-16T08:00:00Z',
-          timeInStageSeconds: 7200,
-          gateMet: false,
           paused: false,
+          awaitingUser: false,
+          approvedCount: 0,
           requiredApprovals: 0,
-          currentApprovals: 0,
-          approvers: [],
-          isOverdue: false,
         },
       ],
     },
     {
-      stageId: 'proposal',
-      stageName: 'Proposal Review',
+      stage: 'proposal',
+      label: 'Proposal Review',
       cards: [
         {
-          instanceId: 'inst-2',
+          workflowInstanceId: 'inst-2',
           workItemId: 'item-2',
-          ticketKey: 'PROJ-102',
+          key: 'PROJ-102',
           title: 'User Auth V2',
           priority: 'CRITICAL',
+          category: 'FEATURE',
           currentStage: 'proposal',
           stageEnteredAt: '2026-10-15T08:00:00Z',
-          timeInStageSeconds: 93600,
-          gateMet: false,
           paused: false,
+          awaitingUser: false,
+          approvedCount: 1,
           requiredApprovals: 2,
-          currentApprovals: 1,
-          approvers: ['role:lead-engineer', 'role:product-owner'],
-          isOverdue: true,
         },
       ],
     },
@@ -124,14 +124,14 @@ describe('WorkflowBoardPage', () => {
     fireEvent.click(awaitingBtn);
 
     await waitFor(() => {
-      expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('AWAITING_ME');
+      expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('AWAITING_ME', 'proj-1');
     });
 
     const blockedBtn = screen.getByRole('button', { name: /blockiert/i });
     fireEvent.click(blockedBtn);
 
     await waitFor(() => {
-      expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('BLOCKED');
+      expect(workflowApi.getWorkflowBoard).toHaveBeenCalledWith('BLOCKED', 'proj-1');
     });
   });
 

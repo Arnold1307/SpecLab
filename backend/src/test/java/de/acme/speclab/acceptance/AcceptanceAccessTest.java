@@ -68,21 +68,21 @@ class AcceptanceAccessTest {
 
     @Test
     void personsWithoutQaOrReRoleCannotCompleteGate2() throws Exception {
-        accept("tom", "QA").andExpect(status().isConflict());
-        accept("paul", "RE").andExpect(status().isConflict());
+        accept("tom", "QA").andExpect(status().isForbidden());
+        accept("paul", "RE").andExpect(status().isForbidden());
         assertNothingAccepted();
     }
 
     @Test
     void qaCannotAcceptAsRe() throws Exception {
-        accept("sara", "RE").andExpect(status().isConflict());
+        accept("sara", "RE").andExpect(status().isForbidden());
         assertNothingAccepted();
     }
 
     @Test
     void orgAdminNeedsTheRoleToo() throws Exception {
         // lena ist in den Tests Org-Admin mit der Projektrolle RE.
-        accept("lena", "QA").andExpect(status().isConflict());
+        accept("lena", "QA").andExpect(status().isForbidden());
         assertNothingAccepted();
     }
 
@@ -106,7 +106,7 @@ class AcceptanceAccessTest {
     @Test
     void retestNeedsTheAssignedRole() throws Exception {
         accept("sara", "QA").andExpect(status().isOk());
-        retest("sara", "RE").andExpect(status().isConflict());
+        retest("sara", "RE").andExpect(status().isForbidden());
         assertThat(stages.currentStage(itemId)).isEqualTo(Stage.IN_ACCEPTANCE);
         retest("sara", "QA").andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("RETEST_NEEDED"));
         assertThat(stages.currentStage(itemId)).isEqualTo(Stage.DEMO_DONE);

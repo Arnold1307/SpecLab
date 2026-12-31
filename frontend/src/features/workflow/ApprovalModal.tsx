@@ -1,3 +1,4 @@
+import { errorMessage } from '@/api/problem';
 import { useState } from 'react';
 import { Check, XCircle, MinusCircle, AlertCircle } from 'lucide-react';
 import {
@@ -61,8 +62,8 @@ export function ApprovalModal({
       setValidationError(null);
       if (onSuccess) onSuccess();
       onClose();
-    } catch (err: any) {
-      setValidationError(err?.message || 'Fehler beim Übermitteln der Entscheidung.');
+    } catch (err) {
+      setValidationError(errorMessage(err) || 'Fehler beim Übermitteln der Entscheidung.');
     }
   };
 

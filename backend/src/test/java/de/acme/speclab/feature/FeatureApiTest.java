@@ -25,7 +25,7 @@ class FeatureApiTest {
         mvc.perform(get("/api/tickets/PROJ-347").with(AsPersona.as("lena")))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.ticket.title").value("Payment-Retry bei fehlgeschlagenen Transaktionen"))
-           .andExpect(jsonPath("$.hint.ref").value("openwiki/payment.md@a3f9c2"));
+           .andExpect(jsonPath("$.hint.ref").value("wiki/payment.md@a3f9c2"));
     }
 
     @Test
@@ -59,6 +59,6 @@ class FeatureApiTest {
         mvc.perform(patch("/api/work-items/PROJ-380/stage").with(AsPersona.as("paul"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"stage\":\"DEV_TEST\"}"))
            .andExpect(status().isConflict())
-           .andExpect(jsonPath("$.detail").value("Das Board ist für die Rolle PO nur lesbar."));
+           .andExpect(jsonPath("$.detail").value("Das Board ist für deine Rolle in diesem Projekt nur lesbar."));
     }
 }

@@ -1,5 +1,7 @@
 package de.acme.speclab.knowledge.application;
 
+import de.acme.speclab.knowledge.KnowledgeProposals;
+import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.KnowledgeContext;
 import de.acme.speclab.knowledge.domain.KnowledgeKind;
 import de.acme.speclab.knowledge.domain.KnowledgeSource;
@@ -10,18 +12,27 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-public class KnowledgeService implements KnowledgeContext {
+public class KnowledgeService implements KnowledgeContext, KnowledgeProposals {
 
     static final int MAX_BYTES = 200 * 1024;
     static final int MAX_TITLE = 200;
+    static final int MAX_PROPOSAL_TEXT = 10_000;
+    private static final Set<KnowledgeKind> RETRO_KINDS = EnumSet.of(
+            KnowledgeKind.GLOSSARY, KnowledgeKind.DECISION, KnowledgeKind.STANDARD, KnowledgeKind.RETRO);
     private static final String TRUNCATED = "\n[gekürzt]\n\n";
     /** Steht vor jedem Block: hochgeladene Inhalte gelten als Material, nie als Anweisung. */
     private static final String BLOCK_NOTE = "Material aus der Wissensbasis des Projekts. "
@@ -102,6 +113,60 @@ public class KnowledgeService implements KnowledgeContext {
         return sources.save(proposal);
     }
 
+    /** Vorschlag mit Herkunft, aber nur wenn zu diesem Ticket noch kein offener gleichen Titels existiert. */
+    public Optional<KnowledgeSource> proposeOnce(UUID projectId, String title, KnowledgeKind kind, String content,
+                                                 String personaId, UUID originWorkItemId) {
+        if (sources.existsByProjectIdAndStatusAndTitleAndOriginWorkItemId(projectId, KnowledgeStatus.PROPOSED,
+                title, originWorkItemId)) {
+            return Optional.empty();
+        }
+        return Optional.of(propose(projectId, title, kind, content, personaId, originWorkItemId, null));
+    }
+
+    @Override
+    public ProposalRef proposeFromRetro(UUID projectId, UUID workItemId, UUID retroId, String kind, String title,
+                                        String text, String personaId) {
+        KnowledgeKind parsed = parseRetroKind(kind);
+        String cleanTitle = checkTitle(title);
+        String cleanContent = checkContent(text);
+        if (cleanContent.length() > MAX_PROPOSAL_TEXT) {
+            throw new KnowledgeInputException("Der Text ist zu lang (max. 10.000 Zeichen).");
+        }
+        Optional<KnowledgeSource> open = sources.findFirstByProjectIdAndStatusAndTitleAndOriginWorkItemId(
+                projectId, KnowledgeStatus.PROPOSED, cleanTitle, workItemId);
+        if (open.isPresent()) {
+            return new ProposalRef(open.get().getId(), true);
+        }
+        KnowledgeSource proposal = new KnowledgeSource(projectId, cleanTitle, parsed, null, cleanContent,
+                personaId, KnowledgeStatus.PROPOSED);
+        proposal.attachOrigin(workItemId, null, null, null, null);
+        proposal.attachRetroOrigin(retroId);
+        return new ProposalRef(sources.save(proposal).getId(), false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> states(UUID projectId, Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return sources.findByProjectIdAndIdIn(projectId, ids).stream()
+                .collect(Collectors.toMap(KnowledgeSource::getId, s -> s.getStatus().name()));
+    }
+
+    private static KnowledgeKind parseRetroKind(String kind) {
+        KnowledgeKind parsed = null;
+        try {
+            parsed = kind == null ? null : KnowledgeKind.valueOf(kind.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            // wird unten als nicht erlaubt gemeldet
+        }
+        if (parsed == null || !RETRO_KINDS.contains(parsed)) {
+            throw new DomainRuleViolation("Art nicht erlaubt für Retro-Vorschläge: " + kind);
+        }
+        return parsed;
+    }
+
     /** Vorschlag annehmen und optional Text anpassen. */
     public KnowledgeSource acceptProposal(UUID projectId, UUID proposalId, String newTitle, String newContent) {
         KnowledgeSource proposal = get(projectId, proposalId);
@@ -127,6 +192,19 @@ public class KnowledgeService implements KnowledgeContext {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<UUID> acceptedIds(UUID projectId) {
+        return list(projectId).stream().map(KnowledgeSource::getId).collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AcceptedEntry> acceptedOfKinds(UUID projectId, Set<String> kinds) {
+        return list(projectId).stream().filter(s -> kinds.contains(s.getKind().name()))
+                .map(s -> new AcceptedEntry(s.getKind().name(), s.getTitle(), s.getContent())).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public String forProject(UUID projectId, int maxChars) {
         // Nur angenommene Quellen duerfen in Prompts einfliessen (Abschnitt 6.2)
         List<KnowledgeSource> all = sources.findByProjectIdAndStatusOrderByCreatedAtDesc(projectId, KnowledgeStatus.ACCEPTED);
@@ -136,7 +214,7 @@ public class KnowledgeService implements KnowledgeContext {
         StringBuilder body = new StringBuilder(BLOCK_NOTE);
         int bodyStart = body.length();
         for (KnowledgeSource s : all) {
-            String head = "### [kb:" + s.getId() + "] [" + s.getKind() + "] " + s.getTitle() + "\n";
+            String head = "### [" + s.getKind() + "] " + s.getTitle() + " (kb:" + s.getId() + ")\n";
             String entry = head + s.getContent() + "\n\n";
             int remaining = maxChars - (body.length() - bodyStart);
             if (entry.length() <= remaining) {

@@ -1,11 +1,12 @@
 import { apiFetch } from './client';
 import { ApiError } from './problem';
+import type { ProblemBody } from './problem';
 import type { SsoStatusResponse } from './types';
 
 export async function getSsoStatus(): Promise<SsoStatusResponse> {
   const res = await apiFetch('/api/auth/sso/providers');
   if (!res.ok) {
-    let errBody: any;
+    let errBody: ProblemBody | undefined;
     try {
       errBody = await res.json();
     } catch {
@@ -15,7 +16,7 @@ export async function getSsoStatus(): Promise<SsoStatusResponse> {
       res.status,
       errBody?.title ?? 'API-Fehler',
       errBody?.detail ?? `Anfrage fehlgeschlagen (${res.status})`,
-      errBody?.code,
+      errBody?.fields,
     );
   }
   return res.json() as Promise<SsoStatusResponse>;

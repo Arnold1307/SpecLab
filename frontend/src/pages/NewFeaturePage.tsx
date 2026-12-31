@@ -60,6 +60,8 @@ export default function NewFeaturePage() {
 
       <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
         <section aria-label="Offene Tickets" className="space-y-2">
+          {tickets.isLoading && <p role="status" className="text-sm text-muted-foreground">Tickets werden geladen …</p>}
+          {tickets.error && <ErrorNote error={tickets.error as ApiError} onRetry={() => void tickets.refetch()} />}
           {tickets.data?.length === 0 && <EmptyState title="Keine offenen Tickets" text="Lege ein neues Ticket an." />}
           {tickets.data?.map((t) => (
             <button
@@ -78,7 +80,11 @@ export default function NewFeaturePage() {
         </section>
 
         <section aria-label="Ticket-Details" className="rounded-xl border border-border bg-card p-5">
-          {!detail.data ? (
+          {selected && detail.isLoading ? (
+            <p role="status" className="text-muted-foreground">Ticketdetails werden geladen …</p>
+          ) : selected && detail.error ? (
+            <ErrorNote error={detail.error as ApiError} onRetry={() => void detail.refetch()} />
+          ) : !detail.data ? (
             <p className="text-muted-foreground">Wähle links ein Ticket.</p>
           ) : (
             <div className="space-y-4">

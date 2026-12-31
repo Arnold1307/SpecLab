@@ -4,7 +4,9 @@ import de.acme.speclab.feature.*;
 import de.acme.speclab.feature.domain.StageTransition;
 import de.acme.speclab.feature.domain.WorkItem;
 import de.acme.speclab.feature.infrastructure.StageTransitionRepository;
+import de.acme.speclab.feature.infrastructure.TriageItemRepository;
 import de.acme.speclab.feature.infrastructure.WorkItemRepository;
+import de.acme.speclab.integration.TicketDraft;
 import de.acme.speclab.integration.TicketSystem;
 import de.acme.speclab.integration.TicketView;
 import de.acme.speclab.persona.PersonaView;
@@ -18,7 +20,7 @@ import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -29,9 +31,17 @@ public class WorkItemService implements WorkItems {
     private final StageTransitionRepository transitions;
     private final TicketSystem tickets;
     private final ApplicationEventPublisher events;
+    private final TriageItemRepository triage;
 
-    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets, ApplicationEventPublisher events) {
-        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events;
+    public WorkItemService(WorkItemRepository repo, StageTransitionRepository transitions, TicketSystem tickets,
+                           ApplicationEventPublisher events, TriageItemRepository triage) {
+        this.repo = repo; this.transitions = transitions; this.tickets = tickets; this.events = events; this.triage = triage;
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Set<UUID> triageOpenIds() {
+        return triage.findByState("OPEN").stream().map(de.acme.speclab.feature.domain.TriageItem::getWorkItemId)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     public WorkItemView createFromTicket(String ticketKey, PersonaView who) {
@@ -53,26 +63,28 @@ public class WorkItemService implements WorkItems {
     }
 
     @Override
-    public WorkItemView createFromIdea(String ideaRef, String title, String description,
-                                       String creatorPersonaId, UUID projectId) {
-        String key = ideaKey(ideaRef);
+    public WorkItemView create(String title, String type, String priority, String description, PersonaView who, UUID projectId) {
+        TicketView t = tickets.create(new TicketDraft(title, type, priority, description));
+        return createFromTicket(t.key(), who, projectId);
+    }
+
+    @Override
+    public WorkItemView createFromIdea(String ideaRef, String title, String description, String createdBy, UUID projectId) {
+        if (ideaRef == null || !ideaRef.matches("IDEA-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                || title == null || title.isBlank() || createdBy == null || createdBy.isBlank() || projectId == null) {
+            throw new DomainRuleViolation("Die importierte Idee enthält ungültige Work-Item-Daten.");
+        }
+        String normalizedRef = ideaRef.substring("IDEA-".length()).replace("-", "").toUpperCase(java.util.Locale.ROOT);
+        String key = "LD-" + normalizedRef.substring(0, 24);
         if (repo.existsByKey(key)) {
             throw new DomainRuleViolation("Zu " + ideaRef + " gibt es schon ein Feature.");
         }
-        WorkItem workItem = repo.save(WorkItem.fromIdea(
-                key, title, description, changeName(title), creatorPersonaId, projectId));
-        transitions.save(new StageTransition(workItem.getId(), creatorPersonaId, null,
-                workItem.getStage(), "Aus angenommener Lodestar-Idee angelegt"));
+        WorkItem w = repo.save(WorkItem.fromAcceptedIdea(key, title, description, changeName(title), createdBy, projectId));
+        transitions.save(new StageTransition(w.getId(), createdBy, null, w.getStage(), "Aus Lodestar importiert: " + ideaRef));
         if (events != null) {
-            events.publishEvent(new WorkItemCreated(
-                    workItem.getId(), workItem.getKey(), workItem.getCategory(), creatorPersonaId));
+            events.publishEvent(new WorkItemCreated(w.getId(), w.getKey(), w.getCategory(), createdBy));
         }
-        return workItem.view();
-    }
-
-    private static String ideaKey(String ideaRef) {
-        String suffix = ideaRef.substring("IDEA-".length()).replace("-", "").toUpperCase(Locale.ROOT);
-        return "LD-" + suffix.substring(0, 29);
+        return w.view();
     }
 
     /** "Payment-Retry bei fehlgeschlagenen Transaktionen" → "payment-retry-bei-fehlgeschlagenen" */

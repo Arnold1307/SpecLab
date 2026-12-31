@@ -2,33 +2,27 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import * as knowledgeApi from '@/api/knowledgeApi';
 import AcceptancesPage from './AcceptancesPage';
 import AskCodePage from './AskCodePage';
 import VersionsPage from './VersionsPage';
 
-vi.mock('@/app/PersonaProvider', () => ({
+vi.mock('@/app/personaContext', () => ({
   usePersona: () => ({
     persona: { id: 'sarah', name: 'Sarah', role: 'QA', avatarColor: '#10b981' },
   }),
 }));
 
-vi.mock('@/app/ProjectProvider', () => ({
-  useProjectOptional: () => ({
-    activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
-  }),
+vi.mock('@/app/projectContext', () => ({
+  useProjectOptional: () => ({ activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' } }),
+  useActiveProjectId: () => 'proj-1',
+  useActiveProjectRoles: () => ['DEV'],
 }));
 
+vi.mock('@/features/ai/ModelSelector', () => ({ ModelSelector: () => null }));
+
 vi.mock('@/api/knowledgeApi', () => ({
-  askProject: vi.fn().mockResolvedValue({
-    question: 'Wie funktioniert die Payment Retry-Logik?',
-    answer: 'Die Klasse Payment implementiert bis zu 3 Versuche.',
-    sources: ['Payment.java:L12-45'],
-    model: 'scripted',
-    durationMs: 12,
-  }),
-  listReleasedSpecs: vi.fn().mockResolvedValue([]),
+  askProject: (...args: unknown[]) => mutateAsk(...args),
+  listReleasedSpecs: vi.fn(async () => []),
 }));
 
 const mutateAccept = vi.fn().mockResolvedValue([]);
@@ -40,15 +34,6 @@ const mutateAsk = vi.fn().mockResolvedValue({
   durationMs: 12,
 });
 const mutateArchive = vi.fn().mockResolvedValue([]);
-
-function renderWithProviders(ui: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
-  );
-}
 
 vi.mock('@/api/hooks', () => ({
   useBoard: () => ({
@@ -143,30 +128,41 @@ vi.mock('@/api/hooks', () => ({
 
 describe('Stufe 2 Pages', () => {
   it('renders AcceptancesPage with inbox and acceptance cards', () => {
-    renderWithProviders(<AcceptancesPage />);
+    render(
+      <MemoryRouter>
+        <AcceptancesPage />
+      </MemoryRouter>
+    );
     expect(screen.getByRole('heading', { name: /Abnahmen \(Gate 2\)/i })).toBeInTheDocument();
     expect(screen.getByText(/Wartet auf deine Abnahme/i)).toBeInTheDocument();
     expect(screen.getByText('Fachlich abgenommen')).toBeInTheDocument();
   });
 
   it('renders AskCodePage and submits question', async () => {
-    renderWithProviders(<AskCodePage />);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <AskCodePage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
     expect(screen.getByRole('heading', { name: /Code & Wissensbasis/i })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: /Frage zum Projekt/i }), {
-      target: { value: 'Wie funktioniert die Payment Retry-Logik?' },
-    });
+    fireEvent.change(screen.getByLabelText('Frage zum Projekt'), { target: { value: ' Wie funktioniert die Payment Retry-Logik? ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fragen' }));
     await waitFor(() => {
-      expect(knowledgeApi.askProject).toHaveBeenCalledWith(
-        'proj-1',
-        expect.objectContaining({ question: 'Wie funktioniert die Payment Retry-Logik?' })
-      );
+      expect(mutateAsk).toHaveBeenCalledWith('proj-1', { question: 'Wie funktioniert die Payment Retry-Logik?', specVersionId: undefined });
       expect(screen.getByText('Die Klasse Payment implementiert bis zu 3 Versuche.')).toBeInTheDocument();
     });
   });
 
   it('renders VersionsPage with release card and changelog', () => {
-    renderWithProviders(<VersionsPage />);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <VersionsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
     expect(screen.getByRole('heading', { name: /Versionen, Releases & Archiv/i })).toBeInTheDocument();
     expect(screen.getByText('Initiale Archivierung')).toBeInTheDocument();
     expect(screen.getByText('Alle Checks grün')).toBeInTheDocument();

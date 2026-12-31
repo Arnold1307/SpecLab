@@ -2,9 +2,9 @@ spring:
   application.name: speclab
   threads.virtual.enabled: true
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:5432/speclab
-    username: speclab
-    password: speclab
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${SPECLAB_DB_NAME:speclab}
+    username: ${SPECLAB_DB_USER:speclab}       # Compose erzwingt die Variable; der Default gilt nur ausserhalb
+    password: ${SPECLAB_DB_PASSWORD}   # kein Default: ohne Passwort startet die Anwendung nicht
   jpa:
     open-in-view: false
     hibernate.ddl-auto: validate
@@ -13,21 +13,48 @@ spring:
     clean-disabled: true         # flyway.clean() ist gesperrt
   ai:
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY:missing}
+      # WS-03 T14: Direkte Anbieter-Schluessel liegen nur noch in company-mcp.
+      api-key: missing
       chat.options:
         model: claude-sonnet-5
         max-tokens: 4096
   mvc.problemdetails.enabled: true
   session:
     jdbc.initialize-schema: never   # SPRING_SESSION tables come from Flyway (V6__identity.sql)
+# Hinter dem nginx-Proxy ist getRemoteAddr sonst immer die Proxy-Adresse. nginx setzt X-Forwarded-For auf die
+# echte Client-IP (überschreibt Client-Angaben); der Backend-Port ist in Compose nicht veröffentlicht.
 server:
+  forward-headers-strategy: framework
   servlet:
     session:
       timeout: 30m
       cookie:
         http-only: true
         same-site: lax
+        secure: ${SPECLAB_SECURE_COOKIES:true}   # nur über HTTPS; false nur für lokales http ohne TLS
 speclab:
+  demo:
+    # Demo-Konten (Golden Path) nur mit Profil golden-path UND true. Standard aus.
+    seed: ${SPECLAB_DEMO_SEED:false}
+  handoff:
+    actor-url: ${SPECLAB_HANDOFF_ACTOR_URL:http://localhost:8082}
+    team-id: ${SPECLAB_HANDOFF_TEAM_ID:b1000000-0000-0000-0000-000000000001}
+    token: ${ACTOR_HANDOFF_TOKEN:}
+    poll-interval: ${SPECLAB_HANDOFF_POLL_INTERVAL:PT5S}
+  # Ausgehende Webhooks (Stufe 4+). Ziele müssen https sein und dürfen nicht intern auflösen;
+  # allow-http / allow-private-targets nur für lokale Tests, nie in Produktion.
+  webhooks:
+    allow-http: ${SPECLAB_WEBHOOKS_ALLOW_HTTP:false}
+    allow-private-targets: ${SPECLAB_WEBHOOKS_ALLOW_PRIVATE_TARGETS:false}
+    timeout: ${SPECLAB_WEBHOOKS_TIMEOUT:PT5S}
+    poll-interval: ${SPECLAB_WEBHOOKS_POLL_INTERVAL:PT5S}
+  # WS-06: Versand von spec.approved (sdlc-event/v1) an company-mcp POST /api/v1/events.
+  # Ohne Konfiguration wird der Versand uebersprungen und die fehlenden Variablen geloggt.
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
+    instance: ${SPECLAB_INSTANCE_ID:speclab-1}
   # Bootstrap-Admin (BootstrapAdminRunner): legt beim Start ein Admin-Konto an,
   # solange noch kein Konto existiert. Nur über Umgebungsvariablen, keine Defaults:
   #   SPECLAB_BOOTSTRAP_ADMIN_USERNAME  - Benutzername; ohne diese Variable passiert nichts
@@ -35,14 +62,23 @@ speclab:
   #   SPECLAB_BOOTSTRAP_ADMIN_PERSONA   - Pflicht, wenn USERNAME gesetzt ist; ID einer vorhandenen Persona
   ai:
     provider: ${SPECLAB_AI_PROVIDER:anthropic}
-    api-key-present: ${ANTHROPIC_API_KEY:}
+    api-key-present: ""
     question-timeout: 30s
     spec-timeout: 120s
-    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Welle 1: nur Anbieter anthropic.
+    # gateway: company-mcp POST /llm/v1/chat/completions (Compose/Produktion setzen SPECLAB_AI_PROVIDER=gateway).
+    gateway:
+      base-url: ${SPECLAB_AI_GATEWAY_BASE_URL:}
+      token: ${SPECLAB_AI_GATEWAY_TOKEN:}
+      tenant-id: ${SPECLAB_AI_GATEWAY_TENANT_ID:}
+      alias: ${SPECLAB_AI_GATEWAY_ALIAS:gruendlich}
+      data-class: ${SPECLAB_AI_DATA_CLASS:vertraulich}
+      timeout-seconds: ${SPECLAB_AI_GATEWAY_TIMEOUT_SECONDS:120}
+    # Freigegebene KI-Modelle; der erste Eintrag ist der Standard. Anbieter muss zum Provider passen.
+    # Beim Provider gateway ist model der Gateway-Alias (docker-compose.yml setzt ihn).
     models:
-      - provider: anthropic
-        model: claude-sonnet-5
-        label: Claude Sonnet 5
+      - provider: ${SPECLAB_AI_PROVIDER:anthropic}
+        model: ${SPECLAB_AI_MODEL:claude-sonnet-5}
+        label: ${SPECLAB_AI_MODEL_LABEL:Claude Sonnet 5}
         capabilities: [text, structured_output, tool_use]
   jira:
     # Jira Cloud adapter (Phase D). Off by default; the local ticket adapter serves tickets until enabled.
@@ -56,7 +92,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
       base-path: /actuator
   endpoint:
     health:
@@ -68,6 +104,33 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    # Trace-Export nur mit Collector: standardmäßig aus, sonst meldet der Exporter alle paar Sekunden Verbindungsfehler.
+    # Aktivieren mit SPECLAB_OTLP_TRACES_ENABLED=true und OTEL_EXPORTER_OTLP_ENDPOINT.
+    export:
+      otlp:
+        enabled: ${SPECLAB_OTLP_TRACES_ENABLED:false}
+    sampling:
+      probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
 springdoc.api-docs.path: /v3/api-docs
+# Automatische Stufenwechsel (SpecSubmitted/SpecApproved/ChangesRequested). Standard aus: Freigabe-Übergänge
+# passieren nur bewusst. Lokale Demo mit SPECLAB_WORKFLOW_AUTO_APPROVE=true aktivieren.
 workflow:
-  auto-approve: true
+  auto-approve: ${SPECLAB_WORKFLOW_AUTO_APPROVE:false}

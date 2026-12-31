@@ -1,40 +1,44 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnowledgePage from './KnowledgePage';
 import * as knowledgeApi from '@/api/knowledgeApi';
 
-vi.mock('@/app/ProjectProvider', () => ({
-  useProject: () => ({
-    activeProject: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
-  }),
+vi.mock('@/app/personaContext', () => ({ usePersona: () => ({ admin: true }) }));
+vi.mock('@/api/projectApi', () => ({ getProject: vi.fn(async () => ({ myRoles: ['PROJECT_ADMIN'] })) }));
+
+// Mutable so a test can switch the active project and rerender the page.
+const projectState = vi.hoisted(() => ({
+  project: { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' },
+}));
+vi.mock('@/app/projectContext', () => ({
+  useProject: () => ({ activeProject: projectState.project }),
 }));
 
-vi.mock('@/app/PersonaProvider', () => ({
-  usePersona: () => ({
-    persona: { id: 'lena', name: 'Lena', role: 'RE', avatarColor: '#6366f1' },
-    admin: true,
-  }),
-}));
+function Providers({ children }: { children: ReactNode }) {
+  // Stable across rerenders, so the test wrapper does not recreate the query cache.
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+}
 
 describe('KnowledgePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    projectState.project = { id: 'proj-1', key: 'DEFAULT', name: 'Standardprojekt' };
   });
-
-  const renderPage = () => render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><KnowledgePage /></MemoryRouter>
-    </QueryClientProvider>
-  );
 
   it('shows an empty state when the project has no sources', async () => {
     vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
     vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
     vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
 
-    renderPage();
+    render(<KnowledgePage />, { wrapper: Providers });
 
     await waitFor(() => {
       expect(screen.getByText(/Noch keine aktiven Quellen/)).toBeInTheDocument();
@@ -56,13 +60,35 @@ describe('KnowledgePage', () => {
     vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
     vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
 
-    renderPage();
+    render(<KnowledgePage />, { wrapper: Providers });
 
     await waitFor(() => {
       expect(screen.getByText('Glossar-Begriffe')).toBeInTheDocument();
       expect(screen.getByText(/GLOSSARY/)).toBeInTheDocument();
       expect(screen.getByText(/von lena/)).toBeInTheDocument();
     });
+  });
+
+  it('drops a late answer for the previous project after switching projects', async () => {
+    let answerProjectOne: (value: unknown) => void = () => {};
+    const slowProjectOne = new Promise((resolve) => { answerProjectOne = resolve; });
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockImplementation((projectId: string) =>
+      (projectId === 'proj-1' ? slowProjectOne : Promise.resolve([{ id: 'kb-2', title: 'Quelle Zwei', kind: 'GLOSSARY', fileName: null, sizeChars: 10, createdBy: 'lena', createdAt: '2026-10-18T10:00:00Z' }])) as never);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([]);
+
+    const { rerender } = render(<KnowledgePage />, { wrapper: Providers });
+    projectState.project = { id: 'proj-2', key: 'OTHER', name: 'Zweitprojekt' };
+    rerender(<KnowledgePage />);
+
+    expect(await screen.findByText('Quelle Zwei')).toBeInTheDocument();
+    await act(async () => {
+      answerProjectOne([{ id: 'kb-1', title: 'Quelle Eins', kind: 'GLOSSARY', fileName: null, sizeChars: 10, createdBy: 'lena', createdAt: '2026-10-18T10:00:00Z' }]);
+      // Let the late promise chain finish before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.queryByText('Quelle Eins')).not.toBeInTheDocument();
+    expect(screen.getByText('Quelle Zwei')).toBeInTheDocument();
   });
 
   it('saves a text source with trimmed values and only when both fields are filled', async () => {
@@ -79,7 +105,7 @@ describe('KnowledgePage', () => {
       createdAt: '2026-10-18T11:00:00Z',
     });
 
-    renderPage();
+    render(<KnowledgePage />, { wrapper: Providers });
 
     const save = screen.getByRole('button', { name: 'Wissensquelle speichern' });
     expect(save).toBeDisabled();
@@ -131,7 +157,7 @@ describe('KnowledgePage', () => {
       content: '### Warenkorb Anforderungen\n\n- Rabatt ab 50 EUR',
     });
 
-    renderPage();
+    render(<KnowledgePage />, { wrapper: Providers });
 
     // Check tab header has count
     await waitFor(() => {
@@ -195,7 +221,7 @@ describe('KnowledgePage', () => {
       createdAt: '2026-10-18T15:30:00Z',
     });
 
-    renderPage();
+    render(<KnowledgePage />, { wrapper: Providers });
 
     // Proposals tab count
     await waitFor(() => {
@@ -228,5 +254,30 @@ describe('KnowledgePage', () => {
         content: 'BTree Indexes für Foreign Keys',
       });
     });
+  });
+
+  it('shows the retro origin of a proposal', async () => {
+    vi.spyOn(knowledgeApi, 'listKnowledge').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listReleasedSpecs').mockResolvedValue([]);
+    vi.spyOn(knowledgeApi, 'listProposals').mockResolvedValue([
+      {
+        id: 'prop-9',
+        title: 'Rundung auf Cent',
+        kind: 'DECISION',
+        status: 'PROPOSED',
+        fileName: null,
+        sizeChars: 40,
+        createdBy: 'tom',
+        createdAt: '2026-10-21T10:00:00Z',
+        originRetroId: 'retro-1',
+        originWorkItemKey: 'PROJ-347',
+      },
+    ]);
+    render(<KnowledgePage />, { wrapper: Providers });
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Vorschläge & Eingang/ })).toHaveTextContent('(1)');
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Vorschläge & Eingang/ }));
+    expect(screen.getByText('Aus Retro zu PROJ-347')).toBeInTheDocument();
   });
 });

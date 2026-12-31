@@ -39,8 +39,9 @@ class BuiltInTemplatesTest {
         assertThat(standardDraft.getAutoTransitionOn()).containsExactly("SpecSubmitted");
 
         var standardProposal = standard.stages().get(1);
+        // Q-1: Gate 1 wird von Reviewer und PO freigegeben (vorher lead-engineer = DEV).
         assertThat(standardProposal.getApprovers())
-                .containsExactly("role:lead-engineer", "role:product-owner");
+                .containsExactly("role:reviewer", "role:product-owner");
         assertThat(standardProposal.getRequiredApprovals()).isEqualTo(2);
         assertThat(standardProposal.getTimeout()).isEqualTo(172800L);
         assertThat(standardProposal.getTimeoutUnit()).isEqualTo("seconds");

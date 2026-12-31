@@ -36,7 +36,8 @@ public class LodestarIdeaImportService {
             return new Receipt("rejected", invalidReason);
         }
 
-        String ideaRef = text(event.payload(), "idea_ref");
+        JsonNode payload = event.payload();
+        String ideaRef = text(payload, "idea_ref");
         jdbc.sql("""
                 INSERT INTO lodestar_idea_inbox (event_id, event_type, idea_ref, status)
                 VALUES (:eventId, :eventType, :ideaRef, 'PROCESSING')
@@ -66,7 +67,10 @@ public class LodestarIdeaImportService {
                 || !existing.ideaRef().equals(ideaRef)) {
             return new Receipt("rejected", "The event or idea reference is already linked to another import.");
         }
-        if ("ACCEPTED".equals(existing.status()) || "IGNORED".equals(existing.status())) {
+        if ("ACCEPTED".equals(existing.status())) {
+            return new Receipt("duplicate", null);
+        }
+        if ("IGNORED".equals(existing.status())) {
             return new Receipt("duplicate", null);
         }
         if (!"PROCESSING".equals(existing.status())) {
@@ -74,7 +78,8 @@ public class LodestarIdeaImportService {
         }
         if ("idea.rejected".equals(event.eventType())) {
             jdbc.sql("""
-                    UPDATE lodestar_idea_inbox SET status = 'IGNORED'
+                    UPDATE lodestar_idea_inbox
+                    SET status = 'IGNORED'
                     WHERE event_id = :eventId AND status = 'PROCESSING'
                     """)
                     .param("eventId", event.eventId())
@@ -82,7 +87,6 @@ public class LodestarIdeaImportService {
             return new Receipt("accepted", null);
         }
 
-        JsonNode payload = event.payload();
         String title = text(payload, "title");
         String problem = text(payload, "problem");
         String targetGroup = text(payload, "target_group");
@@ -91,10 +95,11 @@ public class LodestarIdeaImportService {
         String baseline = text(outcome, "baseline");
         String target = text(outcome, "target");
         String decisionReason = text(payload, "decision_reason");
-        String description = targetGroup.isBlank() ? problem : problem + "\n\nZielgruppe: " + targetGroup;
+        String description = targetGroup.isBlank()
+                ? problem
+                : problem + "\n\nZielgruppe: " + targetGroup;
 
-        WorkItemView item = workItems.createFromIdea(
-                ideaRef, title, description, creatorPersonaId, projectId);
+        WorkItemView item = workItems.createFromIdea(ideaRef, title, description, creatorPersonaId, projectId);
         SpecView spec = specs.createFromAcceptedIdea(item.id(), ideaRef, title, problem, targetGroup,
                 metric, baseline, target, decisionReason, creatorPersonaId);
 
@@ -133,7 +138,7 @@ public class LodestarIdeaImportService {
         JsonNode payload = event.payload();
         if (payload == null || !payload.isObject()) return "payload must be an object.";
         String ideaRef = text(payload, "idea_ref");
-        if (ideaRef == null || !ideaRef.matches("(?i)^IDEA-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) {
+        if (ideaRef == null || !ideaRef.matches("IDEA-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
             return "payload.idea_ref is invalid.";
         }
         String reason = text(payload, "decision_reason");

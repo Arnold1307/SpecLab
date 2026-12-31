@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
-import { ApiError, toApiError } from './problem';
+import { toApiError } from './problem';
 
 export type PersonaSummary = {
   id: string;
@@ -141,14 +141,8 @@ export const useReleaseDemoStatus = (itemId: string | undefined) =>
   useQuery({
     queryKey: ['release-demo', itemId],
     enabled: Boolean(itemId),
-    queryFn: async () => {
-      try {
-        return await request<ReleasePhaseView[]>(`/api/items/${encodeURIComponent(itemId!)}/releases/demo-status`);
-      } catch (e) {
-        if ((e as ApiError).status === 404) return [];
-        throw e;
-      }
-    },
+    queryFn: () =>
+      request<ReleasePhaseView[]>(`/api/items/${encodeURIComponent(itemId!)}/releases/demo-status`),
   });
 
 export function useStartDemoSimulation(itemId: string) {
