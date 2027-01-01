@@ -65,6 +65,8 @@ class SsoIntegrationTest {
     @AfterEach
     void tearDown() {
         authProperties.setLocalLoginEnabled(true);
+        // AdminUserApiTest teilt sich die Datenbank und erwartet genau einen aktiven Admin.
+        userRepo.findByUsername("sso-emergency-admin").ifPresent(userRepo::delete);
     }
 
     @Test
