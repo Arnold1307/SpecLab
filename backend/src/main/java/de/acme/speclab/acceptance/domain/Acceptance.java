@@ -39,6 +39,7 @@ public class Acceptance {
     public UUID getId() { return id; }
     public SpecVersion getSpecVersion() { return specVersion; }
     public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
     public Persona getPersona() { return persona; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }

@@ -3,6 +3,7 @@ package de.acme.speclab.identity.api;
 import de.acme.speclab.audit.ActorKind;
 import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.application.JitUserProvisioningService;
+import de.acme.speclab.identity.application.SsoLoginRejected;
 import de.acme.speclab.identity.domain.AppUser;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -41,7 +43,15 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
         if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
-            AppUser user = provisioningService.provisionAndSync(oauth2User);
+            AppUser user;
+            try {
+                String registrationId = authentication instanceof OAuth2AuthenticationToken token
+                        ? token.getAuthorizedClientRegistrationId() : "unknown";
+                user = provisioningService.provisionAndSync(oauth2User, registrationId);
+            } catch (SsoLoginRejected rejected) {
+                reject(request, response, rejected);
+                return;
+            }
             SpeclabPrincipal principal = new SpeclabPrincipal(user.getId(), user.getUsername(), user.getPersonaId(), user.isAdmin(), user.isAuditor());
 
             var authorities = user.isAdmin()
@@ -68,5 +78,19 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
             }
         }
         response.sendRedirect("/");
+    }
+
+    /** The login filter has already stored the provider's authentication in the session, so the session must go too. */
+    private void reject(HttpServletRequest request, HttpServletResponse response, SsoLoginRejected rejected)
+            throws IOException {
+        contextHolder.clearContext();
+        var session = request.getSession(false);
+        if (session != null) session.invalidate();
+        if (events != null) {
+            events.publishEvent(new AuditEvent("anonymous", ActorKind.USER, null, "AUTH_LOGIN_FAILURE",
+                    "USER", "anonymous", Map.of("authSource", "OIDC", "reason", rejected.reason().name())));
+        }
+        // One code for every reason: the page must not reveal whether an account exists or is disabled.
+        response.sendRedirect("/?sso_error=rejected");
     }
 }

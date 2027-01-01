@@ -4,6 +4,7 @@ import de.acme.speclab.audit.ActorKind;
 import de.acme.speclab.audit.AuditEvent;
 import de.acme.speclab.identity.domain.ApiToken;
 import de.acme.speclab.identity.infrastructure.ApiTokenRepository;
+import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
 import de.acme.speclab.shared.NotFoundException;
 import java.nio.charset.StandardCharsets;
@@ -38,16 +39,18 @@ public class ApiTokenService {
     public record CreatedApiToken(ApiToken token, String rawToken) {}
 
     private final ApiTokenRepository tokens;
+    private final AppUserRepository users;
     private final ApplicationEventPublisher events;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public ApiTokenService(ApiTokenRepository tokens) {
-        this(tokens, null);
+    public ApiTokenService(ApiTokenRepository tokens, AppUserRepository users) {
+        this(tokens, users, null);
     }
 
     @Autowired
-    public ApiTokenService(ApiTokenRepository tokens, ApplicationEventPublisher events) {
+    public ApiTokenService(ApiTokenRepository tokens, AppUserRepository users, ApplicationEventPublisher events) {
         this.tokens = tokens;
+        this.users = users;
         this.events = events;
     }
 
@@ -118,6 +121,10 @@ public class ApiTokenService {
         }
         ApiToken token = opt.get();
         if (!token.isValid()) {
+            return Optional.empty();
+        }
+        // A token acts for its creator: it stops working while that account is disabled.
+        if (users.findByPersonaId(token.getCreatorPersonaId()).filter(u -> !u.isEnabled()).isPresent()) {
             return Optional.empty();
         }
         token.recordUsage(Instant.now());

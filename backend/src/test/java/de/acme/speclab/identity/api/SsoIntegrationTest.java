@@ -134,6 +134,22 @@ class SsoIntegrationTest {
         assertThat(sc.getAuthentication().getName()).isEqualTo("sso.developer");
     }
 
+    @Test
+    void rejectedSsoLoginLeavesNoSession() throws Exception {
+        OAuth2User oauthUser = new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"),
+                Map.of("sub", "stranger", "preferred_username", "sso-emergency-admin"), "sub");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        var session = (org.springframework.mock.web.MockHttpSession) request.getSession(true);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        oauth2SuccessHandler.onAuthenticationSuccess(request, response,
+                new OAuth2AuthenticationToken(oauthUser, Collections.emptyList(), "test-idp"));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/?sso_error=rejected");
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(userRepo.findByUsername("sso-emergency-admin").orElseThrow().isLinkedToSso()).isFalse();
+    }
+
     private Cookie xsrf() throws Exception {
         var res = mvc.perform(get("/api/auth/status"))
                 .andExpect(status().isOk())

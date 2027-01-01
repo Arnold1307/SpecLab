@@ -17,12 +17,19 @@ const UNKNOWN_ERROR: LoginError = {
   detail: 'Der Server ist gerade nicht erreichbar. Bitte erneut versuchen.',
 };
 
+const SSO_REJECTED: LoginError = {
+  title: 'SSO-Anmeldung nicht möglich',
+  detail: 'Für diese Anmeldung gibt es kein nutzbares Konto. Bitte wende dich an deine Administration.',
+};
+
 export default function LoginPage() {
   const { login } = usePersona();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<LoginError | null>(null);
+  const [error, setError] = useState<LoginError | null>(() =>
+    new URLSearchParams(window.location.search).has('sso_error') ? SSO_REJECTED : null,
+  );
   const [accountsExist, setAccountsExist] = useState(true);
   const [localLoginEnabled, setLocalLoginEnabled] = useState(true);
   const [ssoProviders, setSsoProviders] = useState<SsoProviderView[]>([]);

@@ -43,10 +43,13 @@ public class AcceptanceService implements Acceptances {
             throw new DomainRuleViolation("Spec ist nicht in Abnahme");
         }
         var existing = acceptances.findBySpecVersionIdAndPersonaId(spec.getId(), persona.getId());
-        if (existing.isPresent()) {
+        if (existing.isPresent() && existing.get().getStatus() == Acceptance.Status.ACCEPTED) {
             throw new DomainRuleViolation("Sie haben diese Spec bereits akzeptiert");
         }
-        var acceptance = new Acceptance(spec, role, persona);
+        // After a retest the same person accepts again; the record is reused (one per person and version).
+        var acceptance = existing.orElseGet(() -> new Acceptance(spec, role, persona));
+        acceptance.setRole(role);
+        acceptance.setRetestReason(null);
         acceptance.setStatus(Acceptance.Status.ACCEPTED);
         acceptance.setComment(comment == null ? "" : comment);
         acceptance.setAcceptedAt(LocalDateTime.now());
@@ -65,10 +68,16 @@ public class AcceptanceService implements Acceptances {
         if (existing.isEmpty()) {
             throw new NotFoundException("Abnahme nicht gefunden");
         }
-        var acceptance = existing.get();
-        acceptance.setStatus(Acceptance.Status.RETEST_NEEDED);
-        acceptance.setRetestReason(reason);
-        acceptances.save(acceptance);
+        Stage stage = stages.currentStage(spec.getWorkItemId());
+        if (stage != Stage.IN_ACCEPTANCE && stage != Stage.ACCEPTED) {
+            throw new DomainRuleViolation("Ein Nachtest ist nur während oder direkt nach der Abnahme möglich");
+        }
+        // The retest produces a new state, so every earlier acceptance of this version has to be given again.
+        for (var acceptance : acceptances.findBySpecVersionId(spec.getId())) {
+            acceptance.setStatus(Acceptance.Status.RETEST_NEEDED);
+            acceptance.setRetestReason(reason);
+            acceptances.save(acceptance);
+        }
 
         stages.systemMove(spec.getWorkItemId(), Stage.DEMO_DONE, persona.getId(), reason);
     }

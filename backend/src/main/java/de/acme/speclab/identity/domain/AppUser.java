@@ -7,6 +7,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "app_users")
 public class AppUser {
+    public static final String SSO_PASSWORD_PREFIX = "{noop}sso-managed-";
+
     @Id private UUID id;
     @Column(nullable = false, unique = true) private String username;
     @Column(name = "password_hash", nullable = false) private String passwordHash;
@@ -15,6 +17,8 @@ public class AppUser {
     @Column(nullable = false) private boolean enabled = true;
     @Column(name = "disabled_at") private Instant disabledAt;
     @Column(nullable = false) private boolean auditor;
+    @Column(name = "sso_issuer") private String ssoIssuer;
+    @Column(name = "sso_subject") private String ssoSubject;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
 
     protected AppUser() {}
@@ -43,5 +47,13 @@ public class AppUser {
     public boolean isAuditor() { return auditor; }
     public void setAuditor(boolean auditor) { this.auditor = auditor; }
     public void changePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public boolean isLinkedToSso() { return ssoSubject != null; }
+    /** Accounts created by an SSO login before issuer and subject were stored. They have no usable password. */
+    public boolean isUnlinkedSsoAccount() { return ssoSubject == null && passwordHash.startsWith(SSO_PASSWORD_PREFIX); }
+    public void linkSso(String issuer, String subject) {
+        if (ssoSubject != null) throw new IllegalStateException("Konto ist schon mit einer SSO-Identität verknüpft");
+        this.ssoIssuer = issuer;
+        this.ssoSubject = subject;
+    }
     public Instant getCreatedAt() { return createdAt; }
 }

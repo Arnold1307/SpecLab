@@ -79,6 +79,28 @@ class AcceptanceServiceTest {
     }
 
     @Test
+    void afterRetestEveryoneAcceptsAgain() {
+        var qa = personas.findById("sara").orElseThrow();
+        var re = personas.findById("lena").orElseThrow();
+        var item = workItems.save(WorkItem.fromTicket("PROJ-993", "Test Feature", "Test", "FEATURE", "HIGH", "test", "lena"));
+        stages.systemMove(item.getId(), Stage.IN_ACCEPTANCE, "lena", "test");
+        var spec = specs.save(new SpecVersion(item.getId(), 1));
+        acceptances.accept(spec, Role.RE, re, "Ok");
+        acceptances.accept(spec, Role.QA, qa, "Ok");
+        acceptances.requestRetest(spec, Role.QA, qa, "Fehler gefunden");
+
+        // Outside the acceptance stages a retest must not move the item.
+        assertThatThrownBy(() -> acceptances.requestRetest(spec, Role.QA, qa, "nochmal"))
+                .isInstanceOf(DomainRuleViolation.class);
+
+        stages.systemMove(item.getId(), Stage.IN_ACCEPTANCE, "lena", "test");
+        acceptances.accept(spec, Role.QA, qa, "Jetzt gut");
+        assertThat(item.getStage()).isEqualTo(Stage.IN_ACCEPTANCE);
+        acceptances.accept(spec, Role.RE, re, "Jetzt gut");
+        assertThat(item.getStage()).isEqualTo(Stage.ACCEPTED);
+    }
+
+    @Test
     void rejectsDoubleAcceptance() {
         var qa = personas.findById("sara").orElseThrow();
         var item = workItems.save(WorkItem.fromTicket("PROJ-994", "Test Feature", "Test", "FEATURE", "HIGH", "test", "lena"));

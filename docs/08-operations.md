@@ -74,6 +74,10 @@ Um einen OIDC-Provider zu aktivieren, werden die Standard-Spring-Security-Umgebu
 Beim ersten SSO-Login wird automatisch ein `AppUser` und eine verknüpfte `Persona` angelegt.
 Übermittelte IdP-Gruppen (`groups`-Claim im Token) werden automatisch mit den für Projekte konfigurierten `ProjectGroupMapping`-Regeln synchronisiert. Mitglieder erhalten dadurch automatisch Rollen in Projekten, ohne manuelles Hinzufügen.
 
+Ein SSO-Konto hängt an Aussteller und Kennung des IdP (`iss` und `sub`), nicht am Benutzernamen. Gesperrte Konten werden abgewiesen. Gehört der Benutzername schon zu einem lokalen Konto, einer vorhandenen Persona oder einer anderen SSO-Identität, lehnt SpecLab die Anmeldung ab. Der Grund steht im Audit-Log (`AUTH_LOGIN_FAILURE`). SSO-Konten aus älteren Versionen werden bei der nächsten Anmeldung verknüpft.
+
+Sollen bestehende lokale Konten beim ersten SSO-Login übernommen werden, setze für die Umstellung `SPECLAB_AUTH_LINK_SSO_BY_USERNAME=true`. Schalte das nur ein, wenn Benutzernamen beim IdP nicht frei wählbar sind, und danach wieder aus.
+
 ### Lokale Anmeldung deaktivieren
 
 Für reine SSO-Umgebungen kann die lokale Passwort-Anmeldung für reguläre Nutzer deaktiviert werden:
@@ -99,6 +103,8 @@ GET /api/work-items HTTP/1.1
 Host: localhost:8080
 Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
 ```
+
+Ein Token gilt nur, solange das Konto der Person aktiv ist, die es erstellt hat.
 
 ### Sicherheitsinvariante: Freigabe-Verbot
 

@@ -5,6 +5,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ## [Unreleased]
 
 ### Security
+- SSO-Konten sind an `iss` und `sub` gebunden (Migration `V39`). Gesperrte Konten und fremde Benutzernamen werden abgewiesen; Übernahme lokaler Konten nur mit `SPECLAB_AUTH_LINK_SSO_BY_USERNAME=true`.
+- API-Tokens gelten nicht mehr, solange das Konto der erstellenden Person gesperrt ist.
+- Gate 2: Nach einem Nachtest müssen alle erneut abnehmen und können das auch. Ein Nachtest ist nur während oder direkt nach der Abnahme möglich.
 - Gate-2-Abnahme: Auch Admin-Konten brauchen die Projektrolle QA oder RE. Die Abnahmen eines nicht sichtbaren Items liefern 404.
 - Session- und XSRF-Cookie tragen `Secure` (Schalter `SPECLAB_SECURE_COOKIES`, Standard an; lokales http ohne TLS nur mit `false`).
 - Kein Standardpasswort mehr für die Datenbank: ohne `SPECLAB_DB_PASSWORD` startet die Anwendung nicht.

@@ -1,7 +1,9 @@
 package de.acme.speclab.identity.application;
 
 import de.acme.speclab.identity.domain.ApiToken;
+import de.acme.speclab.identity.domain.AppUser;
 import de.acme.speclab.identity.infrastructure.ApiTokenRepository;
+import de.acme.speclab.identity.infrastructure.AppUserRepository;
 import de.acme.speclab.shared.DomainRuleViolation;
 import java.time.Instant;
 import java.util.Optional;
@@ -26,11 +28,14 @@ class ApiTokenServiceTest {
     @Mock
     private ApiTokenRepository tokenRepository;
 
+    @Mock
+    private AppUserRepository users;
+
     private ApiTokenService service;
 
     @BeforeEach
     void setUp() {
-        service = new ApiTokenService(tokenRepository);
+        service = new ApiTokenService(tokenRepository, users);
     }
 
     @Test
@@ -133,6 +138,23 @@ class ApiTokenServiceTest {
         Optional<ApiToken> authenticated = service.authenticate(rawToken);
 
         assertThat(authenticated).isEmpty();
+    }
+
+    @Test
+    void shouldRejectTokenWhileCreatorAccountIsDisabled() {
+        String rawToken = "slk_0123456789abcdef0123456789abcdef0123456789abcdef";
+        String hash = ApiTokenService.hashToken(rawToken);
+        ApiToken token = new ApiToken(UUID.randomUUID(), "CI", hash, rawToken.substring(0, 12), "tom", null,
+                Set.of("workflow:read"), null);
+        AppUser tom = new AppUser("tom", "hash", "tom", false);
+        when(tokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(token));
+        when(users.findByPersonaId("tom")).thenReturn(Optional.of(tom));
+
+        tom.setEnabled(false);
+        assertThat(service.authenticate(rawToken)).isEmpty();
+
+        tom.setEnabled(true);
+        assertThat(service.authenticate(rawToken)).isPresent();
     }
 
     @Test
