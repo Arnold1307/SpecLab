@@ -1,5 +1,5 @@
 # Stage 1: Build & Dependencies
-FROM maven:3.9-eclipse-temurin-25-alpine AS build
+FROM maven:3.10.2-eclipse-temurin-27-alpine AS build
 WORKDIR /app
 
 # Cache pom dependencies without downloading Maven Wrapper from Maven Central (avoids HTTP 429)
