@@ -2,7 +2,7 @@
 
 Arbeitsplatz für KI-gestütztes Spec-Driven Development. Requirements Engineers, POs und BAs erarbeiten Spezifikationen gemeinsam mit Claude: SpecLab stellt Rückfragen, deckt Lücken und Widersprüche auf, bewertet die Qualität und führt die Spec durch Review und drei Gates (Freigabe, Abnahme, Release) bis zum Ticket-Plan.
 
-**Stand 29.12.2026:** Spring Boot 4.2.1 / Java 25, Flyway V1–V38 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true` als Anwendungs-Default, im lokalen HTTP-`docker-compose.yml` auf `false`, in `compose.prod.yml` erzwungen `true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
+**Stand 01.01.2027:** Spring Boot 4.2.1 / Java 25, Flyway V1–V39 (inkl. Triage, Zyklen, Teilaufgaben, Roadmap, eigene Board-Spaltennamen, SSO-Identität), transaktionale Event-Outbox (`spec_event_outbox`), idempotenter Lodestar-Empfänger (`lodestar_idea_inbox`), gehärtete Sicherheits-Defaults (`SPECLAB_SECURE_COOKIES=true` als Anwendungs-Default, im lokalen HTTP-`docker-compose.yml` auf `false`, in `compose.prod.yml` erzwungen `true`, Pflicht-`SPECLAB_DB_PASSWORD`, `SPECLAB_DEMO_SEED=false`, HSTS) sowie Produktions-Overlay mit Caddy-Auto-TLS (`compose.prod.yml`). Das Vertragspaket `de.sdlc:sdlc-contracts:2.2.0` liegt vendoriert im Repo.
 
 ## So sieht es aus
 
@@ -21,6 +21,7 @@ Alle Bilder zeigen das lokale Demo-System mit erfundenen Tickets. [Alle Ansichte
 - Export `factory-spec/v1` schreibt `checksum: sha256:` über den Rumpf nach dem schließenden Frontmatter, UTF-8 und `\n`. Die Zeile selbst liegt im Frontmatter und geht nicht in den Hash ein. Ziel und Ticket-Plan ändern ihn, ein geänderter Titel nicht.
 - Projekt-Wissensbasis mit Vorschlägen (annehmen/ablehnen), Spec-Retro schlägt Wissenseinträge vor
 - Projekte mit Rollen (PO/BA/RE/DEV/QA/VIEWER), IdP-Gruppen-Mapping, API-Token-Scopes
+- Optionale SSO-Anmeldung (OIDC): Konten hängen an Aussteller und Kennung des IdP; Übernahme lokaler Konten nur auf Wunsch, siehe [Betrieb](docs/08-operations.md#single-sign-on-oidc--oauth2)
 - Idempotenter Eingang für Lodestar-Events: `idea.accepted` erzeugt projektgebundenes Work Item plus Spec-Entwurf; `idea.rejected` wird quittiert, ohne ein Work Item anzulegen
 - Hash-verketteter Audit-Log mit Prüfung und Export, Aufbewahrungsjob, verschlüsselte Einstellungen
 - Board, Zeitachse, „Mein Tag“
