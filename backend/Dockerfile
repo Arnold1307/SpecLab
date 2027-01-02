@@ -4,6 +4,8 @@ WORKDIR /app
 
 # Cache pom dependencies without downloading Maven Wrapper from Maven Central (avoids HTTP 429)
 COPY pom.xml ./
+# Rulewright is only available from the vendored repository
+COPY libs ./libs
 RUN mvn -q -DskipContractTests dependency:go-offline -B
 
 # Copy source and build artifact

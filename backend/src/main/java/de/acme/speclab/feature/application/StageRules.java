@@ -6,8 +6,9 @@ import org.springframework.stereotype.Component;
 import static de.acme.speclab.shared.Stage.*;
 
 @Component
-public class StageRules {
+public class StageRules implements StageRulesContract {
     /** mayMove: die Person hat im Projekt eine Rolle, die Karten verschieben darf (siehe WorkItemAccessService). */
+    @Override
     public void checkManualMove(Stage from, Stage to, boolean mayMove, String reason) {
         if (!mayMove) throw new DomainRuleViolation("Das Board ist für deine Rolle in diesem Projekt nur lesbar.");
         if (from == to) throw new DomainRuleViolation("Die Karte ist bereits in dieser Spalte.");

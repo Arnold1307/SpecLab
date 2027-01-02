@@ -1,2 +1,6 @@
 # Jede Änderung braucht das Review des Inhabers.
 * @Arnold1307
+# Rulewright-Verträge und ihre freigegebenen Fassungen
+**/*Contract.java          @Arnold1307
+**/*ContractTest.java      @Arnold1307
+**/src/test/contracts/     @Arnold1307

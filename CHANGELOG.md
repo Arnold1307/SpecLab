@@ -18,6 +18,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Lizenz von MIT auf „Alle Rechte vorbehalten“ umgestellt (31.12.2026).
 
 ### Added
+- Rulewright-Verträge für die Board-Regeln (`StageRulesContract`) und Gate 1 (`ApprovalPolicyContract`), geprüft gegen die geltenden Regeln (Gate 1: Reviewer und PO).
 - Spec-Übergabe: Nach dem Export `factory-spec/v1` zeigt die Seite Commit-Zeile und Freigaben für den Release-Nachweis zum Kopieren. Das Paket selbst enthält keine Freigebenden; bisher meldete ReleaseProof deshalb auch freigegebene Specs als Lücke.
 - Freigabe-Export für ReleaseProof: `GET /api/export/specs/{vid}/approvals` liefert die Gate-1-Freigaben einer freigegebenen Spec-Version als JSON (`ref`, `version`, `by`, `at`), mit denselben Zugriffsregeln wie der factory-spec-Export (API-Token mit Scope `spec:export`). Die Spec-Kennung kommt aus dem Work Item. Neue Schnittstelle `Specs.exportRef`, Modulgrenzen bleiben unverändert (`ModularityTest`). Tests: `ApprovalExportApiTest` (3).
 - Produktions-Overlay `compose.prod.yml`, `Caddyfile.prod` (automatisches Let's-Encrypt-TLS + HSTS + Edge-Block für `/actuator/*` und Swagger), `scripts/backup.sh` und Runbook `docs/production-deploy.md` (`32f2c59`).
