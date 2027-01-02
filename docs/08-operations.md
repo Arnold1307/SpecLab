@@ -71,7 +71,7 @@ Um einen OIDC-Provider zu aktivieren, werden die Standard-Spring-Security-Umgebu
 | `SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI` | `https://login.microsoftonline.com/{tenant-id}/v2.0` | OIDC Issuer URI für Discovery (`.well-known/openid-configuration`) |
 
 > [!NOTE]
-> `docker-compose.yml` und `compose.prod.yml` reichen weder diese Variablen noch `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` und `SPECLAB_AUTH_LINK_SSO_BY_USERNAME` an das Backend weiter. Ein Eintrag in `.env` allein wirkt deshalb nicht. Ergänze sie in einer eigenen Override-Datei unter `services.backend.environment`.
+> Compose reicht diese Variablen sowie `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` und `SPECLAB_AUTH_LINK_SSO_BY_USERNAME` an das Backend weiter, wenn sie in der Shell oder `.env` stehen. Leere Werte verhindern den Start: Zeilen ohne Wert auskommentieren.
 
 ### Just-in-Time (JIT) Provisioning & Gruppen-Mapping
 
