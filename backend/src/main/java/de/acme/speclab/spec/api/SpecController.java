@@ -101,7 +101,7 @@ class SpecController {
     SpecView deleteTask(@PathVariable UUID vid, @PathVariable UUID tid) { write(vid); return specs.deleteTask(vid, tid); }
 
     @GetMapping("/api/specs/{vid}/files") List<RepoFile> files(@PathVariable UUID vid) { read(vid); return specs.files(vid); }
-    @GetMapping("/api/specs/{vid}/compare/{otherVid}") SpecComparison compare(@PathVariable UUID vid, @PathVariable UUID otherVid) { read(vid); return specs.compare(vid, otherVid); }
+    @GetMapping("/api/specs/{vid}/compare/{otherVid}") SpecComparison compare(@PathVariable UUID vid, @PathVariable UUID otherVid) { read(vid); read(otherVid); return specs.compare(vid, otherVid); }
     @GetMapping("/api/specs/{vid}/quality") QualityReport quality(@PathVariable UUID vid) { read(vid); return specs.quality(vid); }
 
     @PostMapping("/api/specs/{vid}/submit")

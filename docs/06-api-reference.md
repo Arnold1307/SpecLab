@@ -230,6 +230,8 @@ Content-Type: application/json
 }
 ```
 
+`force: true` skips an unmet gate. It requires `PROJECT_ADMIN` in the project or an organization admin and is never available to API tokens (`403`).
+
 #### Resubmit Paused Workflow After Rejection
 ```http
 POST /api/features/{featureId}/workflow/resubmit

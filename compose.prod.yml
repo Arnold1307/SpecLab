@@ -17,6 +17,10 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SPECLAB_DEMO_SEED: "false"
       SPECLAB_SECURE_COOKIES: "true"
+      # Nur gesetzt durchgereicht; ohne SPECLAB_AI_PROVIDER gilt anthropic und ANTHROPIC_API_KEY ist Pflicht.
+      SPECLAB_AI_PROVIDER:
+      SPECLAB_AI_MODEL:
+      SPECLAB_AI_MODEL_LABEL:
 
   frontend:
     ports: !override []

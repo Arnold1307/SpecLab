@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfig.class)
 class ApiTokenIntegrationTest {
 
+    static final java.util.UUID DEFAULT_PROJECT = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001");
     static final String PASSWORD = "tom-test-pw-1";
     static final String TEMPLATE_KEY = "token-test-flow";
     static final String TEMPLATE_JSON = """
@@ -105,7 +106,7 @@ class ApiTokenIntegrationTest {
         var created = tokenService.createToken(
                 "Read Token",
                 "tom",
-                null,
+                DEFAULT_PROJECT,
                 Set.of("workflow:read"),
                 Instant.now().plusSeconds(3600)
         );
@@ -121,7 +122,7 @@ class ApiTokenIntegrationTest {
         var created = tokenService.createToken(
                 "Trigger Token",
                 "tom",
-                null,
+                DEFAULT_PROJECT,
                 Set.of("workflow:trigger", "workflow:read"),
                 Instant.now().plusSeconds(3600)
         );
@@ -131,6 +132,34 @@ class ApiTokenIntegrationTest {
                 .header("Authorization", "Bearer " + created.rawToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"decision\":\"APPROVED\",\"comment\":\"Approved via token\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void apiTokenCannotOverrideAGateEvenForAProjectAdmin() throws Exception {
+        String roles = jdbc.queryForObject(
+                "SELECT roles FROM project_membership WHERE project_id = ? AND persona_id = 'tom'", String.class, DEFAULT_PROJECT);
+        jdbc.update("UPDATE project_membership SET roles = 'PROJECT_ADMIN,DEV' WHERE project_id = ? AND persona_id = 'tom'",
+                DEFAULT_PROJECT);
+        try {
+            String raw = tokenService.createToken("Force", "tom", DEFAULT_PROJECT, Set.of("workflow:trigger"), null).rawToken();
+            mvc.perform(post("/api/features/" + workItem.key() + "/workflow/transition")
+                    .header("Authorization", "Bearer " + raw)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"targetStage\":\"draft\",\"force\":true}"))
+                    .andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("UPDATE project_membership SET roles = ? WHERE project_id = ? AND persona_id = 'tom'", roles, DEFAULT_PROJECT);
+        }
+    }
+
+    @Test
+    void workflowNeedsAProjectAndTheScope() throws Exception {
+        String unbound = tokenService.createToken("Ohne Projekt", "tom", null, Set.of("workflow:read"), null).rawToken();
+        mvc.perform(get("/api/features/" + workItem.key() + "/workflow").header("Authorization", "Bearer " + unbound))
+                .andExpect(status().isNotFound());
+        String read = tokenService.createToken("Nur lesen", "tom", DEFAULT_PROJECT, Set.of("workflow:read"), null).rawToken();
+        mvc.perform(post("/api/features/" + workItem.key() + "/workflow/resubmit").header("Authorization", "Bearer " + read))
                 .andExpect(status().isForbidden());
     }
 

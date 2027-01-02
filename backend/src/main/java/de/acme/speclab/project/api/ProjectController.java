@@ -1,6 +1,7 @@
 package de.acme.speclab.project.api;
 
 import de.acme.speclab.persona.CurrentPersona;
+import de.acme.speclab.persona.PersonaPrincipal;
 import de.acme.speclab.persona.PersonaView;
 import de.acme.speclab.persona.Personas;
 import de.acme.speclab.project.ProjectAccess;
@@ -9,6 +10,7 @@ import de.acme.speclab.project.application.ProjectService;
 import de.acme.speclab.project.domain.Project;
 import de.acme.speclab.project.domain.ProjectGroupMapping;
 import de.acme.speclab.project.domain.ProjectMembership;
+import de.acme.speclab.shared.WorkItemAccess;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -27,11 +29,13 @@ public class ProjectController {
     private final ProjectAccess projectAccess;
     private final CurrentPersona currentPersona;
     private final Personas personas;
+    private final WorkItemAccess access;
 
     public ProjectController(ProjectService projectService,
                              ProjectAccess projectAccess,
                              CurrentPersona currentPersona,
-                             Personas personas) {
+                             Personas personas, WorkItemAccess access) {
+        this.access = access;
         this.projectService = projectService;
         this.projectAccess = projectAccess;
         this.currentPersona = currentPersona;
@@ -84,7 +88,11 @@ public class ProjectController {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
         boolean orgAdmin = isOrgAdmin || isAuditor(auth);
+        access.requireTokenScope("project:read");
+        PersonaPrincipal token = auth != null && auth.getPrincipal() instanceof PersonaPrincipal who && who.apiToken()
+                ? who : null;
         return projectService.listProjectsForPersona(personaId, orgAdmin).stream()
+                .filter(p -> token == null || p.getId().equals(token.tokenProjectId()))
                 .map(p -> ProjectView.of(p, projectAccess.getEffectiveRoles(p.getId(), personaId, isOrgAdmin)))
                 .toList();
     }
@@ -107,6 +115,7 @@ public class ProjectController {
     public ProjectDetailView getProject(@PathVariable UUID id, Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
+        access.checkToken(id, "project:read");
         projectAccess.checkAccess(id, personaId, isOrgAdmin || isAuditor(auth));
         Project project = projectService.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
@@ -166,12 +175,14 @@ public class ProjectController {
     private void verifyReadAccess(UUID projectId, Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
+        access.checkToken(projectId, "project:read");
         projectAccess.checkAccess(projectId, personaId, isOrgAdmin);
     }
 
     private void verifyProjectAdmin(UUID projectId, Authentication auth) {
         String personaId = currentPersona.get().id();
         boolean isOrgAdmin = isOrgAdmin(auth);
+        access.checkToken(projectId, "project:read");
         if (!projectAccess.hasRole(projectId, personaId, ProjectRole.PROJECT_ADMIN, isOrgAdmin)) {
             throw new AccessDeniedException("Requires PROJECT_ADMIN or Organization Admin");
         }

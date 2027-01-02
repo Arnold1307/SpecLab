@@ -55,10 +55,7 @@ public class WorkItemAccessService implements WorkItemAccess {
 
     public void checkProject(UUID projectId) {
         Authentication auth = authentication();
-        if (auth.getPrincipal() instanceof PersonaPrincipal principal && principal.apiToken()
-                && !projectId.equals(principal.tokenProjectId())) {
-            throw new NotFoundException("Projekt nicht gefunden.");
-        }
+        checkTokenProject(auth, projectId);
         projects.checkAccess(projectId, persona.get().id(), isOrgAdmin(auth));
     }
 
@@ -127,6 +124,18 @@ public class WorkItemAccessService implements WorkItemAccess {
         if (auth.getPrincipal() instanceof PersonaPrincipal principal && principal.apiToken()
                 && !principal.tokenScopes().contains(scope)) {
             throw new AccessDeniedException("Dem API-Token fehlt der Scope " + scope + ".");
+        }
+    }
+
+    public void checkToken(UUID projectId, String scope) {
+        checkTokenProject(authentication(), projectId);
+        requireTokenScope(scope);
+    }
+
+    private static void checkTokenProject(Authentication auth, UUID projectId) {
+        if (auth.getPrincipal() instanceof PersonaPrincipal principal && principal.apiToken()
+                && !projectId.equals(principal.tokenProjectId())) {
+            throw new NotFoundException("Projekt nicht gefunden.");
         }
     }
 

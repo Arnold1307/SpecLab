@@ -10,6 +10,7 @@ import de.acme.speclab.knowledge.domain.KnowledgeStatus;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.project.ProjectAccess;
 import de.acme.speclab.project.ProjectRole;
+import de.acme.speclab.shared.WorkItemAccess;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -38,9 +39,11 @@ public class KnowledgeController {
     private final CurrentPersona currentPersona;
 
     private final WorkItems workItems;
+    private final WorkItemAccess access;
 
     public KnowledgeController(KnowledgeService knowledge, ProjectAccess projectAccess, CurrentPersona currentPersona,
-                               WorkItems workItems) {
+                               WorkItems workItems, WorkItemAccess access) {
+        this.access = access;
         this.workItems = workItems;
         this.knowledge = knowledge;
         this.projectAccess = projectAccess;
@@ -192,6 +195,7 @@ public class KnowledgeController {
 
     /** Nicht-Mitglieder sehen das Projekt nicht (404), damit Projektnamen nicht aufzählbar sind. */
     private void requireRead(UUID projectId, Authentication auth) {
+        access.checkToken(projectId, "project:read");
         projectAccess.checkAccess(projectId, currentPersona.get().id(), isOrgAdmin(auth));
     }
 

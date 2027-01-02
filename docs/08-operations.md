@@ -106,6 +106,8 @@ Authorization: Bearer slk_live_xxxxxxxxxxxxxxxxxxxxxxxx
 
 Ein Token gilt nur, solange das Konto der Person aktiv ist, die es erstellt hat.
 
+Ein Token erreicht nur das Projekt, an das es gebunden ist, und nur, solange die Person dort Mitglied ist. Ein Token ohne Projekt erreicht keine Projektdaten, auch nicht die Gate-3-Abfrage. Projekt, Mitglieder, Wissen und Retros lesen braucht `project:read`, der Ablauf eines Features `workflow:read`, Änderungen am Ablauf `workflow:trigger`. Tokens, Projekte, Mitglieder, Wissen, Tickets und Workflow-Vorlagen ändert nur eine angemeldete Person.
+
 ### Sicherheitsinvariante: Freigabe-Verbot
 
 > [!CAUTION]
@@ -164,6 +166,7 @@ Eine Spec mit gelber oder roter Qualitätsampel lässt sich nur mit `confirmWarn
 SpecLab trennt Arbeitspakete, Workflows und Freigaben projektbezogen:
 
 - **Projekt-Isolation & Anti-Enumeration:** Benutzer ohne Zugriff auf ein Projekt erhalten bei Abfrage `404 Not Found` (keine Enumeration existierender Projektnamen).
+- **Gate überspringen:** Ein Stufenwechsel mit `force: true` ist Projekt- und Org-Admins vorbehalten. API-Tokens dürfen es nie.
 - **Projekt-Rollen (RBAC):** `PROJECT_ADMIN`, `RE`, `DEV`, `QA`, `PO`, `VIEWER`.
 - **Projektbezogene Freigaben:** Gate-Prüfungen (z. B. Product-Owner-Freigabe für Spezifikationen) prüfen die Rolle des Benutzers **in dem jeweiligen Projekt**. Ein Nutzer mit PO-Rolle in Projekt A kann keine Gateways in Projekt B genehmigen, wenn er dort nur VIEWER oder kein Mitglied ist.
 

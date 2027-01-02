@@ -66,6 +66,13 @@ public class ReviewService implements Reviews {
         return review(vid);
     }
 
+    /** Spec-Version eines Kommentars, für die Zugriffsprüfung vor einer Änderung. */
+    @Transactional(readOnly = true)
+    public UUID specVersionOf(UUID commentId) {
+        return comments.findById(commentId).map(ReviewComment::getSpecVersionId)
+                .orElseThrow(() -> new NotFoundException("Diesen Kommentar gibt es nicht."));
+    }
+
     public ReviewView resolve(UUID commentId, PersonaView who) {
         ReviewComment c = comments.findById(commentId).orElseThrow(() -> new NotFoundException("Diesen Kommentar gibt es nicht."));
         c.resolve();

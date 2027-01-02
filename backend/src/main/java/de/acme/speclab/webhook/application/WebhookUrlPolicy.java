@@ -74,6 +74,38 @@ public final class WebhookUrlPolicy {
         }
         // IPv6 Unique Local Address fc00::/7 (isSiteLocalAddress deckt nur das veraltete fec0::/10 ab).
         byte[] raw = address.getAddress();
-        return raw.length == 16 && (raw[0] & 0xfe) == 0xfc;
+        if (raw.length == 4) {
+            return isReservedV4(raw, 0);
+        }
+        return (raw[0] & 0xfe) == 0xfc || (isNat64(raw) && isInternalV4(raw, 12));
+    }
+
+    /**
+     * Nicht öffentliche IPv4-Bereiche, die {@link InetAddress} nicht kennt: 0.0.0.0/8, 100.64.0.0/10
+     * (Provider-NAT, auch Metadaten-Adressen mancher Clouds), 198.18.0.0/15 (Messnetze) und 240.0.0.0/4.
+     */
+    private static boolean isReservedV4(byte[] raw, int at) {
+        int a = raw[at] & 0xff;
+        int b = raw[at + 1] & 0xff;
+        return a == 0 || (a == 100 && (b & 0xc0) == 64) || (a == 198 && (b & 0xfe) == 18) || a >= 240;
+    }
+
+    /** NAT64 (64:ff9b::/96): die letzten vier Bytes sind die eigentliche IPv4-Zieladresse. */
+    private static boolean isNat64(byte[] raw) {
+        if (raw[0] != 0x00 || raw[1] != 0x64 || (raw[2] & 0xff) != 0xff || (raw[3] & 0xff) != 0x9b) {
+            return false;
+        }
+        for (int i = 4; i < 12; i++) {
+            if (raw[i] != 0) return false;
+        }
+        return true;
+    }
+
+    private static boolean isInternalV4(byte[] raw, int at) {
+        try {
+            return isInternal(InetAddress.getByAddress(java.util.Arrays.copyOfRange(raw, at, at + 4)));
+        } catch (UnknownHostException e) {
+            return true;
+        }
     }
 }

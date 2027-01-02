@@ -12,6 +12,11 @@ class WebhookUrlPolicyTest {
 
     @Test void acceptsHttpsToPublicAddress() {
         assertThatCode(() -> strict.validate("https://93.184.216.34/hook")).doesNotThrowAnyException();
+        // Nachbarn der gesperrten Bereiche bleiben erlaubt.
+        for (String url : new String[] {"https://100.63.0.1/x", "https://100.128.0.1/x", "https://198.20.0.1/x",
+                "https://[64:ff9b::5db8:d822]/x"}) {
+            assertThatCode(() -> strict.validate(url)).as(url).doesNotThrowAnyException();
+        }
     }
 
     @Test void rejectsPlainHttpByDefault() {
@@ -23,7 +28,9 @@ class WebhookUrlPolicyTest {
         for (String url : new String[] {
                 "https://127.0.0.1/x", "https://10.1.2.3/x", "https://192.168.0.5/x",
                 "https://169.254.169.254/latest/meta-data", "https://0.0.0.0/x",
-                "https://[::1]/x", "https://[fd00::1]/x"}) {
+                "https://[::1]/x", "https://[fd00::1]/x",
+                "https://0.1.2.3/x", "https://100.100.100.200/latest", "https://198.18.0.1/x", "https://240.0.0.1/x",
+                "https://[64:ff9b::10.1.2.3]/x", "https://[64:ff9b::169.254.169.254]/x"}) {
             assertThatThrownBy(() -> strict.validate(url))
                     .as(url)
                     .isInstanceOf(DomainRuleViolation.class).hasMessageContaining("interne Adresse");

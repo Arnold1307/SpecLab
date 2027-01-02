@@ -417,10 +417,22 @@ class WorkflowApiTest {
                 }
                 """;
 
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentStage").value("approved"));
+    }
+
+    @Test
+    void onlyAdminsMayOverrideAGate() throws Exception {
+        for (String persona : new String[] {"tom", "paul", "sara"}) {
+            mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as(persona))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetStage\":\"approved\",\"force\":true}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/features/PROJ-365/workflow").with(AsPersona.as("tom")))
+                .andExpect(jsonPath("$.currentStage").value("proposal"));
     }
 
     // --- History Endpoint ---
@@ -434,7 +446,7 @@ class WorkflowApiTest {
                   "force": true
                 }
                 """;
-        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("tom"))
+        mvc.perform(post("/api/features/PROJ-365/workflow/transition").with(AsPersona.as("lena"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
 
