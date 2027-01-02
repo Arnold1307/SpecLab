@@ -125,8 +125,8 @@ The former endpoints `POST /api/specs/{vid}/approvals` and `POST /api/specs/{spe
 |---|---|
 | `GET /api/specs/{specId}/gate1-approvals` | Gate-1 approvals of a spec (read-only) |
 | `GET /api/specs/{specId}/acceptance` | Acceptances (Gate 2) |
-| `POST /api/specs/{specId}/acceptance/accept` | Accept `{ "role", "comment" }` |
-| `POST /api/specs/{specId}/acceptance/request-retest` | Request a retest `{ "role", "reason" }` |
+| `POST /api/specs/{specId}/acceptance/accept` | Accept `{ "role", "comment" }`. `role` must be `QA` or `RE`, and the caller needs that project role, admins included. |
+| `POST /api/specs/{specId}/acceptance/request-retest` | Request a retest `{ "role", "reason" }`. Only during or directly after acceptance, and only by somebody who has already accepted this version. Resets every acceptance of this version; everyone accepts again. |
 | `POST /api/specs/{specId}/archive` | Archive with changelog entry `{ "summary" }` |
 | `GET /api/specs/{specId}/archive/changelog` | Changelog |
 

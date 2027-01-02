@@ -486,14 +486,19 @@ CREATE TABLE app_users (
   persona_id    varchar(32)  NOT NULL UNIQUE REFERENCES persona(id),
   admin         boolean      NOT NULL DEFAULT false,
   enabled       boolean      NOT NULL DEFAULT true,
-  created_at    timestamptz  NOT NULL DEFAULT now()
+  created_at    timestamptz  NOT NULL DEFAULT now(),
+  sso_issuer    varchar(512),   -- V39
+  sso_subject   varchar(255),   -- V39
+  CONSTRAINT ck_app_users_sso CHECK ((sso_issuer IS NULL) = (sso_subject IS NULL))
 );
+CREATE UNIQUE INDEX uq_app_users_sso ON app_users (sso_issuer, sso_subject);
 ```
 
 - `password_hash` — BCrypt hash, never the plain password
 - `persona_id` — the persona this account acts as (unique: one account per persona)
 - `admin` — may manage accounts and read admin-only actuator endpoints
-- `enabled` — disabled accounts cannot log in; disabling ends their sessions
+- `enabled` — disabled accounts cannot log in, neither locally nor via SSO; disabling ends their sessions and suspends their API tokens
+- `sso_issuer`, `sso_subject` — identity at the IdP (`iss` and `sub`); both set or both null
 
 ### SPRING_SESSION, SPRING_SESSION_ATTRIBUTES
 Spring Session JDBC tables (verbatim schema from `spring-session-jdbc`). Flyway owns them (`spring.session.jdbc.initialize-schema: never`). 
@@ -516,18 +521,21 @@ Migrations live in two Flyway locations under `backend/src/main/resources/`:
 - `V3__stufe2.sql` — Stufe 2 entities (`gate1_approval`, `acceptance`, `release`, `demo_phase`, `changelog`, `ask_code_log`)
 - `V4__create_workflow_tables.sql` — Workflow engine tables (`workflow_templates`, `workflow_instances`, `workflow_approvals`, `workflow_events`) and performance indexes
 - `V6__identity.sql` — Accounts (`app_users`) and Spring Session JDBC tables
+- `V7`–`V38` — Jira link, projects, API tokens, audit log, retention, knowledge base, outboxes, webhooks, triage, cycles, sub-issues, roadmap, stage labels (see the file names in `db/migration/`; no `V29` there, it is a test fixture)
+- `V39__sso_identity.sql` — SSO identity on `app_users` (`sso_issuer`, `sso_subject`)
 
 **Test fixtures** (`backend/src/test/resources/db/fixtures/`, not part of the application) — loaded by the test suite only
 - `V2__seed.sql` — Personas, work items, tickets, wiki pages, merge requests
 - `V5__workflow_seed.sql` — Workflow template rows and workflow instances/approvals/events
+- `V29__reviewer_seed.sql` — Reviewer persona
 
 The built-in workflow templates themselves (`standard-approval`, `fast-track`, `security-review`, `urgent-hotfix`) are loaded at runtime from `classpath:workflows/*.json` by `TemplateService`, so they are available in production too.
 
 A database therefore has the full schema but no personas or work items; the first persona is provisioned for the bootstrap admin.
 
 **To add a new migration**:
-1. Pick the next free version (currently `V14`)
-2. Schema → `db/migration/V14__description.sql`
+1. Pick the next free version (currently `V40`)
+2. Schema → `db/migration/V40__description.sql`
 3. Migrations run automatically on startup (and in tests via Testcontainers)
 
 ---

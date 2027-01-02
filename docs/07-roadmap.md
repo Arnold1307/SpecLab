@@ -93,7 +93,7 @@ Blueprint: `docs/superpowers/specs/2026-10-18-speclab-ki-sdlc-workflow-design.md
 
 #### Authentication & Authorization
 - [x] Session-based authentication with accounts (Stufe 3 A)
-- [ ] OAuth2/OpenID Connect integration (SSO)
+- [ ] OAuth2/OpenID Connect integration (SSO) — implemented as optional login with accounts bound to `iss`/`sub` (V39); open: verification against the company IdP
 - [x] Role-based access control (RBAC) beyond admin / persona roles — project roles PO/BA/RE/DEV/QA/VIEWER plus org admin (KI-SDLC Welle 1, identity + project modules)
 - [x] API key management for integrations (`api_tokens` V10, `ApiTokenPrincipal`, token UI)
 - [x] Audit logging of user actions (hash-chained `audit_log` V11, verify/export UI, retention Welle 1)

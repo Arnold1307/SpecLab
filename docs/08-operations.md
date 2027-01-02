@@ -28,9 +28,10 @@ ab. Abhilfe: `docker compose down -v` (Daten gehen verloren).
 | `SPECLAB_BOOTSTRAP_ADMIN_PASSWORD` | Pflicht, wenn Benutzername gesetzt ist | Mindestens 10 Zeichen. |
 | `SPECLAB_BOOTSTRAP_ADMIN_PERSONA` | Pflicht, wenn Benutzername gesetzt ist | Persona-ID. Fehlt die Persona, wird sie als Rolle `RE` angelegt. |
 | `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` | nein (Standard `true`) | Steuert die lokale Passwort-Anmeldung. Wenn `false`, ist regulären Nutzern nur SSO gestattet; Notfall-Admins können sich weiterhin lokal anmelden. |
+| `SPECLAB_AUTH_LINK_SSO_BY_USERNAME` | nein (Standard `false`) | `true` übernimmt beim ersten SSO-Login ein lokales Konto oder eine Persona mit gleichem Namen. Nur für die Umstellung einschalten, siehe [Just-in-Time Provisioning](#just-in-time-jit-provisioning--gruppen-mapping). |
 | `SPECLAB_WORKFLOW_AUTO_APPROVE` | nein (Standard `false`) | `true` führt Stufenwechsel automatisch aus (Entwurf → Vorschlag nach `SpecSubmitted`, Freigabe-Folgeschritte). Für lokale Demos auf `true` setzen; in Produktion bewusst entscheiden. |
 | `SPECLAB_DB_USER` | ja | Datenbank-Benutzer; fehlt er, bricht `docker compose` mit einer Meldung ab, die die Variable nennt. |
-| `SPECLAB_DB_PASSWORD` | ja | Datenbank-Passwort; Pflicht wie oben. Ohne Compose (z. B. Backend direkt gegen eine lokale DB) gilt der Default `speclab` aus `application.yml`. |
+| `SPECLAB_DB_PASSWORD` | ja | Datenbank-Passwort; Pflicht wie oben. Auch ohne Compose gibt es keinen Default: Ohne Passwort startet das Backend nicht. |
 | `SPECLAB_DB_NAME` | nein (Standard `speclab`) | Name der Datenbank. |
 
 Beispiel für den ersten Produktionsstart:
@@ -68,6 +69,9 @@ Um einen OIDC-Provider zu aktivieren, werden die Standard-Spring-Security-Umgebu
 | `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_SECRET` | `secret...` | Client Secret |
 | `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_SCOPE` | `openid,profile,email` | Angeforderte OIDC Scopes |
 | `SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI` | `https://login.microsoftonline.com/{tenant-id}/v2.0` | OIDC Issuer URI für Discovery (`.well-known/openid-configuration`) |
+
+> [!NOTE]
+> `docker-compose.yml` und `compose.prod.yml` reichen weder diese Variablen noch `SPECLAB_AUTH_LOCAL_LOGIN_ENABLED` und `SPECLAB_AUTH_LINK_SSO_BY_USERNAME` an das Backend weiter. Ein Eintrag in `.env` allein wirkt deshalb nicht. Ergänze sie in einer eigenen Override-Datei unter `services.backend.environment`.
 
 ### Just-in-Time (JIT) Provisioning & Gruppen-Mapping
 

@@ -235,7 +235,7 @@ interface PersonaRepository extends JpaRepository<Persona, String> {
 - **Responsibility**: Gate-2 acceptance testing workflows and test results
 - **Key Entity**: `Acceptance`
 - **Status**: PENDING → ACCEPTED / RETEST_NEEDED
-- **Operations**: Record test results, request retest, mark completion
+- **Operations**: Record test results, request retest, mark completion. Gate 2 completes when QA and RE have accepted; a retest resets all acceptances of the version
 - **Dependencies**: Feature (tests per work item), Spec, Persona
 
 #### `release`

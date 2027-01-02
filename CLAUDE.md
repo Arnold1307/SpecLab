@@ -196,7 +196,7 @@ The application integrates Anthropic's Claude API via Spring AI:
 
 ### Modifying database schema
 
-1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V39`)
+1. Schema changes: create `backend/src/main/resources/db/migration/V<N>__description.sql` (next free number: `V40`)
 2. Migrations run automatically on application start
 3. Tests auto-apply migrations via Testcontainers
 
