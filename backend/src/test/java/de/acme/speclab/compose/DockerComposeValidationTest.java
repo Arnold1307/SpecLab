@@ -92,6 +92,41 @@ class DockerComposeValidationTest {
     }
 
     @Test
+    void optionalBackendSettingsArePassedOnlyWhenSet() {
+        // A key without a value is passed through only if it is set; "${X:-}" would pass an empty string,
+        // and an empty OAuth client id or boolean stops the backend at startup.
+        Map<String, Object> env = (Map<String, Object>) service("backend").get("environment");
+        for (String key : List.of(
+                "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_ID",
+                "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_SECRET",
+                "SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_SCOPE",
+                "SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI",
+                "SPECLAB_AUTH_LOCAL_LOGIN_ENABLED", "SPECLAB_AUTH_LINK_SSO_BY_USERNAME", "SPECLAB_SECRET_KEY",
+                "SPECLAB_JIRA_ENABLED", "SPECLAB_WORKFLOW_AUTO_APPROVE", "SPECLAB_OTLP_TRACES_ENABLED")) {
+            assertThat(env).as(key).containsKey(key);
+            assertThat(env.get(key)).as(key).isIn(null, "");
+        }
+    }
+
+    @Test
+    void productionPassesTheAiProviderOfItsTemplate() throws Exception {
+        // env-prod.example selects the gateway; without these keys the backend falls back to anthropic and stops.
+        assertThat(Files.readString(ROOT.resolve("compose.prod.yml")))
+            .contains("      SPECLAB_AI_PROVIDER:\n").contains("      SPECLAB_AI_MODEL:\n");
+        assertThat(Files.readString(ROOT.resolve("env-prod.example")))
+            .contains("SPECLAB_AI_PROVIDER=gateway").contains("SPECLAB_AI_MODEL=gruendlich");
+    }
+
+    @Test
+    void envTemplatesHaveNoCommentBehindAnEmptyValue() throws Exception {
+        // Compose reads "KEY=   # note" as the value "# note", e.g. as the name of a bootstrap admin.
+        for (String file : List.of(".env.example", "env-prod.example")) {
+            assertThat(Files.readAllLines(ROOT.resolve(file))).as(file)
+                .noneMatch(line -> line.matches("[A-Z_]+=\\s+#.*"));
+        }
+    }
+
+    @Test
     void composeFileHasNoHardcodedDatabaseCredentials() throws Exception {
         String raw = Files.readString(ROOT.resolve("docker-compose.yml"));
         assertThat(raw).doesNotContain("POSTGRES_USER: speclab").doesNotContain("POSTGRES_PASSWORD: speclab");

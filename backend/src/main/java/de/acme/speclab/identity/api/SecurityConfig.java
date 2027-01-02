@@ -4,11 +4,13 @@ import de.acme.speclab.identity.application.AccountService;
 import de.acme.speclab.identity.application.ApiTokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -27,6 +29,9 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * Session-based security: the session (Spring Session JDBC, cookie {@code SESSION}) carries a
@@ -59,6 +64,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/features/*/workflow/approve", "/api/work-items/*/workflow/approve").hasRole("USER")
                 // API tokens never read or change spec content through the ordinary routes; export and MCP are their only spec paths.
                 .requestMatchers("/api/specs/**", "/api/spec-questions/**", "/api/work-items/*/spec", "/api/work-items/*/spec/**").hasRole("USER")
+                .requestMatchers("/api/comments/**").hasRole("USER")
+                // No token scope covers these writes, and a token must never create or revoke tokens.
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tokens/**").hasAnyRole("USER", "AUDITOR")
+                .requestMatchers("/api/tokens/**").hasRole("USER")
+                .requestMatchers(writes("/api/tickets/**", "/api/projects", "/api/projects/*/members/**",
+                        "/api/projects/*/mappings/**", "/api/projects/*/knowledge/**",
+                        "/api/work-items/*/retros", "/api/workflows/templates/**")).hasRole("USER")
                 // Dedicated auditors have no ordinary write authority.
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/**").hasAnyRole("USER", "API_CLIENT")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/**").hasAnyRole("USER", "API_CLIENT")
@@ -101,6 +113,16 @@ public class SecurityConfig {
         });
 
         return http.build();
+    }
+
+    /** Changing requests (everything but GET, HEAD and OPTIONS) on the given paths. */
+    private static RequestMatcher writes(String... patterns) {
+        RequestMatcher[] matchers = Arrays.stream(new HttpMethod[] {
+                        HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE})
+                .flatMap(method -> Arrays.stream(patterns)
+                        .map(pattern -> PathPatternRequestMatcher.withDefaults().matcher(method, pattern)))
+                .toArray(RequestMatcher[]::new);
+        return new OrRequestMatcher(matchers);
     }
 
     @Bean

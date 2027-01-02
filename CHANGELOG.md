@@ -5,6 +5,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 ## [Unreleased]
 
 ### Security
+- Gates überspringen (`force` beim Stufenwechsel) dürfen nur noch Projekt- und Org-Admins, nie API-Tokens. Bisher konnte das jede angemeldete Person.
+- Feature, Ablauf, Werkstatt, Review, Rückfragen, Archiv und Gate-3-Abfrage prüfen die Projektmitgliedschaft (sonst 404). VIEWER lesen nur.
+- API-Tokens erreichen nur ihr Projekt und brauchen den passenden Scope. Sie können keine Tokens, Projekte, Mitglieder, Wissenseinträge, Tickets oder Workflow-Vorlagen mehr ändern. Tokens ohne Projekt erreichen keine Projektdaten mehr.
+- Webhook-Ziele: auch Provider-NAT (`100.64.0.0/10`), reservierte Bereiche und NAT64-Adressen auf interne Ziele werden abgelehnt.
 - SSO-Konten sind an `iss` und `sub` gebunden (Migration `V39`). Gesperrte Konten und fremde Benutzernamen werden abgewiesen; Übernahme lokaler Konten nur mit `SPECLAB_AUTH_LINK_SSO_BY_USERNAME=true`.
 - API-Tokens gelten nicht mehr, solange das Konto der erstellenden Person gesperrt ist.
 - Gate 2: Nach einem Nachtest müssen alle erneut abnehmen und können das auch. Ein Nachtest ist nur während oder direkt nach der Abnahme möglich.
@@ -13,6 +17,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Es gibt no
 - Kein Standardpasswort mehr für die Datenbank: ohne `SPECLAB_DB_PASSWORD` startet die Anwendung nicht.
 - Demo-Konten (`golden-path-demo`) werden nur noch bei explizitem `SPECLAB_DEMO_SEED=true` angelegt (Standard aus, Commit `59aeb6d`).
 - `Strict-Transport-Security` (HSTS) in `frontend/nginx.conf` ergänzt (`642673e`) und `SECURITY.md` mit privatem GitHub-Meldeweg angelegt (`c21c47b`).
+
+### Fixed
+- `docker-compose.yml` reicht SSO-, Jira-, Webhook- und Tracing-Einstellungen sowie `SPECLAB_SECRET_KEY` an das Backend weiter, `compose.prod.yml` zusätzlich den KI-Anbieter aus `env-prod.example`.
 
 ### Changed
 - Lizenz von MIT auf „Alle Rechte vorbehalten“ umgestellt (31.12.2026).

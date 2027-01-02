@@ -2,6 +2,7 @@ package de.acme.speclab.archive.api;
 
 import de.acme.speclab.archive.application.ArchiveService;
 import de.acme.speclab.persona.CurrentPersona;
+import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.Specs;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,8 +15,10 @@ class ArchiveController {
     private final ArchiveService archive;
     private final Specs specs;
     private final CurrentPersona persona;
+    private final WorkItemAccess access;
 
-    ArchiveController(ArchiveService archive, Specs specs, CurrentPersona persona) {
+    ArchiveController(ArchiveService archive, Specs specs, CurrentPersona persona, WorkItemAccess access) {
+        this.access = access;
         this.archive = archive;
         this.specs = specs;
         this.persona = persona;
@@ -23,14 +26,14 @@ class ArchiveController {
 
     @PostMapping
     List<ChangelogView> archive(@PathVariable UUID specId, @RequestBody ArchiveRequest request) {
-        specs.summary(specId);
+        access.contribute(specs.summary(specId).workItemId());
         archive.archiveSpec(specId, persona.get().id(), request.summary());
         return archive.changelogFor(specId);
     }
 
     @GetMapping("/changelog")
     List<ChangelogView> changelog(@PathVariable UUID specId) {
-        specs.summary(specId);
+        access.read(specs.summary(specId).workItemId());
         return archive.changelogFor(specId);
     }
 

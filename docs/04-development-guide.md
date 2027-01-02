@@ -505,8 +505,9 @@ No environment variables are needed: in development the Vite dev server proxies 
 
 ### Docker Compose
 
-`docker-compose.yml` passes `ANTHROPIC_API_KEY`, `SPECLAB_AI_PROVIDER` and `SPRING_PROFILES_ACTIVE` through from the
-shell. Full list and examples: [Operations](./08-operations.md).
+`docker-compose.yml` passes `ANTHROPIC_API_KEY`, `SPECLAB_SPRING_PROFILES` and the optional settings (SSO, Jira, webhooks,
+tracing) through from the shell or `.env`. `SPECLAB_AI_PROVIDER` is passed only by `compose.prod.yml`; locally the profile
+(`standalone` or `integrated`) decides the provider. Full list and examples: [Operations](./08-operations.md).
 
 ## Common Issues & Solutions
 

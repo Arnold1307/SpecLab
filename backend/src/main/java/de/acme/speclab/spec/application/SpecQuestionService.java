@@ -52,6 +52,17 @@ public class SpecQuestionService {
         return questions.findBySpecVersionIdOrderByCreatedAtAsc(vid).stream().map(SpecQuestionService::view).toList();
     }
 
+    /** Feature einer Spec-Version, für die Zugriffsprüfung. */
+    @Transactional(readOnly = true)
+    public UUID workItemOf(UUID vid) { return version(vid).getWorkItemId(); }
+
+    /** Feature einer Rückfrage, für die Zugriffsprüfung. */
+    @Transactional(readOnly = true)
+    public UUID workItemOfQuestion(UUID qid) {
+        return questions.findById(qid).map(q -> workItemOf(q.getSpecVersionId()))
+                .orElseThrow(() -> new NotFoundException("Diese Rückfrage gibt es nicht."));
+    }
+
     private SpecVersion version(UUID vid) {
         return versions.findById(vid).orElseThrow(() -> new NotFoundException("Diese Spec-Version gibt es nicht."));
     }

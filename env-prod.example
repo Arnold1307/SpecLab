@@ -1,28 +1,52 @@
 # Vorlage für die Produktion (prod). Nicht geheime Werte sind Variablen, geheime Werte Secrets.
 # Ausgefüllt wird die Datei als Secret RUNTIME_ENV im GitHub-Environment `prod`.
 # Kein Wert gehört in dieses Repository.
+# Kommentare stehen über leeren Werten: Hinter einem leeren Wert würde Compose sie als Wert lesen.
 # Legende: [Secret] = geheim, [Variable] = nicht geheim, [optional] = leer lassen, wenn nicht genutzt.
 
 # Datenbank
-SPECLAB_DB_USER=                      # [Secret] Pflicht
-SPECLAB_DB_PASSWORD=                  # [Secret] Pflicht
+# [Secret] Pflicht
+SPECLAB_DB_USER=
+# [Secret] Pflicht
+SPECLAB_DB_PASSWORD=
 SPECLAB_DB_NAME=speclab               # [Variable]
 
 # KI über das company-mcp-Gateway
 SPECLAB_AI_PROVIDER=gateway           # [Variable]
-SPECLAB_AI_GATEWAY_BASE_URL=          # [Variable] Pflicht, z. B. https://<mcp-host>/llm/v1
-SPECLAB_AI_GATEWAY_TOKEN=             # [Secret] Pflicht
-SPECLAB_AI_GATEWAY_TENANT_ID=         # [Variable] Pflicht
+SPECLAB_AI_MODEL=gruendlich           # [Variable] beim Gateway der Alias
+SPECLAB_AI_MODEL_LABEL=Gateway        # [Variable] Anzeigename
+# [Variable] Pflicht, z. B. https://<mcp-host>/llm/v1
+SPECLAB_AI_GATEWAY_BASE_URL=
+# [Secret] Pflicht
+SPECLAB_AI_GATEWAY_TOKEN=
+# [Variable] Pflicht
+SPECLAB_AI_GATEWAY_TENANT_ID=
 
 # Erster Start: danach die Zeilen entfernen oder leer lassen
-SPECLAB_BOOTSTRAP_ADMIN_USERNAME=     # [Variable] optional
-SPECLAB_BOOTSTRAP_ADMIN_PASSWORD=     # [Secret] optional, mindestens 10 Zeichen
+# [Variable] optional
+SPECLAB_BOOTSTRAP_ADMIN_USERNAME=
+# [Secret] optional, mindestens 10 Zeichen
+SPECLAB_BOOTSTRAP_ADMIN_PASSWORD=
 SPECLAB_BOOTSTRAP_ADMIN_PERSONA=admin # [Variable]
 
 # Ereignisse an company-mcp (wiki.updated, Nachweis)
-COMPANY_MCP_EVENTS_URL=               # [Variable] optional
-COMPANY_MCP_SERVICE_TOKEN=            # [Secret] optional
-COMPANY_MCP_TENANT_ID=                # [Variable] optional
+# [Variable] optional
+COMPANY_MCP_EVENTS_URL=
+# [Secret] optional
+COMPANY_MCP_SERVICE_TOKEN=
+# [Variable] optional
+COMPANY_MCP_TENANT_ID=
 
 # ACTOR-Übergabe
-ACTOR_HANDOFF_TOKEN=                  # [Secret] optional
+# [Secret] optional
+ACTOR_HANDOFF_TOKEN=
+
+# Geheimnisse in der App (Webhooks, gespeicherte Zugangsdaten): 32 Byte base64, z. B. openssl rand -base64 32
+# SPECLAB_SECRET_KEY=                 # [Secret] optional, ohne Schlüssel keine Webhooks
+
+# Firmen-Login (OIDC). Nur mit Werten einkommentieren: leere Werte verhindern den Start.
+# SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_ID=      # [Variable]
+# SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_CLIENT_SECRET=  # [Secret]
+# SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_COMPANY_SCOPE=openid,profile,email
+# SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_COMPANY_ISSUER_URI=         # [Variable]
+# SPECLAB_AUTH_LOCAL_LOGIN_ENABLED=false

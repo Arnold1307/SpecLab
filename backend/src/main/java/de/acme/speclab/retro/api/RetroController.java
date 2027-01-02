@@ -9,6 +9,7 @@ import de.acme.speclab.project.ProjectAccess;
 import de.acme.speclab.project.ProjectRole;
 import de.acme.speclab.retro.application.RetroService;
 import de.acme.speclab.retro.application.RetroView;
+import de.acme.speclab.shared.WorkItemAccess;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -33,9 +34,11 @@ public class RetroController {
     private final WorkItems workItems;
     private final ProjectAccess projectAccess;
     private final CurrentPersona currentPersona;
+    private final WorkItemAccess access;
 
     public RetroController(RetroService retros, WorkItems workItems, ProjectAccess projectAccess,
-                           CurrentPersona currentPersona) {
+                           CurrentPersona currentPersona, WorkItemAccess access) {
+        this.access = access;
         this.retros = retros;
         this.workItems = workItems;
         this.projectAccess = projectAccess;
@@ -67,6 +70,7 @@ public class RetroController {
     @GetMapping
     public List<RetroView> list(@PathVariable String key, Authentication auth) {
         WorkItemView item = workItems.get(key);
+        access.checkToken(item.projectId(), "project:read");
         projectAccess.checkAccess(item.projectId(), currentPersona.get().id(), isOrgAdmin(auth));
         return retros.list(item.id());
     }

@@ -3,6 +3,7 @@ package de.acme.speclab.approval.api;
 import de.acme.speclab.approval.application.ApprovalService;
 import de.acme.speclab.persona.CurrentPersona;
 import de.acme.speclab.shared.Role;
+import de.acme.speclab.shared.WorkItemAccess;
 import de.acme.speclab.spec.Specs;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -24,8 +25,10 @@ class ApprovalController {
     private final ApprovalService approvals;
     private final Specs specs;
     private final CurrentPersona persona;
+    private final WorkItemAccess access;
 
-    ApprovalController(ApprovalService approvals, Specs specs, CurrentPersona persona) {
+    ApprovalController(ApprovalService approvals, Specs specs, CurrentPersona persona, WorkItemAccess access) {
+        this.access = access;
         this.approvals = approvals;
         this.specs = specs;
         this.persona = persona;
@@ -43,7 +46,7 @@ class ApprovalController {
 
     @GetMapping
     List<ApprovalView> list(@PathVariable UUID specId) {
-        specs.summary(specId);
+        access.read(specs.summary(specId).workItemId());
         return approvals.approvalViewsFor(specId);
     }
 
